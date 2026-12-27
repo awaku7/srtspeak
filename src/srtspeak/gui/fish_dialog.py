@@ -254,7 +254,9 @@ class FishVoicesDialog(QDialog):
     def _find(self) -> None:
         key = self._key()
         if key:
-            FishSearchDialog(key, self._language_code, self._add_found, self).exec()
+            dialog = FishSearchDialog(key, self._language_code, self._add_found, self)
+            dialog.exec()
+            dialog.deleteLater()
 
     def _add_found(self, voice: VoiceOption) -> bool:
         if any(known.voice_id == voice.voice_id for known in self.voices()):

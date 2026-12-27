@@ -867,15 +867,21 @@ def main(locale: str | None = None) -> int:
         def _refresh_voice_options(self, *_args) -> None:
             selected_voice = self.voice_combo.currentData() or DEFAULT_VOICE_ID
             gender = self.voice_gender_combo.currentData()
+            registered = registered_voices(gender)
             voices = [
-                *registered_voices(gender),
+                *registered,
                 *list_builtin_voices(None if gender == "all" else gender),
             ]
             self.voice_combo.clear()
             for voice in voices:
                 self.voice_combo.addItem(voice_label(voice), voice.voice_id)
             idx = self.voice_combo.findData(selected_voice)
-            self.voice_combo.setCurrentIndex(idx if idx >= 0 else 0)
+            if idx < 0:
+                # Never change to another Fish Audio voice, which costs elsewhere.
+                idx = self.voice_combo.findData(DEFAULT_VOICE_ID)
+            if idx < 0:
+                idx = self.voice_combo.findData(voices[len(registered)].voice_id)
+            self.voice_combo.setCurrentIndex(idx)
 
         def _edit_fish_voices(self, *_args: object) -> None:
             self.preview_btn.stop()
@@ -895,6 +901,7 @@ def main(locale: str | None = None) -> int:
             dialog.exec()
             self._fish_model = dialog.model
             self._fish_session_key = dialog.session_key
+            dialog.deleteLater()
             self._refresh_voice_options()
             self._save_current_settings()
 
@@ -931,6 +938,7 @@ def main(locale: str | None = None) -> int:
                 self,
             )
             dialog.exec()
+            dialog.deleteLater()
             self._refresh_readings_button()
 
         def _preview_request(self) -> PreviewRequest:
@@ -1611,6 +1619,7 @@ def main(locale: str | None = None) -> int:
                 self._last_browse_dir = str(dialog.saved_path.parent)
                 self._refresh_cue_count(self.srt_edit, self.cue_count_label)
                 self._save_current_settings()
+            dialog.deleteLater()
 
         def _copy_speech_styles(self) -> None:
             source = Path(self.srt_edit.text().strip())

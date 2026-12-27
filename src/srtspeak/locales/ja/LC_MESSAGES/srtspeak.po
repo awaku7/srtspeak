@@ -2161,8 +2161,8 @@ msgstr "不明なFish Audioのモデルです: {model}"
 msgid "The Fish Audio API key is not accepted. Check FISH_API_KEY."
 msgstr "Fish AudioのAPIキーが受け付けられませんでした。FISH_API_KEY を確認してください。"
 
-msgid "Fish Audio has no API credit for this model. Add credit on the Fish Audio website, or choose the model s3-pro-free."
-msgstr "このモデルを使うためのFish AudioのAPI残高がありません。Fish Audioのサイトで残高を追加するか、モデル s3-pro-free を選んでください。"
+msgid "Fish Audio has no API credit for this model, or the API key has reached its spending limit. Check your account on the Fish Audio website, or choose the model s3-pro-free."
+msgstr "このモデルを使うためのFish AudioのAPI残高がないか、APIキーの利用上限に達しています。Fish Audioのサイトで確かめるか、モデル s3-pro-free を選んでください。"
 
 msgid "This Fish Audio API key may not do this. Check its permissions."
 msgstr "このFish AudioのAPIキーでは、この操作が許可されていません。キーの権限を確認してください。"
@@ -2332,3 +2332,10 @@ msgstr "すでに一覧にあります: {name}"
 #, python-brace-format
 msgid "The sample cannot be downloaded: {error}"
 msgstr "見本を取得できません: {error}"
+
+msgid "Fish Audio refused the free model s3-pro-free. The free offer may have ended, or the API key has reached its spending limit. Check your account on the Fish Audio website."
+msgstr "無料のモデル s3-pro-free が断られました。無料の提供が終わったか、APIキーの利用上限に達した可能性があります。Fish Audioのサイトで確かめてください。"
+
+#, python-brace-format
+msgid "Fish Audio leaves {n} cues silent because they only have symbols (cue {numbers})."
+msgstr "記号だけの字幕はFish Audioが読めないため、{n} 件を無音にします（字幕 {numbers}）。"

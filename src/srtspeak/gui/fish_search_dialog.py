@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from collections.abc import Callable
 from pathlib import Path
 
@@ -214,7 +215,9 @@ class FishSearchDialog(QDialog):
         )
         for column, text in enumerate(cells):
             item = QTableWidgetItem(text)
-            item.setToolTip(found.about if column == 0 and found.about else text)
+            about = found.about if column == 0 and found.about else text
+            # Anyone can write these texts; show markup in them as text.
+            item.setToolTip(f"<p>{html.escape(about)}</p>")
             if column == 4:
                 item.setTextAlignment(
                     Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter

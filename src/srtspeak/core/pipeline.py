@@ -19,8 +19,11 @@ from srtspeak.core.cancel import BuildCancelled, CancellationToken
 from srtspeak.core.ffmpeg_resolve import resolve_ffmpeg
 from srtspeak.core.fish_audio import (
     SAMPLE_RATE as FISH_SAMPLE_RATE,
+    check_voice_id,
     effective_speed,
     estimate_fish_cost_usd,
+    has_only_symbols,
+    is_silence,
     synthesize_fish_to_file,
     to_fish_text,
 )
@@ -193,12 +196,24 @@ def _synthesize_cue(
 def _split_by_service(
     cues: list[Cue], profiles: dict[int, CueSpeechProfile], voice_id: str
 ) -> tuple[list[Cue], list[Cue]]:
-    """Return the cues read by Grok and those read by Fish Audio."""
+    """Return the cues read by Grok and those read by Fish Audio.
+
+    Raises ValueError for an ID that Fish Audio cannot have.
+    """
     grok: list[Cue] = []
     fish: list[Cue] = []
     for cue in cues:
         voice = effective_voice_id(profiles.get(cue.index), voice_id)
-        (fish if is_fish_voice(voice) else grok).append(cue)
+        if not is_fish_voice(voice):
+            grok.append(cue)
+            continue
+        try:
+            check_voice_id(voice)
+        except ValueError as exc:
+            raise ValueError(
+                _("Cue {number}: {detail}").format(number=cue.index, detail=exc)
+            ) from exc
+        fish.append(cue)
     return grok, fish
 
 
@@ -222,6 +237,18 @@ def _fish_notices(
             ).format(model=config.fish_model)
         ]
     return []
+
+
+def _silence_notices(silent: list[int]) -> list[str]:
+    if not silent:
+        return []
+    numbers = ", ".join(map(str, silent[:10])) + (", …" if len(silent) > 10 else "")
+    return [
+        _(
+            "Fish Audio leaves {n} cues silent because they only have symbols "
+            "(cue {numbers})."
+        ).format(n=len(silent), numbers=numbers)
+    ]
 
 
 def required_api_keys(
@@ -747,6 +774,8 @@ def dry_run_build(
         "notices": [
             *_base_wav_notices(config, cues),
             *_fish_notices(config, fish_cues, speech_profiles),
+            # An estimate from the text; a build reports what really happened.
+            *_silence_notices([c.index for c in fish_cues if has_only_symbols(c.text)]),
         ],
         "cues": cue_rows,
     }
@@ -1022,6 +1051,7 @@ def run_build(
     cancelled_at_percent: float | None = None
     loudness_report: dict[str, Any] | None = None
     parallel_tts_paths: dict[str, Path] = {}
+    silent_cues: list[int] = []
     fresh_keys: set[str] = set()  # synthesized by this run, not yet consumed
 
     try:
@@ -1084,6 +1114,9 @@ def run_build(
                     fish_api_key=fish_api_key,
                 )
                 _store_in_cache(raw_path, cpath)
+
+            if is_fish_voice(cue_voice) and is_silence(raw_path):
+                silent_cues.append(cue.index)
 
             # Normalize to mono s16le (base rate) for cues/. The cache keeps the
             # API audio: its key does not include the base WAV rate.
@@ -1313,7 +1346,7 @@ def run_build(
         "finished_at": finished_at,
         "cancelled_at_percent": cancelled_at_percent,
         "warnings": warnings,
-        "notices": notices,
+        "notices": [*notices, *_silence_notices(silent_cues)],
         "cues": cue_rows,
     }
     _write_build_report(

@@ -292,6 +292,8 @@ xAI TTS の `replace` は使わない。ja_yomi との順序が競合し、キ�
 | 音声タグ | `whisper` `emphasis` `soft` `fast` `slow` は同じタグ。ほかは `[speaking loudly]` などの指示に置き換える |
 | ja_yomi | 対象外。`language: "ja"` を送れば漢字を読め、ひらがなにすると課金対象のバイト数が増えるため |
 | 音声 | WAV 44.1 kHz で受け取る。長さの欄が未確定の WAV は書き直してから保存する |
+| 記号だけの文 | API が 400 `no speakable content` で断るため、無音にして続け、`notices` で知らせる |
+| ID の確認 | 形の違う ID は、最初の有料の処理より前（ドライランでも）にエラー |
 | 見積もり | 送る文の UTF-8 バイト数 × 単価 |
 | キャッシュ | `provider` は `fish_audio/<モデル>`。モデルごとに別 |
 | 登録した声 | 起動フォルダの `fish_voices.json`。読めないファイルは上書きしない |
