@@ -6,18 +6,25 @@ Grok and Fish Audio voices can be mixed within one SRT.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
+import os
 import re
+import tempfile
 import urllib.parse
+import urllib.request
 import wave
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from srtspeak.core.speech_tags import INLINE_SPEECH_TAG_RE, SPEECH_STYLES
+from srtspeak.core import tts_xai
+from srtspeak.core.http_retry import TRANSPORT_ERRORS
 from srtspeak.core.tts_xai import TtsError, _http_get_json, _http_post_bytes
-from srtspeak.core.util import has_wav_audio
+from srtspeak.core.util import DEFAULT_WORK_DIR, has_wav_audio
 from srtspeak.core.voices import FISH_PREFIX, VoiceOption, voice_gender
 from srtspeak.i18n import _
 
@@ -38,6 +45,9 @@ DEFAULT_FISH_VOICES_FILE = Path("fish_voices.json")
 _VOICE_ID_RE = re.compile(r"[0-9a-f]{32}")
 _VOICE_ID_IN_TEXT_RE = re.compile(r"(?<![0-9a-z])[0-9a-f]{32}(?![0-9a-z])", re.IGNORECASE)
 _MAX_PAGES = 10
+SEARCH_PAGE_SIZE = 30
+SAMPLE_DIR = DEFAULT_WORK_DIR / "voice_preview"
+_MAX_SAMPLE_BYTES = 20_000_000
 
 # Same name and meaning in both services.
 _SHARED_STYLES = frozenset({"whisper", "emphasis", "soft", "fast", "slow"})
@@ -284,6 +294,116 @@ def fetch_voice(voice_id: str, *, api_key: str) -> VoiceOption:
     if voice is None:
         raise TtsError(_("This voice cannot be used for reading text aloud."))
     return voice
+
+
+@dataclass(frozen=True)
+class FoundVoice:
+    """A public voice with what helps to choose it."""
+
+    voice: VoiceOption
+    languages: tuple[str, ...]
+    uses: int
+    about: str
+    sample_url: str
+
+
+def _found_voice(item: Any) -> FoundVoice | None:
+    voice = _voice_from_api(item)
+    if voice is None:
+        return None
+    languages = item.get("languages")
+    uses = item.get("task_count")
+    samples = item.get("samples")
+    urls = [
+        str(sample.get("audio") or "")
+        for sample in (samples if isinstance(samples, list) else [])
+        if isinstance(sample, dict)
+    ]
+    return FoundVoice(
+        voice=voice,
+        languages=tuple(map(str, languages)) if isinstance(languages, list) else (),
+        uses=uses if isinstance(uses, int) else 0,
+        about=" ".join(str(item.get("description") or "").split())[:500],
+        sample_url=next((url for url in urls if url.startswith("https://")), ""),
+    )
+
+
+def search_voices(
+    *,
+    api_key: str,
+    text: str = "",
+    language: str = "",
+    gender: str = "",
+    sort_by: str = "score",
+    licensed: bool = False,
+    page: int = 1,
+) -> tuple[list[FoundVoice], bool]:
+    """Search the public voices; also return whether there are more pages."""
+    query: dict[str, Any] = {
+        "page_size": SEARCH_PAGE_SIZE,
+        "page_number": page,
+        "sort_by": sort_by,
+    }
+    if text:
+        query["title"] = text  # also matches the description and tags
+    if language:
+        query["language"] = language
+    if gender:
+        query["tag"] = gender
+    if licensed:
+        query["licensed"] = "true"
+    data = _get(f"{MODELS_URL}?{urllib.parse.urlencode(query)}", api_key)
+    items = data.get("items") if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        raise TtsError("Fish Audio: unexpected voices response")
+    more = data.get("has_more")
+    if not isinstance(more, bool):
+        more = len(items) >= SEARCH_PAGE_SIZE
+    found = [voice for voice in map(_found_voice, items) if voice is not None]
+    return found, more
+
+
+def fetch_sample(url: str, *, directory: Path = SAMPLE_DIR) -> Path:
+    """Return the public sample of a voice, downloading it once.
+
+    It is on another server, so the API key is not sent.
+    """
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https":
+        raise TtsError(_("The sample cannot be downloaded: {error}").format(error=url))
+    suffix = Path(parts.path).suffix.lower()
+    if suffix not in (".mp3", ".wav", ".opus", ".ogg", ".m4a", ".flac"):
+        suffix = ".mp3"
+    # Without the query, which may hold a signature that changes.
+    name = hashlib.sha256(f"{parts.netloc}{parts.path}".encode()).hexdigest()
+    path = Path(directory) / f"fish_{name[:32]}{suffix}"
+    if path.is_file() and path.stat().st_size:
+        return path
+    request = urllib.request.Request(url, headers={"User-Agent": "srtspeak"})
+    try:
+        with tts_xai._urlopen(request, timeout=tts_xai.CONNECT_TIMEOUT_S) as response:
+            data = response.read(_MAX_SAMPLE_BYTES + 1)
+        if not 0 < len(data) <= _MAX_SAMPLE_BYTES:
+            raise OSError(f"{len(data)} bytes")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        # A stopped download may still be running for the same voice.
+        handle, tmp_name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+        os.close(handle)
+        tmp = Path(tmp_name)
+        try:
+            tmp.write_bytes(data)
+            try:
+                tmp.replace(path)
+            except PermissionError:
+                if not path.is_file():  # else Windows is playing the other one
+                    raise
+        finally:
+            tmp.unlink(missing_ok=True)
+    except TRANSPORT_ERRORS as exc:
+        raise TtsError(
+            _("The sample cannot be downloaded: {error}").format(error=exc)
+        ) from exc
+    return path
 
 
 def load_fish_voices(path: Path = DEFAULT_FISH_VOICES_FILE) -> list[VoiceOption]:

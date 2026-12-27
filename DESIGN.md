@@ -295,6 +295,7 @@ xAI TTS の `replace` は使わない。ja_yomi との順序が競合し、キ�
 | 見積もり | 送る文の UTF-8 バイト数 × 単価 |
 | キャッシュ | `provider` は `fish_audio/<モデル>`。モデルごとに別 |
 | 登録した声 | 起動フォルダの `fish_voices.json`。読めないファイルは上書きしない |
+| 声の検索 | `GET /model` を 30 件ずつ。続きのページは、検索したときの条件で取得する。見本は別サーバーの公開ファイルなので、キーを送らずに `out/work/voice_preview/` へ保存する |
 | キーの保存 | 環境変数 `FISH_API_KEY` または keyring。DPAPI ファイルは使わない |
 
 ---
@@ -603,7 +604,9 @@ src/srtspeak/
     app.py
     settings.py            # gui_settings.json の検証と保存
     srt_editor.py
+    background.py          # 画面に触れない作業用スレッド
     fish_dialog.py         # Fish Audio のキー・モデル・声の登録
+    fish_search_dialog.py  # 公開されている声の検索
     readings_dialog.py     # 読み方の登録
     result_links.py        # 結果の画面のリンク
     voice_preview.py
