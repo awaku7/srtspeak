@@ -539,7 +539,7 @@ Voices of [Fish Audio](https://fish.audio/) can read the subtitles too, includin
 |------|--------|
 | API key | `FISH_API_KEY`. The key typed in the window comes first, then the environment, then the one saved on this PC. `XAI_API_KEY` is not needed when all voices are from Fish Audio |
 | `s3-pro` | Paid: $15 per 1M bytes (December 2026). A Japanese character is about 3 bytes |
-| `s3-pro-free` | Free, for trials. It only speaks at the normal speed; speech is still fitted to the cue times |
+| `s3-pro-free` | Free, for trials. The speech speed is applied to the received audio with ffmpeg |
 | Japanese yomi | Cues with Fish Audio voices are sent with their kanji. Correct misread words with **Readings** |
 | Cues of symbols | Fish Audio cannot read cues such as “♪” or “……”. They stay silent, and the result tells which |
 | Styles and tags | Whisper, emphasis and a few others use the same tags; the rest become directions such as `[speaking loudly]`. Text in `[…]` is taken as a direction, not read aloud |

@@ -396,3 +396,20 @@ def test_marks_follow_added_and_deleted_cues(paced) -> None:
     paced.cue_list.setCurrentRow(1)
     paced._delete_cues()
     assert _marks(paced) == [False, True]
+
+
+@pytest.mark.parametrize(("model", "requests"), [("s3-pro-free", 1), ("s3-pro", 2)])
+def test_speed_of_the_free_model_needs_no_new_request(
+    server: FakeServer, tmp_path: Path, model: str, requests: int
+) -> None:
+    cue = Cue(1, 0, 1000, "海")
+    config = _config(tmp_path, [cue], voice_id=MINE, fish_model=model)
+    normal = _make(config, cue)
+    fast = _make(config, cue, CueSpeechProfile(speed=1.25))
+    assert len(server.requests) == requests
+    assert fast.path != normal.path
+    (estimate,) = estimate_speech(config, [(cue, CueSpeechProfile(speed=1.25))])
+    assert estimate.measured
+    assert estimate.seconds * 1000 == pytest.approx(fast.duration_ms, abs=15)
+    if model == "s3-pro-free":
+        assert fast.duration_ms == pytest.approx(400, abs=15)

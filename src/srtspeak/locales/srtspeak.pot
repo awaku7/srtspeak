@@ -2125,10 +2125,6 @@ msgid "The file of Fish Audio voices has an unusable entry: {path}"
 msgstr ""
 
 #, python-brace-format
-msgid "The speech speed was not used for Fish Audio voices: the model {model} only speaks at the normal speed."
-msgstr ""
-
-#, python-brace-format
 msgid "{name} is not set"
 msgstr ""
 
@@ -2146,9 +2142,6 @@ msgid "list the voices of your Fish Audio account (FISH_API_KEY)"
 msgstr ""
 
 msgid "s3-pro — paid ($15 per 1M bytes, about 330,000 Japanese characters)"
-msgstr ""
-
-msgid "s3-pro-free — free, for trials (normal speed only)"
 msgstr ""
 
 msgid "Fish Audio voices"
@@ -2372,4 +2365,7 @@ msgstr ""
 
 #, python-brace-format
 msgid "{cues} cues, {chars} chars, ~${cost} USD"
+msgstr ""
+
+msgid "s3-pro-free — free, for trials"
 msgstr ""

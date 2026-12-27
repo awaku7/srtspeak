@@ -20,6 +20,7 @@ from srtspeak.core.pipeline import (
     _cue_tts_settings,
     _normalize_wav,
     _split_by_service,
+    _split_speed,
     _store_in_cache,
     _synthesize_cue,
     _tts_cache_key,
@@ -104,6 +105,9 @@ def estimate_speech(
     result = []
     for cue in cues:
         spoken = tts_speak_text(cue.text, enabled=config.strip_emoticons)
+        _text, speed, voice = _cue_tts_settings(
+            cue, config, profiles, voice_id=voice_id
+        )
         seconds = None
         if cue.index not in yomi or yomi[cue.index] is not None:
             as_sent = replace(cue, text=yomi.get(cue.index) or cue.text)
@@ -112,11 +116,10 @@ def estimate_speech(
                 *_cue_tts_settings(as_sent, config, profiles, voice_id=voice_id),
             )
             seconds = _cached_seconds(cache_path(work_dir, key))
+            if seconds is not None:
+                seconds /= _split_speed(config, speed, voice)[1]
         measured = seconds is not None
         if seconds is None:
-            _text, speed, _voice = _cue_tts_settings(
-                cue, config, profiles, voice_id=voice_id
-            )
             seconds = spoken_seconds(spoken, config.language_code) / speed
         result.append(SpeechEstimate(seconds, cue.window_ms, measured))
     return result
@@ -183,11 +186,18 @@ def make_cue_preview(
                 _store_in_cache(raw, cached)
             # A new name for new audio: Windows locks the file that is playing.
             stem = f"{tts_key[:32]}_{cached.stat().st_mtime_ns}"
+            tempo = _split_speed(config, speed, cue_voice)[1]
+            if tempo != 1.0:
+                stem += f"_x{tempo:g}"
             speech = directory / f"{stem}.wav"
             if not is_audio_file(speech):
                 wav = Path(tmp) / "speech.wav"
                 _normalize_wav(
-                    cached, wav, sample_rate=config.sample_rate, ffmpeg=ffmpeg
+                    cached,
+                    wav,
+                    sample_rate=config.sample_rate,
+                    ffmpeg=ffmpeg,
+                    tempo=tempo,
                 )
                 os.replace(wav, speech)
             result = CuePreview(

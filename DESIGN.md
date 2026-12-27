@@ -290,7 +290,7 @@ xAI TTS の `replace` は使わない。ja_yomi との順序が競合し、キ�
 |------|------|
 | 必要なキー | `required_api_keys()` が SRT と字幕別設定を読み、実際に使う提供元のキーだけを求める |
 | モデル | `s3-pro` / `s3-pro-free` だけを送る。API は知らない名前を有料の別モデルで処理するため |
-| 話速 | `s3-pro-free` は標準の速さだけ。指定があれば使わずに `notices` で知らせる |
+| 話速 | `s3-pro-free` の API は標準の速さだけ。標準で受け取ってキャッシュし、`atempo` で話速にする（`split_speed()`）。話速を変えても API は呼ばない |
 | 音声タグ | `whisper` `emphasis` `soft` `fast` `slow` は同じタグ。ほかは `[speaking loudly]` などの指示に置き換える |
 | ja_yomi | 対象外。`language: "ja"` を送れば漢字を読め、ひらがなにすると課金対象のバイト数が増えるため |
 | 音声 | WAV 44.1 kHz で受け取る。長さの欄が未確定の WAV は書き直してから保存する |
