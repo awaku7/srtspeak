@@ -417,6 +417,8 @@ def suggest_glossary(
         pct = min(90.0, 40.0 + 50.0 * frac)
         _emit(pct, f"waiting for API response... {int(elapsed)}s")
 
+    if cancel_token is not None:
+        cancel_token.check()  # it may have arrived with the response
     if error_box:
         raise error_box[0]
     raw = result_box.get("raw")

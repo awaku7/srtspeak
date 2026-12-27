@@ -20,11 +20,12 @@ SPEECH_STYLES = (
     "emphasis",
 )
 
-# HTML tags with or without attributes, and WebVTT voices and times. Text such as
+# HTML tags with or without attributes, and WebVTT voices, languages
+# and times. Text such as
 # "1 < 2 and 3 > 2" is not a tag.
 _MARKUP = (
     r"/?[A-Za-z][\w.:-]*(?:\s+[^<>]*=[^<>]*|\s*/?)>"
-    r"|v(?:\.[\w.]+)?\s[^<>]+>"
+    r"|(?:v|lang)(?:\.[\w.]+)?\s[^<>]+>"
     r"|\d{2}:[\d:.]+>"
 )
 _OVERRIDE = r"\{\\[^{}]*\}"  # SubStation codes such as {\an8}

@@ -285,6 +285,7 @@ def test_fast_mixing_equals_sample_by_sample_mixing(sw: int, ch: int) -> None:
         ('<font color="#fff" size=3>Hi</font><br/>', "Hi"),
         ("<v Bob Smith>Hi</v> <c.red>there</c>", "Hi there"),
         ("<00:00:01.500>Hi", "Hi"),
+        ("<lang en-GB>Hello</lang>", "Hello"),
         ("1 < 2 and 3 > 2", "1 < 2 and 3 > 2"),
         ("I <3 you > me", "I <3 you > me"),
         ("a <b and c> d", "a <b and c> d"),
@@ -334,13 +335,15 @@ def test_build_all_checks_every_srt_first(tmp_path: Path, second: str) -> None:
     assert code == 2
 
 
-def test_glossary_suggestion_can_be_cancelled_while_waiting() -> None:
+@pytest.mark.parametrize("answers", [False, True])
+def test_glossary_suggestion_can_be_cancelled(answers: bool) -> None:
     token = CancellationToken()
     release = threading.Event()
 
     def chat(**_kw: object) -> dict:
         token.cancel()
-        release.wait(10)
+        if not answers:
+            release.wait(10)
         return {"terms": []}
 
     try:
