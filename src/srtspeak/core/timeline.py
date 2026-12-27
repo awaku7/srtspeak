@@ -14,47 +14,43 @@ def _read_wav_raw(path):
         return w.readframes(w.getnframes()), w.getframerate(), w.getnchannels(), w.getsampwidth()
 
 
-def _expand_sample(val, sw):
+def _scale_s16(val, sw):
+    """Scale a signed 16-bit sample to the full range of sample width *sw*."""
     if sw == 1:
-        v = max(0, min(255, (val >> 8) + 128))
-        return bytes([v])
-    if sw == 2:
-        return val.to_bytes(2, "little", signed=True)
-    if sw == 3:
-        v = max(-8388608, min(8388607, val << 8))
-        return v.to_bytes(3, "little", signed=True)
-    if sw == 4:
-        v = max(-2147483648, min(2147483647, val << 16))
-        return v.to_bytes(4, "little", signed=True)
+        return val >> 8
+    if sw in (2, 3, 4):
+        return val << (8 * (sw - 2))
     raise ValueError(f"unsupported sample width: {sw}")
 
 
-def _mix_generic(canvas, overlay_s16, offset, sw):
-    """Add mono s16le overlay onto canvas with arbitrary sample width sw."""
+def _mix_generic(canvas, overlay_s16, offset, sw, ch):
+    """Add mono s16le overlay to every channel of an interleaved PCM canvas.
+
+    *offset* is in frames; *sw* / *ch* are the canvas sample width and channels.
+    """
     if not overlay_s16:
         return
     n_over = len(overlay_s16) // 2
-    frame_bytes = sw * 2 if len(canvas) > 0 and len(canvas) % (sw * 2) == 0 else sw
-    is_stereo = frame_bytes == sw * 2
+    frame_bytes = sw * ch
     total_frames = len(canvas) // frame_bytes
+    lim = 1 << (sw * 8 - 1)
     for i in range(n_over):
         frame_idx = offset + i
         if frame_idx >= total_frames:
             break
-        m = int.from_bytes(overlay_s16[i * 2: i * 2 + 2], "little", signed=True)
+        m = _scale_s16(
+            int.from_bytes(overlay_s16[i * 2: i * 2 + 2], "little", signed=True), sw
+        )
         base_off = frame_idx * frame_bytes
-        half = sw
-        for ch_idx in range(2 if is_stereo else 1):
-            ch_off = base_off + ch_idx * half
-            raw = int.from_bytes(canvas[ch_off: ch_off + half], "little", signed=sw > 1)
+        for ch_idx in range(ch):
+            ch_off = base_off + ch_idx * sw
+            raw = int.from_bytes(canvas[ch_off: ch_off + sw], "little", signed=sw > 1)
             if sw == 1:
-                raw -= 128
-            mixed = raw + m
-            lim = 1 << (sw * 8 - 1)
-            mixed = max(-lim, min(lim - 1, mixed))
+                raw -= 128  # 8-bit WAV is unsigned
+            mixed = max(-lim, min(lim - 1, raw + m))
             if sw == 1:
-                mixed = max(0, min(255, mixed + 128))
-            canvas[ch_off: ch_off + half] = mixed.to_bytes(half, "little", signed=sw > 1)
+                mixed += 128
+            canvas[ch_off: ch_off + sw] = mixed.to_bytes(sw, "little", signed=sw > 1)
 
 
 def place_cues(*, cues, fitted_paths, sample_rate=48000, tail_pad_ms=0, base_wav=None):
@@ -99,7 +95,7 @@ def place_cues(*, cues, fitted_paths, sample_rate=48000, tail_pad_ms=0, base_wav
         chunk = pcm[: window_frames * 2]
 
         if base_wav or sw != 2 or ch != 1:
-            _mix_generic(canvas, chunk, start_sample, sw)
+            _mix_generic(canvas, chunk, start_sample, sw, ch)
         else:
             offset = start_sample * 2
             if offset >= len(canvas):

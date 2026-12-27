@@ -8,7 +8,6 @@ import math
 import os
 import shutil
 import subprocess
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -18,6 +17,7 @@ from srtspeak.core.cancel import BuildCancelled, CancellationToken
 from srtspeak.core.ffmpeg_resolve import resolve_ffmpeg
 from srtspeak.core.fit import force_fit_wav
 from srtspeak.core.models import BuildConfig
+from srtspeak.core.parallel import run_parallel_requests
 from srtspeak.core.progress import ProgressCallback, emit
 from srtspeak.core.report import estimate_cost_usd, track_filename, write_json
 from srtspeak.core.ja_yomi import apply_ja_yomi, init_ja_yomi_log
@@ -491,6 +491,17 @@ def dry_run_build(
     return report
 
 
+def _store_in_cache(src: Path, dst: Path) -> None:
+    """Copy into the cache atomically so a partial file is never a cache hit."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.name + ".tmp")
+    try:
+        shutil.copyfile(src, tmp)
+        os.replace(tmp, dst)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def _parallel_synthesize_missing(
     cues: list[Cue],
     config: BuildConfig,
@@ -503,7 +514,11 @@ def _parallel_synthesize_missing(
     progress_cb: ProgressCallback | None,
     cancel_token: CancellationToken,
 ) -> dict[str, Path]:
-    """Synthesize cache-miss cue groups concurrently; cue timing stays independent."""
+    """Synthesize cache-miss cue groups concurrently; cue timing stays independent.
+
+    Each result is cached on arrival, so a cancelled or failed build can resume
+    without paying for it again.
+    """
     total = len(cues)
     specs: dict[str, dict[str, Any]] = {}
     cache_hits = 0
@@ -550,38 +565,47 @@ def _parallel_synthesize_missing(
     if not specs:
         return {}
 
+    def _synthesize(key: str) -> None:
+        spec = specs[key]
+        synthesize_to_file(
+            text=spec["text"],
+            voice_id=voice_id,
+            language_code=config.language_code,
+            api_key=api_key,
+            out_path=spec["temp_path"],
+            sample_rate=config.sample_rate,
+            codec=config.codec,
+            tts_speed=spec["tts_speed"],
+            text_normalization=config.text_normalization,
+        )
+
+    def _cache_result(key: str, _result: None) -> None:
+        _store_in_cache(specs[key]["temp_path"], cache_path(work_dir, key))
+
+    def _on_result(key: str, result: None) -> None:
+        nonlocal completed_cues
+        _cache_result(key, result)
+        completed_cues += int(specs[key]["cue_count"])
+        emit(
+            progress_cb,
+            stage="tts",
+            stage_fraction=completed_cues / total if total else 1.0,
+            current=completed_cues,
+            total=total,
+            message="tts api",
+            lang=config.lang,
+        )
+
     succeeded = False
     try:
-        with ThreadPoolExecutor(max_workers=config.parallel_requests) as executor:
-            futures = {
-                executor.submit(
-                    synthesize_to_file,
-                    text=spec["text"],
-                    voice_id=voice_id,
-                    language_code=config.language_code,
-                    api_key=api_key,
-                    out_path=spec["temp_path"],
-                    sample_rate=config.sample_rate,
-                    codec=config.codec,
-                    tts_speed=spec["tts_speed"],
-                    text_normalization=config.text_normalization,
-                ): key
-                for key, spec in specs.items()
-            }
-            for future in as_completed(futures):
-                cancel_token.check()
-                key = futures[future]
-                future.result()
-                completed_cues += int(specs[key]["cue_count"])
-                emit(
-                    progress_cb,
-                    stage="tts",
-                    stage_fraction=completed_cues / total if total else 1.0,
-                    current=completed_cues,
-                    total=total,
-                    message="tts api",
-                    lang=config.lang,
-                )
+        run_parallel_requests(
+            specs,
+            _synthesize,
+            max_workers=config.parallel_requests,
+            on_result=_on_result,
+            on_salvage=_cache_result,
+            cancel_token=cancel_token,
+        )
         succeeded = True
         return {key: Path(spec["temp_path"]) for key, spec in specs.items()}
     finally:
@@ -702,6 +726,7 @@ def run_build(
     cancelled_at_percent: float | None = None
     loudness_report: dict[str, Any] | None = None
     parallel_tts_paths: dict[str, Path] = {}
+    fresh_keys: set[str] = set()  # synthesized by this run, not yet consumed
 
     try:
         if config.parallel_requests > 1:
@@ -716,6 +741,7 @@ def run_build(
                 progress_cb=progress_cb,
                 cancel_token=token,
             )
+            fresh_keys = set(parallel_tts_paths)
         for i, cue in enumerate(cues):
             token.check()
             frac = i / total if total else 1.0
@@ -751,9 +777,11 @@ def run_build(
 
             cache_hit = (
                 (not config.no_cache)
+                and key not in fresh_keys
                 and cpath.is_file()
                 and cpath.stat().st_size > 0
             )
+            fresh_keys.discard(key)
             if cache_hit:
                 shutil.copyfile(cpath, raw_path)
             elif key in parallel_tts_paths:

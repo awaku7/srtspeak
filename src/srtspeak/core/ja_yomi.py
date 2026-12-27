@@ -3,7 +3,6 @@ from __future__ import annotations
 """Japanese kanji to hiragana preprocessing via xAI Responses API."""
 
 import json
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import math
 import os
 import re
@@ -11,6 +10,7 @@ import time
 from dataclasses import replace
 from datetime import UTC, datetime
 
+from srtspeak.core.parallel import run_parallel_requests
 from srtspeak.core.perf import log_perf
 from srtspeak.core.progress import ProgressEvent
 from srtspeak.core.xai_responses import (
@@ -350,26 +350,32 @@ def apply_ja_yomi(cues, *, enabled, lang, api_key=None, progress_cb=None, cancel
                 )
             _commit_batch(_run_batch(plan))
     else:
-        with ThreadPoolExecutor(max_workers=parallel_requests) as executor:
-            futures = [executor.submit(_run_batch, plan) for plan in batch_plans]
-            completed_cues = len(out)
-            for future in as_completed(futures):
-                if cancel_token:
-                    cancel_token.check()
-                result = future.result()
-                _commit_batch(result)
-                completed_cues += len(result[2])
-                if progress_cb:
-                    progress_cb(
-                        ProgressEvent(
-                            percent=completed_cues / max(len(cues), 1) * 100.0,
-                            stage="ja_yomi",
-                            current=completed_cues,
-                            total=len(cues),
-                            message=f"hiragana batch {result[0]}/{total_batches} done",
-                            lang="ja",
-                        )
+        completed_cues = len(out)
+
+        def _on_result(_plan, result):
+            nonlocal completed_cues
+            _commit_batch(result)
+            completed_cues += len(result[2])
+            if progress_cb:
+                progress_cb(
+                    ProgressEvent(
+                        percent=completed_cues / max(len(cues), 1) * 100.0,
+                        stage="ja_yomi",
+                        current=completed_cues,
+                        total=len(cues),
+                        message=f"hiragana batch {result[0]}/{total_batches} done",
+                        lang="ja",
                     )
+                )
+
+        run_parallel_requests(
+            batch_plans,
+            _run_batch,
+            max_workers=parallel_requests,
+            on_result=_on_result,
+            on_salvage=lambda _plan, result: _commit_batch(result),
+            cancel_token=cancel_token,
+        )
     out.sort(key=lambda c: c.index)
     wall_seconds = time.perf_counter() - stage_started
     log_perf(
