@@ -2090,6 +2090,9 @@ msgstr "用語集の「do_not_translate」は一覧（[…]）で書いてくだ
 msgid "“terms” in the glossary must be a list of entries such as {{\"source\": \"…\", \"en\": \"…\"}}: {path}"
 msgstr "用語集の「terms」は {{\"source\": \"…\", \"en\": \"…\"}} の形の一覧（[…]）で書いてください: {path}"
 
+msgid "Open folder"
+msgstr "フォルダーを開く"
+
 msgid "The readings file must look like {{\"ja\": {{\"written\": \"spoken\"}}}}: {path}"
 msgstr "読み方のファイルは {{\"ja\": {{\"元の語\": \"読み方\"}}}} の形で書いてください: {path}"
 

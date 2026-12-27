@@ -2034,6 +2034,8 @@ msgstr ""
 msgid "“terms” in the glossary must be a list of entries such as {{\"source\": \"…\", \"en\": \"…\"}}: {path}"
 msgstr ""
 
+msgid "Open folder"
+
 msgid "The readings file must look like {{\"ja\": {{\"written\": \"spoken\"}}}}: {path}"
 msgstr ""
 
