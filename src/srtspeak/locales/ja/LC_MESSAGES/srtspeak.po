@@ -2511,3 +2511,6 @@ msgstr "各サービスの規約:"
 
 msgid "As of December 2026. Terms change, and this is not legal advice: check the current terms before you publish or sell the audio."
 msgstr "2026年12月時点の内容です。規約は変わることがあり、この説明は法律上の助言ではありません。公開や収益化の前に、最新の規約を確かめてください。"
+
+msgid "File not found."
+msgstr "ファイルが見つかりません。"
