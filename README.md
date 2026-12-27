@@ -7,7 +7,7 @@ Also includes **SRT→SRT translation** (`translate`) and **glossary suggestion*
 Authoritative design: `DESIGN.md` (implementation-aligned).  
 Translate design: `docs/SRT_TRANSLATE_DESIGN.md`.
 
-**Languages:** [English](README.md) | [日本語](README.ja.md)
+**Languages:** [English](https://github.com/awaku7/srtspeak/blob/master/README.md) | [日本語](https://github.com/awaku7/srtspeak/blob/master/README.ja.md)
 
 **User manual (Word):** [English](https://github.com/awaku7/srtspeak/raw/master/docs/srtspeak_manual_en.docx) | [日本語](https://github.com/awaku7/srtspeak/raw/master/docs/srtspeak_manual_ja.docx)
 
@@ -93,7 +93,7 @@ Resolution order (`core/ffmpeg_resolve.py`):
 |-----------|----------|
 | `srtspeak doctor` | Prints `ffmpeg: MISSING (...)`. Exit code **0** (diagnostics only) |
 | `dry-run` (build) | ffmpeg **not required** (parse + char count + cost estimate only) |
-| Real `build` / `build-all` | Fails at fit stage. CLI exit code **2** |
+| Real `build` / `build-all` | Fails before speech synthesis; CLI exit code **2** |
 | `translate` / `glossary-suggest` | ffmpeg **not required** |
 | `imageio-ffmpeg` only | Works, but `ffprobe` may be `(none)`. Full PATH ffmpeg is **recommended** |
 
@@ -156,7 +156,7 @@ Official docs:
 | Variable | **`XAI_API_KEY` only** |
 | CLI flag | No `--api-key` (avoids shell history) |
 | Persistence | No `.env`; never written to report/logs/`gui_settings.json` |
-| Resolve order | env → session → **OS keyring** → legacy Windows DPAPI (migrate) → CLI `getpass` / GUI mask |
+| Resolve order | CLI: env → **OS keyring** → legacy Windows DPAPI (migrate) → `getpass`. GUI: key typed in the window → env → **OS keyring** → legacy Windows DPAPI |
 | dry-run | Key optional (text-model requests are skipped if missing) |
 | Real TTS / translate / glossary | resolve chain; missing → exit code 2 |
 | GUI | Key-ready state locks the field; **Change / Override** lets you enter another key, which takes priority over the environment and the stored key until the app closes. **Save on this PC** writes to OS storage; **Clear saved** removes only the stored key, not environment/session keys. |
@@ -222,13 +222,13 @@ srtspeak glossary-suggest --help
 |---------|---------|
 | `doctor` | Check `XAI_API_KEY`, ffmpeg/ffprobe, ja_yomi, translate, glossary-suggest, PySide6 |
 | `languages` | Language codes sendable to the API |
-| `voices` | Grok voices (API if key present, else builtin; male + female) |
+| `voices` | Grok voices (API if key present, else builtin). `--voice-filter female` filters by gender, name or description |
 | `dry-run` | Parse + char count + TTS cost estimate (no ffmpeg) |
 | `build` | Generate one language (TTS) |
 | `build-all` | Generate multiple languages in sequence |
 | `translate` | SRT→SRT multi-target translation (Grok 4.7 Responses; timing-locked) |
 | `glossary-suggest` | Propose glossary JSON from source SRT via Grok 4.7 Responses |
-| `gui` | PySide6 GUI (Build + Translate tabs) |
+| `gui` | PySide6 GUI (Build, Translate and Volume tabs) |
 
 Global options:
 
@@ -237,7 +237,7 @@ Global options:
 --verbose / --quiet
 ```
 
-Place `--quiet` / `--verbose` **before** the subcommand:
+Place `--quiet` / `--verbose` **before** the subcommand. `--verbose` also shows processing times (`[perf]`):
 
 ```bat
 srtspeak --locale ja doctor
@@ -256,6 +256,8 @@ out/{lang}/
   fitted/{source_token}/     duration-fitted audio, per input SRT
   {output_stem}_{source_id}_{lang}.wav
   {output_stem}_{source_id}_{lang}.mp3 # if --also-mp3
+  *_first{N}.wav             # result of --limit
+  *_partial.wav              # audio of a cancelled build
   report_{source_token}.json # report for this input SRT
   report.json            # latest-run compatibility report
 out/work/{lang}/
@@ -281,6 +283,7 @@ out/srt_gen/
   {target}/                         # BCP-47 token (e.g. en, pt-BR)
     {source_stem}_{target}.srt      # naming=stem (default)
     GRAN_TENKU_{target}.srt         # naming=gran_tenku
+    *_first{N}.srt                  # result of --limit
 out/work/translate/by_out/
   {target}__{out_srt_name}.json   # e.g. en__GRAN_TENKU_en.srt.json
 ```
@@ -322,13 +325,13 @@ Main options:
 | Option | Meaning | Default |
 |--------|---------|---------|
 | `--srt` | Input SRT | required |
-| `--lang` | Internal key `ja` / `en` / `pt` … | may be guessed from filename |
+| `--lang` | Language `ja` / `en` / `pt` … (capitals and `jp` also work) | guessed from the end of the filename, else `ja` |
 | `--language-code` | BCP-47 sent to API | lang default (`pt`→`pt-BR`) |
 | `--out` | Output root (lang appended) | `out` |
 | `--work-dir` | Work root | `out/work` |
 | `--voice-id` | Voice ID (or `lang=id` for build-all). A voice set per cue takes priority | `leo` |
 | `--short-mode` | `pad` / `stretch` | `pad` |
-| `--max-speed` | Cap on atempo product; over → hard_trim | none |
+| `--max-speed` | Cap on atempo product (1 or more); over → hard_trim | none |
 | `--tts-speed` | Grok synthesis speed multiplier (`0.7`–`1.5`); final cue-window fitting still applies | `1.0` |
 | `--tail-pad-ms` | Silence after last cue end (no base_wav) | `0` |
 | `--base-wav` | Mix narration onto this WAV (keeps base rate/ch). Narration past its end is cut off, with a warning | none |
@@ -338,7 +341,9 @@ Main options:
 | `--limit N` | First N cues only; saved under a separate name with `_firstN` | all |
 | `--dry-run` | Estimate only | off |
 | `--also-mp3` | Also write mp3 of final track | off |
-| `--jobs` | Parallelism (MVP: **1** only) | `1` |
+| `--target-lufs` | Measure and normalize the finished mix in two passes (e.g. `-14`). True peak is `-1.5 dBTP` | none (off) |
+| `--jobs` | Parallel languages in a multi-language build (MVP: **1** only) | `1` |
+| `--parallel-requests` | Concurrent API requests for Japanese yomi and TTS (1–4). Fitting and placement run in sequence | `2` |
 
 Smoke a few cues:
 
@@ -390,9 +395,11 @@ srtspeak build-all ^
   --voice-id ja=leo --voice-id en=orion
 ```
 
+Each language can have only one `--map`. Every SRT is checked before the first request.
+
 ### Translate (SRT→SRT)
 
-Timing-locked multi-target translation. Cue count / index / start-end ms stay identical; only text changes. Provider: xAI Responses REST with structured JSON (`grok-4.7` default, `store: false`). Separate from the TTS pipeline. Existing translation cache/output may contain results from the previous model; pass `--no-cache` to regenerate through Grok 4.7.
+Timing-locked multi-target translation. Cue count / index / start-end ms stay identical; only text changes. Provider: xAI Responses REST with structured JSON (`grok-4.7` default, `store: false`). Separate from the TTS pipeline. Translated cues are reused from the cache; pass `--no-cache` to translate again after changing the model.
 
 ```bat
 set "XAI_API_KEY=xai-..."
@@ -473,7 +480,7 @@ If `--out` already exists and `--force` is not set, new suggestions are merged w
 srtspeak gui
 ```
 
-There are three tabs: **Build** (speech), **Translate**, and Volume. The API key field, progress, and **Cancel** are shared. Press **Start** to build and **Translate** to translate; the Volume tab has its own buttons. The Volume tab and the button that copies speech styles are currently labeled in Japanese only; their labels are quoted below.
+There are three tabs: **Build** (speech), **Translate**, and **Volume**. The API key field, progress, and **Cancel** are shared. Press **Start** to build and **Translate** to translate; the Volume tab has its own buttons.
 
 #### Building
 
@@ -537,7 +544,7 @@ Example: change every cue spoken by eve to ara
 - Use **Overwrite** or **Save SRT as…**. The editor stays open. After saving under a new name, you are editing the new file.
 - SRTs are always saved as UTF-8 with cues numbered from 1. Formatting tags such as `<i>` and positions after the times are removed. You are told before saving when any of this changes the file.
 - TTS text, style, voice, and speed are saved in `.srtspeak.json` next to the SRT. Move both files together. CLI builds use it too.
-- If you edit the SRT in another app, it no longer matches `.srtspeak.json` and builds fail. Open it in the editor, choose whether to keep the speech settings, and save again.
+- If you edit the SRT in another app, it no longer matches `.srtspeak.json` and builds fail. Open it in the editor, choose whether to keep the speech settings, and save again. If the file changes while the editor is open, you are told before it is overwritten.
 - Version 0.1.10 and earlier cannot read a `.srtspeak.json` that sets voices.
 
 **When saving is refused**
@@ -556,7 +563,7 @@ Cues that overlap partly can be saved after a confirmation. A build delays the s
 Applies the styles, voices, and speeds of one SRT to its translations.
 
 1. Set them for the source SRT in the editor and save
-2. Press 「音声スタイルを他言語SRTへコピー」 in the Build tab and choose one or more translated SRTs
+2. Press **Copy speech settings to translated SRTs** in the Build tab and choose one or more translated SRTs
 
 - Only SRTs whose cue numbers and times all match are changed. Others are left as they are and reported.
 - Styles, voices, and speeds of the translation are replaced. Its subtitle text and TTS text stay the same.
@@ -565,9 +572,9 @@ Applies the styles, voices, and speeds of one SRT to its translations.
 
 Measures finished WAV files and adjusts them to a target loudness (requires ffmpeg).
 
-1. Add WAV files with 「音声を追加」 or drag and drop, and select them in the list
-2. Set the target loudness, 「目標ラウドネス」 (default `-14` LUFS)
-3. Press 「選択音声を測定」 to measure or 「選択音声を調整」 to adjust
+1. Add WAV files with **Add audio** or drag and drop, and select them in the list
+2. Set the **Target loudness** (default `-14` LUFS)
+3. Press **Measure selected** or **Adjust selected**
 
 Adjusted audio is saved next to the original under a name such as `{name}_lufs_-14.wav`. The original is not changed.
 
@@ -592,6 +599,7 @@ Choose the source SRT, source language, one or more targets, and an output folde
 - Inline speech tags: xAI tags can be written directly in SRT cue text, e.g. `<whisper>It is a secret.</whisper>[pause]`; also `[long-pause]`, `[laugh]`, `[chuckle]`, `[giggle]`, `[cry]`, `[tsk]`, `[tongue-click]`, and `[hum-tune]`. The Japanese yomi pass protects these tags and restores them after conversion. Some players show tags written in cue text, so setting them in the SRT editor is recommended.
 - Fit: ffmpeg CLI only (`atempo` 0.5–2.0 multi-stage; short cues default to pad)
 - Timeline: silence canvas or base_wav; place in half-open `[start, end)`; **PCM add-mix** (clip ±32767)
+- SRT encodings: UTF-8, UTF-16 (with a BOM), and the Japanese Shift_JIS (CP932) and EUC-JP. Save others as UTF-8 first
 - Language guess: the language at the end of the file name wins (`talk_ja_en.srt` is `en`)
 - Audio of a cancelled build is saved with `_partial`; complete audio is never replaced by it
 - Track length: last cue end + `tail_pad_ms`, or base_wav length when `--base-wav` is set
@@ -616,7 +624,7 @@ Choose the source SRT, source language, one or more targets, and an output folde
 | Code | Meaning |
 |------|---------|
 | 0 | Success (`doctor` is 0 even if ffmpeg is missing) |
-| 1 | Runtime errors (e.g. TTS / translate / glossary) |
+| 1 | Runtime errors (e.g. TTS / Japanese yomi / translate / glossary / ffmpeg) |
 | 2 | Config/args/invalid SRT/**ffmpeg missing**/key missing |
 | 130 | Cancelled (Ctrl+C) |
 
