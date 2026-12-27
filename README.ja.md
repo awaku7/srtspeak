@@ -497,7 +497,7 @@ srtspeak gui
 - TTS: xAI Grok unary REST のみ（`speed` は `--tts-speed` / 字幕別設定、既定 1.0）
 - ja_yomi: Grok 4.7 Responses REST の structured JSON、バッチ 5、`out/work/{lang}/` にキャッシュ
 - strip_emoticons: **TTS 発話テキストのみ**顔文字除去。絵文字は保持。SRT キュー本文は変更しない。既定 **オン**
-- インライン音声タグ: SRT本文に xAI のタグを記述できます。例: `<whisper>秘密です。</whisper>[pause]`。`[long-pause]`、`[laugh]`、`[chuckle]`、`[giggle]`、`[cry]`、`[tsk]`、`[tongue-click]`、`[hum-tune]` など。日本語読み変換ではタグを保護し、読み変換後に元のタグを戻します。
+- インライン音声タグ: SRT本文に xAI のタグを記述できます。例: `<whisper>秘密です。</whisper>[pause]`。`[long-pause]`、`[laugh]`、`[chuckle]`、`[giggle]`、`[cry]`、`[tsk]`、`[tongue-click]`、`[hum-tune]` など。日本語読み変換ではタグを保護し、読み変換後に元のタグを戻します。本文のタグはプレーヤーによっては字幕に表示されるため、編集画面での設定を推奨します。
 - 尺合わせ: ffmpeg CLI のみ（`atempo` 0.5–2.0 多段、不足は pad 既定）
 - タイムライン: 無音キャンバスまたは base_wav。配置区間は半開 `[start, end)`。**PCM 加算ミックス**（±32767 クリップ）
 - トラック長: 最終キュー end + `tail_pad_ms`。`--base-wav` 時は base の長さ

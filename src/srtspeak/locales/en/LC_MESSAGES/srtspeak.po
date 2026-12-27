@@ -1738,3 +1738,12 @@ msgstr "The audio could not be played."
 #, python-brace-format
 msgid "Audio playback is not available: {e}"
 msgstr "Audio playback is not available: {e}"
+
+msgid "Edit SRT / speech"
+msgstr "Edit SRT / speech"
+
+msgid "Formatting tags such as <i> and positions written after the times will be removed."
+msgstr "Formatting tags such as <i> and positions written after the times will be removed."
+
+msgid "The speech settings do not match this SRT yet. Builds fail until you save here."
+msgstr "The speech settings do not match this SRT yet. Builds fail until you save here."

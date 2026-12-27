@@ -1750,3 +1750,12 @@ msgstr "音声を再生できませんでした。"
 #, python-brace-format
 msgid "Audio playback is not available: {e}"
 msgstr "音声の再生機能を使えません: {e}"
+
+msgid "Edit SRT / speech"
+msgstr "SRT編集 / 音声表現"
+
+msgid "Formatting tags such as <i> and positions written after the times will be removed."
+msgstr "<i> などの書式タグと、時刻の後ろの位置指定は削除されます。"
+
+msgid "The speech settings do not match this SRT yet. Builds fail until you save here."
+msgstr "音声設定がまだこのSRTと一致していません。ここで保存するまで、ビルドはエラーになります。"

@@ -230,7 +230,8 @@ GUI は **BCP-47 を1つ選ぶ** UI。内部 `lang` は `internal_lang_from_code
 | CLI | `--ja-yomi` / `--no-ja-yomi`（既定オン） |
 | GUI | チェックボックス（既定オン、`gui_settings.json` に保存可） |
 | doctor | `ja_yomi: xAI Responses REST (Grok 4.7)` |
-| dry-run | キー無しなら変換スキップ（原文のまま文字数カウント） |
+| dry-run | キー無しなら変換スキップ（変換前の文字数でカウント。TTS本文と抑揚タグを含む） |
+| TTS専用本文 | ある字幕では、字幕本文の代わりにTTS専用本文を変換する |
 | `no_cache` | 既存キャッシュを読まない。成功後は書く |
 
 パイプライン上は **parse → limit → ja_yomi → TTS**。キャッシュキー材料の text はよみ適用後（さらに strip_emoticons 適用後の speak text）。
@@ -249,7 +250,7 @@ GUI は **BCP-47 を1つ選ぶ** UI。内部 `lang` は `internal_lang_from_code
 
 ## 6-B. SRT 編集と音声表現
 
-- GUI Build の **SRT編集 / 音声表現** から字幕本文・タイミングを編集し、字幕の追加・削除を行える。元SRTへの上書き（確認あり）と別名保存を選べ、SRT本文には音声タグを混ぜない。
+- GUI Build の **SRT編集 / 音声表現** から字幕本文・タイミングを編集し、字幕の追加・削除を行える。元SRTへの上書き（確認あり）と別名保存を選べ、音声設定は sidecar に分けて保存する。SRT本文にも音声タグを書けるが、プレーヤーによっては字幕に表示されるため、編集画面での設定を推奨する。
 - エディターでは Ctrl/Shift による複数選択と、選択字幕へのスタイル一括適用に対応する。
 - Build タブから、保存済みの基準 SRT プロファイルのスタイル/字幕別話速を複数の翻訳 SRT にコピーできる。cue index と start/end が完全一致することを検証し、target の TTS 本文設定は保持する。
 - 音声専用の本文、ラップ型スタイル、字幕ごとの話速は隣接する `<stem>.srtspeak.json` に保存する。SRT の SHA-256 を照合し、SRTが外部変更された古い設定を誤適用しない。
