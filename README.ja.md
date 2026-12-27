@@ -7,7 +7,9 @@ SRT 多言語 TTS。各キューの開始・終了時刻へ音声を強制フィ
 仕様の正本は `DESIGN.md`（実装準拠）。  
 翻訳設計: `docs/SRT_TRANSLATE_DESIGN.md`。
 
-**言語:** [English](README.md) | [日本語](README.ja.md)
+**言語:** [English](https://github.com/awaku7/srtspeak/blob/master/README.md) | [日本語](https://github.com/awaku7/srtspeak/blob/master/README.ja.md)
+
+**ユーザーマニュアル（Word）:** [日本語](https://github.com/awaku7/srtspeak/raw/master/docs/srtspeak_manual_ja.docx) | [English](https://github.com/awaku7/srtspeak/raw/master/docs/srtspeak_manual_en.docx)
 
 ## 必要環境
 
@@ -91,7 +93,7 @@ python -m srtspeak gui
 |------|------|
 | `srtspeak doctor` | `ffmpeg: MISSING (...)` を表示。終了コード **0**（診断のみ） |
 | `dry-run`（build） | ffmpeg **不要**（パース + 文字数 + コスト見積もりのみ） |
-| 実 `build` / `build-all` | fit 段階で失敗。CLI 終了コード **2** |
+| 実 `build` / `build-all` | 音声合成の前に失敗。CLI 終了コード **2** |
 | `translate` / `glossary-suggest` | ffmpeg **不要** |
 | `imageio-ffmpeg` のみ | 動作可。ただし `ffprobe` が `(none)` になり得る。PATH の ffmpeg を推奨 |
 
@@ -220,13 +222,13 @@ srtspeak glossary-suggest --help
 |----------|------|
 | `doctor` | `XAI_API_KEY`、ffmpeg/ffprobe、ja_yomi、translate、glossary-suggest、PySide6 |
 | `languages` | API に送れる言語コード候補 |
-| `voices` | Grok ボイス一覧（キーがあれば API、無ければ builtin。男女とも） |
+| `voices` | Grok ボイス一覧（キーがあれば API、無ければ builtin）。`--voice-filter female` のように、性別・名前・特徴で絞り込める |
 | `dry-run` | パース + 文字数・TTS 概算コストのみ（ffmpeg 不要） |
 | `build` | 1 言語を生成（TTS） |
 | `build-all` | 複数言語を順に生成 |
 | `translate` | SRT→SRT 多ターゲット翻訳（Grok 4.7 Responses・タイミング固定） |
 | `glossary-suggest` | ソース SRT から用語集 JSON を提案 |
-| `gui` | PySide6 GUI（Build + Translate タブ） |
+| `gui` | PySide6 GUI（ビルド・翻訳・音量タブ） |
 
 グローバルオプション:
 
@@ -235,7 +237,7 @@ srtspeak glossary-suggest --help
 --verbose / --quiet
 ```
 
-`--quiet` / `--verbose` はサブコマンドの**前**に置く。
+`--quiet` / `--verbose` はサブコマンドの**前**に置く。`--verbose` は処理時間の記録（`[perf]`）も表示する。
 
 ```bat
 srtspeak --locale ja doctor
@@ -254,6 +256,8 @@ out/{lang}/
   fitted/{source_token}/     尺合わせ後（入力SRTごと）
   {output_stem}_{source_id}_{lang}.wav
   {output_stem}_{source_id}_{lang}.mp3 # --also-mp3 時
+  *_first{N}.wav             # --limit で一部だけ処理した結果
+  *_partial.wav              # 途中で中止したときの音声
   report_{source_token}.json # 入力SRTごとのレポート
   report.json            # 最新実行の互換レポート
 out/work/{lang}/
@@ -279,6 +283,7 @@ out/srt_gen/
   {target}/                         # BCP-47 トークン（例: en, pt-BR）
     {source_stem}_{target}.srt      # naming=stem（既定）
     GRAN_TENKU_{target}.srt         # naming=gran_tenku
+    *_first{N}.srt                  # --limit で一部だけ翻訳した結果
 out/work/translate/by_out/
   {target}__{out_srt_name}.json   # 例: en__GRAN_TENKU_en.srt.json
 ```
@@ -320,13 +325,13 @@ srtspeak build --srt GRAN_TENKU_Portugus.srt --lang pt --voice-id leo
 | オプション | 意味 | 既定 |
 |------------|------|------|
 | `--srt` | 入力 SRT | 必須 |
-| `--lang` | 内部キー `ja` / `en` / `pt` など | ファイル名から推定可 |
+| `--lang` | 言語 `ja` / `en` / `pt` など（大文字や `jp` も可） | ファイル名の末尾から推定。できなければ `ja` |
 | `--language-code` | API へ送る BCP-47 | lang のデフォルト（`pt`→`pt-BR`） |
 | `--out` | 出力ルート（lang を付与） | `out` |
 | `--work-dir` | 作業ルート | `out/work` |
 | `--voice-id` | ボイス ID（build-all は `lang=id` 可）。字幕ごとに設定した声が優先される | `leo` |
 | `--short-mode` | `pad` / `stretch` | `pad` |
-| `--max-speed` | atempo 積の上限。超過は hard_trim | なし |
+| `--max-speed` | atempo 積の上限（1 以上）。超過は hard_trim | なし |
 | `--tts-speed` | Grok の音声合成話速（`0.7`〜`1.5`）。字幕時間への最終フィットは別途適用 | `1.0` |
 | `--tail-pad-ms` | 最終キュー end 後の無音（base_wav 無し時） | `0` |
 | `--base-wav` | 既存 WAV にナレーションをミックス（base の rate/ch 維持）。SRT より短いと、はみ出した音声は入らず、警告する | なし |
@@ -390,9 +395,11 @@ srtspeak build-all ^
   --voice-id ja=leo --voice-id en=orion
 ```
 
+同じ言語の `--map` は 1 回だけ指定できる。最初の要求を送る前に、すべての SRT を確かめる。
+
 ### 翻訳（SRT→SRT）
 
-タイミング固定の多ターゲット翻訳。キュー数 / index / start-end ms は同一で、テキストのみ変更。プロバイダは xAI Responses REST の structured JSON（既定 `grok-4.7`、`store: false`）。TTS パイプラインとは分離。既存の翻訳キャッシュや出力 SRT は旧モデルの結果を再利用する場合があるため、Grok 4.7 で再生成する場合は `--no-cache` を指定する。
+タイミング固定の多ターゲット翻訳。キュー数 / index / start-end ms は同一で、テキストのみ変更。プロバイダは xAI Responses REST の structured JSON（既定 `grok-4.7`、`store: false`）。TTS パイプラインとは分離。翻訳済みの字幕はキャッシュを再利用するため、モデルを変えて訳し直すときは `--no-cache` を指定する。
 
 ```bat
 set "XAI_API_KEY=xai-..."
@@ -537,7 +544,7 @@ srtspeak gui
 - 「上書き保存」または「別名でSRT保存」を使う。保存しても画面は閉じない。別名で保存したあとは、新しいファイルを編集する。
 - SRT は常に UTF-8 で保存し、字幕番号は 1 からの連番になる。`<i>` などの書式タグと、時刻の後ろの位置指定は削除される。元から変わる場合は、保存前に知らせる。
 - TTS本文・抑揚・声・話速は、SRT と同じ場所の `.srtspeak.json` に保存する。SRT を移動するときは一緒に移す。CLI のビルドでも使われる。
-- SRT を別のアプリで編集すると、`.srtspeak.json` と一致しなくなりビルドがエラーになる。編集画面で開き、音声設定を引き継ぐか破棄するかを選んで保存し直す。
+- SRT を別のアプリで編集すると、`.srtspeak.json` と一致しなくなりビルドがエラーになる。編集画面で開き、音声設定を引き継ぐか破棄するかを選んで保存し直す。編集画面を開いている間に変更されたときは、上書きの前に知らせる。
 - 声を設定した `.srtspeak.json` は、0.1.10 以前では読み込めない。
 
 **保存できない場合**
@@ -594,6 +601,7 @@ srtspeak gui
 - インライン音声タグ: SRT本文に xAI のタグを記述できます。例: `<whisper>秘密です。</whisper>[pause]`。`[long-pause]`、`[laugh]`、`[chuckle]`、`[giggle]`、`[cry]`、`[tsk]`、`[tongue-click]`、`[hum-tune]` など。日本語読み変換ではタグを保護し、読み変換後に元のタグを戻します。本文のタグはプレーヤーによっては字幕に表示されるため、編集画面での設定を推奨します。
 - 尺合わせ: ffmpeg CLI のみ（`atempo` 0.5–2.0 多段、不足は pad 既定）
 - タイムライン: 無音キャンバスまたは base_wav。配置区間は半開 `[start, end)`。**PCM 加算ミックス**（±32767 クリップ）
+- SRT の文字コード: UTF-8、UTF-16（BOM 付き）、日本語の Shift_JIS（CP932）と EUC-JP。それ以外は UTF-8 で保存し直す
 - 言語の判定: ファイル名の末尾の言語を優先する（`talk_ja_en.srt` は `en`）
 - 途中で中止した音声は `_partial` を付けて保存し、完成済みの音声は変えない
 - トラック長: 最終キュー end + `tail_pad_ms`。`--base-wav` 時は base の長さ
@@ -618,7 +626,7 @@ srtspeak gui
 | コード | 意味 |
 |--------|------|
 | 0 | 成功（`doctor` は ffmpeg 欠落でも 0） |
-| 1 | 実行時エラー（TTS / 翻訳 / 用語集など） |
+| 1 | 実行時エラー（TTS / 日本語よみ / 翻訳 / 用語集 / ffmpeg など） |
 | 2 | 設定・引数・不正 SRT・**ffmpeg 欠落**・キー欠落 |
 | 130 | キャンセル（Ctrl+C） |
 
