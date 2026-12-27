@@ -2372,3 +2372,49 @@ msgstr ""
 #, python-brace-format
 msgid "Likely too fast ({n})"
 msgstr ""
+
+msgid "Build several languages"
+msgstr ""
+
+msgid "Build several languages…"
+msgstr ""
+
+msgid "Create the audio of several SRTs, each with its language and voice"
+msgstr ""
+
+msgid "Creates the audio of all these SRTs one after another. The other settings, such as speed, base WAV, max cues and dry-run, come from the Build tab. Voices set for single cues take priority."
+msgstr ""
+
+msgid "(choose)"
+msgstr ""
+
+msgid "Add SRTs…"
+msgstr ""
+
+msgid "Add SRTs"
+msgstr ""
+
+#, python-brace-format
+msgid "Choose the language of {name}."
+msgstr ""
+
+msgid "Build finished."
+msgstr ""
+
+msgid "Result of all languages"
+msgstr ""
+
+#, python-brace-format
+msgid "Dry-run: {n} SRTs, ~${cost} USD in total"
+msgstr ""
+
+#, python-brace-format
+msgid "Finished {done} of {total} SRTs: {status}"
+msgstr ""
+
+msgid "not started"
+msgstr ""
+
+#, python-brace-format
+msgid "{cues} cues, {chars} chars, ~${cost} USD"
+msgstr ""

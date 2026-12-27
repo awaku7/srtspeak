@@ -645,6 +645,19 @@ Applies the styles, voices, and speeds of one SRT to its translations.
 - Only SRTs whose cue numbers and times all match are changed. Others are left as they are and reported.
 - Styles, voices, and speeds of the translation are replaced. Its subtitle text and TTS text stay the same.
 
+#### Building several languages
+
+**Build several languages…** in the Build tab creates the audio of several SRTs one after another.
+
+1. Choose one or more SRTs with **Add SRTs…**. The language is taken from the file name; correct it if necessary
+2. Choose a voice for each SRT. It starts with the voice of the Build tab
+3. Press **Start**
+
+- Speed, base WAV, max cues, dry-run and the other settings come from the Build tab
+- Errors in the SRTs and missing API keys are found before anything is paid
+- If one SRT fails, the others are still built. The result lists every SRT and opens the audio
+- The chosen SRTs, languages and voices are kept until srtspeak is closed
+
 #### Volume
 
 Measures finished WAV files and adjusts them to a target loudness (requires ffmpeg).
