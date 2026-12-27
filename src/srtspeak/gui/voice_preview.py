@@ -33,12 +33,19 @@ class SamplePlayer(QObject):
         self._player.playbackStateChanged.connect(self._on_state)
         self._player.errorOccurred.connect(self._on_error)
 
+    def problem(self) -> str:
+        """Return why nothing can be played right now, or an empty string."""
+        if self._devices.defaultAudioOutput().isNull():
+            return _("No audio output device was found.")
+        return ""
+
     def play(self, path: Path) -> None:
-        device = self._devices.defaultAudioOutput()
-        if device.isNull():
-            self.failed.emit(_("No audio output device was found."))
+        # The device may have changed or gone since the sample was requested.
+        problem = self.problem()
+        if problem:
+            self.failed.emit(problem)
             return
-        self._output.setDevice(device)
+        self._output.setDevice(self._devices.defaultAudioOutput())
         self._player.setSource(QUrl.fromLocalFile(str(path.resolve())))
         self._player.play()
 
@@ -173,7 +180,10 @@ class VoicePreviewButton(QPushButton):
             player.stopped.connect(self._on_player_stopped)
             player.failed.connect(self._on_player_failed)
             self._player = player
-        return True
+        problem = self._player.problem()
+        if problem:
+            self.failed.emit(problem)
+        return not problem
 
     def _play(self, path: Path) -> None:
         self._set_state("playing")

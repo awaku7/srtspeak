@@ -97,6 +97,10 @@ def make_button(tts: FakeTts) -> Iterator[Callable[..., Any]]:
         def __init__(self, parent: QObject) -> None:
             super().__init__(parent)
             self.played: list[Path] = []
+            self.current_problem = ""
+
+        def problem(self) -> str:
+            return self.current_problem
 
         def play(self, path: Path) -> None:
             self.played.append(path)
@@ -187,6 +191,22 @@ def test_button_reports_problems(make_button, tts: FakeTts) -> None:
     assert "libpulse.so.0" in button.errors[0]
     assert tts.calls == []  # not charged for a sample that cannot be played
     assert button.state == "idle"
+
+
+def test_no_request_is_sent_without_an_output_device(
+    make_button, tts: FakeTts
+) -> None:
+    button = make_button()
+    button.click()
+    button.wait(lambda: button.state == "playing")
+    button.click()
+    tts.calls.clear()
+
+    # The device disappears while the player already exists.
+    button._player.current_problem = "no device"
+    button._get_request = lambda: PreviewRequest("eve", "ja")
+    button.click()
+    assert (button.state, button.errors, tts.calls) == ("idle", ["no device"], [])
 
 
 def test_cached_sample_plays_without_api_key(make_button, tts: FakeTts) -> None:
