@@ -896,21 +896,21 @@ msgstr "APIキー（XAI_API_KEY）"
 
 #: src/srtspeak/gui/app.py:337
 msgid "Save on this PC"
-msgstr ""
+msgstr "このPCに保存"
 
 #: src/srtspeak/gui/app.py:341
 msgid ""
 "Save via OS credential store (Windows Credential Locker / macOS Keychain / "
 "Linux Secret Service). Backend: "
-msgstr ""
+msgstr "OSの資格情報ストアに保存します（Windows 資格情報マネージャー / macOS キーチェーン / Linux Secret Service）。保存先: "
 
 #: src/srtspeak/gui/app.py:348 src/srtspeak/gui/app.py:446
 msgid "No secure store. Install: pip install keyring (or set XAI_API_KEY)."
-msgstr ""
+msgstr "安全な保存先がありません。pip install keyring を実行するか、環境変数 XAI_API_KEY を設定してください。"
 
 #: src/srtspeak/gui/app.py:352
 msgid "Clear saved"
-msgstr ""
+msgstr "保存したキーを削除"
 
 #: src/srtspeak/gui/app.py:371
 msgid "Build"
@@ -985,33 +985,33 @@ msgstr "エラー"
 
 #: src/srtspeak/gui/app.py:457
 msgid "Enter an API key above first (or set XAI_API_KEY in the environment)."
-msgstr ""
+msgstr "先に上の欄へAPIキーを入力してください（または環境変数 XAI_API_KEY を設定）。"
 
 #: src/srtspeak/gui/app.py:468
 msgid "Could not save key: "
-msgstr ""
+msgstr "キーを保存できませんでした: "
 
 #: src/srtspeak/gui/app.py:477
 msgid "Saved"
-msgstr ""
+msgstr "保存しました"
 
 #: src/srtspeak/gui/app.py:479
 msgid ""
 "API key saved in the OS credential store (this user only).\n"
 "Backend: "
-msgstr ""
+msgstr "APIキーをOSの資格情報ストアに保存しました（このユーザーのみ）。\n保存先: "
 
 #: src/srtspeak/gui/app.py:492 src/srtspeak/gui/app.py:498
 msgid "Cleared"
-msgstr ""
+msgstr "削除しました"
 
 #: src/srtspeak/gui/app.py:493
 msgid "Saved API key removed from this PC."
-msgstr ""
+msgstr "保存したAPIキーをこのPCから削除しました。"
 
 #: src/srtspeak/gui/app.py:499
 msgid "No saved API key found."
-msgstr ""
+msgstr "保存されたAPIキーはありません。"
 
 #: src/srtspeak/gui/app.py:525
 msgid "SRT file"
@@ -1837,3 +1837,126 @@ msgstr "読み上げの長さ: 元の約{ratio}倍（見積もり）"
 
 msgid "Glossary file not found:\n{path}"
 msgstr "用語集ファイルが見つかりません:\n{path}"
+
+msgid "Volume"
+msgstr "音量"
+
+msgid "Copy speech settings to translated SRTs"
+msgstr "音声スタイルを他言語SRTへコピー"
+
+msgid "Copy the style, speed and voice of each cue to translated SRTs with the same cue numbers and times."
+msgstr "現在のSRTの字幕番号・タイミングを照合し、複数の翻訳SRTへ抑揚・字幕別話速・字幕別の声を一括反映します。"
+
+msgid "Audio file name: <SRT name>_<path ID>_<lang>.wav"
+msgstr "音声ファイル名: <SRTベース名>_<入力パスID>_<lang>.wav"
+
+msgid "The path ID is a 12-digit identifier made from the input file path"
+msgstr "入力パスIDは入力ファイルパスから作る12桁の識別子です"
+
+msgid "Concurrent API requests for Japanese yomi and TTS (up to 4)"
+msgstr "同時に実行するAPIリクエスト数。日本語よみ変換とTTSに適用（最大4）"
+
+msgid "Parallel API requests"
+msgstr "並列APIリクエスト数"
+
+msgid "Grok speaking speed. Speech is fitted to the cue times separately."
+msgstr "Grokの音声合成速度。字幕時間への最終フィットは別途行います。"
+
+msgid "Grok speed (0.7–1.5)"
+msgstr "Grok話速 (0.7–1.5)"
+
+msgid "Add WAV files or drop them here. Selected files are measured or adjusted one by one. Adjusting keeps the original files."
+msgstr "WAVを追加、またはここにドラッグ＆ドロップしてください。選択したファイルを1件ずつ測定・調整します。調整時は元ファイルを残します。"
+
+msgid "Add audio"
+msgstr "音声を追加"
+
+msgid "Remove selected"
+msgstr "選択を削除"
+
+msgid "Clear list"
+msgstr "一覧をクリア"
+
+msgid "Clears the list only; audio files are not deleted"
+msgstr "一覧からのみ削除し、音声ファイルは削除しません"
+
+msgid "Target loudness"
+msgstr "目標ラウドネス"
+
+msgid "Measure selected"
+msgstr "選択音声を測定"
+
+msgid "Adjust selected"
+msgstr "選択音声を調整"
+
+msgid "Select WAV files"
+msgstr "WAVファイルを選択"
+
+msgid "Select the WAV files to process."
+msgstr "処理するWAVファイルを選択してください。"
+
+msgid "not measured"
+msgstr "未測定"
+
+msgid "Volume processing finished."
+msgstr "音量処理が完了しました。"
+
+msgid "Volume measured"
+msgstr "音量測定完了"
+
+msgid "Volume adjusted"
+msgstr "音量調整完了"
+
+msgid "{title}: {ok}/{total} succeeded"
+msgstr "{title}: {ok}/{total} 件成功"
+
+msgid "Files: {total}  OK: {ok}  Errors: {errors}"
+msgstr "対象: {total} 件  成功: {ok} 件  エラー: {errors} 件"
+
+msgid "File names: stem → <SRT name>_<lang>.srt / gran_tenku → GRAN_TENKU_<lang>.srt"
+msgstr "命名規則: stem → <入力SRT名>_<lang>.srt / gran_tenku → GRAN_TENKU_<lang>.srt"
+
+msgid "Speech settings"
+msgstr "音声スタイル"
+
+msgid "Select the SRT to copy the speech settings from."
+msgstr "スタイルの元になるSRTを選択してください。"
+
+msgid "The source SRT has no saved style, speed or voice for its cues. Set and save them in the SRT editor first."
+msgstr "元のSRTに保存済みの抑揚・字幕別話速・字幕別の声がありません。先に「SRT編集 / 音声表現」で設定して保存してください。"
+
+msgid "Select the translated SRTs to change (one or more)"
+msgstr "スタイルを反映する翻訳SRTを選択（複数可）"
+
+msgid "Copy speech settings"
+msgstr "音声スタイルをコピー"
+
+msgid "Copy the style, speed and voice of cues with the same number and time to {count} translated SRTs. Their TTS-only text is kept.\n\nContinue?"
+msgstr "{count} 個の翻訳SRTへ、字幕番号と時間が一致する字幕の抑揚・字幕別話速・字幕別の声を反映します。TTS専用本文は翻訳先の設定を保持します。\n\n続行しますか？"
+
+msgid "{name}: {count} cues"
+msgstr "{name}: {count} 件"
+
+msgid "Result of copying speech settings"
+msgstr "音声スタイルのコピー結果"
+
+msgid "OK: {ok}  Failed: {failed}"
+msgstr "成功: {ok} 件  失敗: {failed} 件"
+
+msgid "Changed {count} SRTs."
+msgstr "{count} 個のSRTへ反映しました。"
+
+msgid "stem = <input stem>_<lang>.srt; gran_tenku = GRAN_TENKU_<lang>.srt"
+msgstr "stem = <入力SRT名>_<lang>.srt、gran_tenku = GRAN_TENKU_<lang>.srt"
+
+msgid "output root (lang appended; WAV: <SRT stem>_<source ID>_<lang>.wav; default: out)"
+msgstr "出力フォルダ（言語別フォルダを作成。WAV: <SRT名>_<入力ID>_<lang>.wav、既定: out）"
+
+msgid "normalize final audio to integrated loudness (e.g. -16 LUFS; off by default)"
+msgstr "完成音声の統合ラウドネスを調整（例: -16 LUFS、既定: オフ）"
+
+msgid "Grok speech speed multiplier (0.7–1.5; default: 1.0)"
+msgstr "Grokの話速の倍率（0.7〜1.5、既定: 1.0）"
+
+msgid "maximum concurrent API requests for TTS and Japanese yomi (default: 2)"
+msgstr "TTSと日本語よみの同時APIリクエスト数の上限（既定: 2）"

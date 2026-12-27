@@ -1,6 +1,6 @@
 # srtspeak 設計書（実装準拠）
 
-**状態:** 実装済み（パッケージ版 `0.1.10`）。本ドキュメントはコードと同期した仕様の正本。  
+**状態:** 実装済み（パッケージ版 `0.1.11`）。本ドキュメントはコードと同期した仕様の正本。  
 **目的:** 多言語 SRT を xAI Grok TTS で音声化し、各キューの開始・終了時刻へ **強制フィット** したナレーション WAV を生成する。SRT→SRT 翻訳・日本語よみ・用語集提案には Grok 4.7 の Responses REST API を使う。
 
 関連:
@@ -138,7 +138,7 @@ GUI は **BCP-47 を1つ選ぶ** UI。内部 `lang` は `internal_lang_from_code
 
 - `BuildConfig` / `TranslateConfig` に `api_key` フィールドは **無い**
 - 平文キーを `gui_settings.json` / report / ログ / `.env` に **書かない**
-- GUI: **Save on this PC** / **Clear saved**（`core/secrets.py`）。backend 表示は `keyring:<Backend>` または `dpapi`
+- GUI: **このPCに保存** / **保存したキーを削除**（`core/secrets.py`）。backend 表示は `keyring:<Backend>` または `dpapi`
 - keyring 保存成功時は旧 DPAPI ファイルを削除して一本化
 - 本体依存: `PySide6>=6.6` / `keyring>=25`（`[dev]` にも keyring）
 - キー正規化: `normalize_api_key()` で空白・改行・タブを除去（env / session / prompt / store 共通）
@@ -531,7 +531,7 @@ srtspeak [--locale en|ja] [--verbose|--quiet] <command>
 - タブ: **Build**（TTS）/ **Translate** / **音量**
 - Build: SRT・Language（BCP-47 + Detect）・Voice（試聴付き）・SRT編集・他言語 SRT へのスタイルコピー・**絶対パス** Output folder + ディレクトリ選択・Base WAV・Max cues・Dry-run・ja_yomi・strip kaomoji・no-cache
 - Translate: ソース SRT・元言語・多ターゲット・**絶対パス** Output folder + ディレクトリ選択・glossary + Suggest・length mode・batch size・naming・fail-fast・no-cache・dry-run
-- 共有: API キー（マスク）・読み込み元ステータス/プレースホルダ・**Save on this PC** / **Clear saved**（keyring / DPAPI）
+- 共有: API キー（マスク）・読み込み元ステータス/プレースホルダ・**このPCに保存** / **保存したキーを削除**（keyring / DPAPI）
 - キー解決: 入力欄 / セッション / env / keyring / DPAPI を `_current_api_key()` で統一（言語検出含む）
 - 完了通知: 非モーダル。メイン窓は閉じない
 - Browse / パス確定: ファイル名から言語推定 → Build Language / Translate 元言語
@@ -676,3 +676,4 @@ optional extras（`pyproject.toml`）:
 | 0.1.8 同期 | GUI に声の性別フィルターを追加。性別不明の声は推測せず「すべて」で選択可能 |
 | 0.1.9 同期 | WAV の LUFS 測定・正規化、よみ変換/TTS API の並列数設定、翻訳並列数の既定値変更、出力命名規則の表示を追加 |
 | 0.1.10 同期 | SRT 編集・確認付き上書き、Grok 音声タグ/話速、字幕スタイル一括適用と多言語SRTへの反映を追加 |
+| 0.1.11 同期 | 字幕別の声・試聴、SRT編集の保存と引き継ぎ、翻訳の並行実行・考える深さ・読み上げの長さ合わせ、よみキャッシュの本文単位化を反映 |

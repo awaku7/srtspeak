@@ -524,7 +524,7 @@ def main() -> int:
             self._volume_tab = QWidget()
             self.tabs.addTab(self._build_tab, _("Build"))
             self.tabs.addTab(self._translate_tab, _("Translate"))
-            self.tabs.addTab(self._volume_tab, "音量")
+            self.tabs.addTab(self._volume_tab, _("Volume"))
 
             self._init_build_tab()
             self._init_translate_tab()
@@ -717,10 +717,9 @@ def main() -> int:
             wrap.setLayout(row)
             form.addRow(_("SRT file"), wrap)
 
-            copy_styles_btn = QPushButton("音声スタイルを他言語SRTへコピー")
+            copy_styles_btn = QPushButton(_("Copy speech settings to translated SRTs"))
             copy_styles_btn.setToolTip(
-                "現在のSRTの字幕番号・タイミングを照合し、複数の翻訳SRTへ"
-                "抑揚・字幕別話速・字幕別の声を一括反映します。"
+                _("Copy the style, speed and voice of each cue to translated SRTs with the same cue numbers and times.")
             )
             copy_styles_btn.clicked.connect(self._copy_speech_styles)
             form.addRow("", copy_styles_btn)
@@ -786,11 +785,12 @@ def main() -> int:
             wrap_out.setLayout(row_out)
             form.addRow(_("Output folder"), wrap_out)
             audio_naming_help = QLabel(
-                "音声ファイル名: <SRTベース名>_<入力パスID>_<lang>.wav "
-                "（--also-mp3 指定時は同名の.mp3も出力）"
+                _("Audio file name: <SRT name>_<path ID>_<lang>.wav")
             )
             audio_naming_help.setWordWrap(True)
-            audio_naming_help.setToolTip("入力パスIDは入力ファイルパスから作る12桁の識別子です")
+            audio_naming_help.setToolTip(
+                _("The path ID is a 12-digit identifier made from the input file path")
+            )
             form.addRow("", audio_naming_help)
 
             self.base_wav_edit = QLineEdit()
@@ -816,10 +816,10 @@ def main() -> int:
             self.build_parallel_spin.setRange(1, 4)
             self.build_parallel_spin.setValue(2)
             self.build_parallel_spin.setToolTip(
-                "同時に実行するAPIリクエスト数。日本語よみ変換とTTSに適用（最大4）"
+                _("Concurrent API requests for Japanese yomi and TTS (up to 4)")
             )
             self.build_parallel_spin.valueChanged.connect(self._save_current_settings)
-            form.addRow("並列APIリクエスト数", self.build_parallel_spin)
+            form.addRow(_("Parallel API requests"), self.build_parallel_spin)
             self.tts_speed_spin = QDoubleSpinBox()
             self.tts_speed_spin.setRange(0.7, 1.5)
             self.tts_speed_spin.setDecimals(2)
@@ -827,13 +827,13 @@ def main() -> int:
             self.tts_speed_spin.setValue(1.0)
             self.tts_speed_spin.setSuffix("×")
             self.tts_speed_spin.setToolTip(
-                "Grokの音声合成速度。字幕時間への最終フィットは別途行います。"
+                _("Grok speaking speed. Speech is fitted to the cue times separately.")
             )
             self.tts_speed_spin.valueChanged.connect(self._save_current_settings)
             self.tts_speed_spin.valueChanged.connect(
                 lambda *_args: self.preview_btn.stop()
             )
-            form.addRow("Grok話速 (0.7–1.5)", self.tts_speed_spin)
+            form.addRow(_("Grok speed (0.7–1.5)"), self.tts_speed_spin)
             self.dry_run_cb = QCheckBox(_("Dry-run (estimate only, no TTS)"))
             form.addRow("", self.dry_run_cb)
             self.ja_yomi_cb = QCheckBox(_("Japanese yomi (kanji → hiragana)"))
@@ -876,8 +876,7 @@ def main() -> int:
         def _init_volume_tab(self) -> None:
             layout = QVBoxLayout(self._volume_tab)
             note = QLabel(
-                "WAVを追加、またはここにドラッグ＆ドロップしてください。"
-                "選択したファイルを1件ずつ測定・調整します。調整時は元ファイルを残します。"
+                _("Add WAV files or drop them here. Selected files are measured or adjusted one by one. Adjusting keeps the original files.")
             )
             note.setWordWrap(True)
             layout.addWidget(note)
@@ -892,12 +891,14 @@ def main() -> int:
             layout.addWidget(self.volume_files, 1)
 
             file_buttons = QHBoxLayout()
-            add_btn = QPushButton("音声を追加")
+            add_btn = QPushButton(_("Add audio"))
             add_btn.clicked.connect(self._add_volume_files)
-            remove_btn = QPushButton("選択を削除")
+            remove_btn = QPushButton(_("Remove selected"))
             remove_btn.clicked.connect(self._remove_volume_files)
-            self.volume_clear_btn = QPushButton("一覧をクリア")
-            self.volume_clear_btn.setToolTip("一覧からのみ削除し、音声ファイルは削除しません")
+            self.volume_clear_btn = QPushButton(_("Clear list"))
+            self.volume_clear_btn.setToolTip(
+                _("Clears the list only; audio files are not deleted")
+            )
             self.volume_clear_btn.clicked.connect(self._clear_volume_files)
             file_buttons.addWidget(add_btn)
             file_buttons.addWidget(remove_btn)
@@ -906,7 +907,7 @@ def main() -> int:
             layout.addLayout(file_buttons)
 
             target_row = QHBoxLayout()
-            target_row.addWidget(QLabel("目標ラウドネス"))
+            target_row.addWidget(QLabel(_("Target loudness")))
             self.lufs_spin = QDoubleSpinBox()
             self.lufs_spin.setRange(-36.0, -5.0)
             self.lufs_spin.setDecimals(1)
@@ -919,11 +920,11 @@ def main() -> int:
             layout.addLayout(target_row)
 
             action_row = QHBoxLayout()
-            self.volume_measure_btn = QPushButton("選択音声を測定")
+            self.volume_measure_btn = QPushButton(_("Measure selected"))
             self.volume_measure_btn.clicked.connect(
                 lambda: self._start_volume_action("measure")
             )
-            self.volume_normalize_btn = QPushButton("選択音声を調整")
+            self.volume_normalize_btn = QPushButton(_("Adjust selected"))
             self.volume_normalize_btn.clicked.connect(
                 lambda: self._start_volume_action("normalize")
             )
@@ -944,7 +945,7 @@ def main() -> int:
         def _add_volume_files(self) -> None:
             paths, _selected_filter = QFileDialog.getOpenFileNames(
                 self,
-                "WAVファイルを選択",
+                _("Select WAV files"),
                 self._last_browse_dir,
                 "WAV audio (*.wav)",
             )
@@ -997,7 +998,9 @@ def main() -> int:
             ]
             paths = [path for path in paths if path.is_file()]
             if not paths:
-                QMessageBox.information(self, "音量", "処理するWAVファイルを選択してください。")
+                QMessageBox.information(
+                    self, _("Volume"), _("Select the WAV files to process.")
+                )
                 return
             if action not in ("measure", "normalize"):
                 return
@@ -1031,7 +1034,7 @@ def main() -> int:
                 if item is None:
                     continue
                 if result.get("error"):
-                    item.setText(f"{Path(source).name} — エラー: {result['error']}")
+                    item.setText(f"{Path(source).name} — {_('Error')}: {result['error']}")
                     continue
                 stats = result.get("stats")
                 if not isinstance(stats, dict):
@@ -1039,33 +1042,39 @@ def main() -> int:
                 if action == "measure":
                     measured = stats.get("integrated_lufs")
                     peak = stats.get("true_peak_dbtp")
-                    measured_text = "未測定" if measured is None else f"{measured:.1f} LUFS"
+                    measured_text = _("not measured") if measured is None else f"{measured:.1f} LUFS"
                     peak_text = "—" if peak is None else f"TP {peak:.1f} dBTP"
                     item.setText(f"{Path(source).name} — {measured_text} / {peak_text}")
                 else:
                     output = str(result.get("output_path", ""))
                     measured = stats.get("output_lufs")
-                    measured_text = "未測定" if measured is None else f"{measured:.1f} LUFS"
+                    measured_text = _("not measured") if measured is None else f"{measured:.1f} LUFS"
                     item.setText(
                         f"{Path(source).name} → {Path(output).name} — {measured_text}"
                     )
 
         def _format_volume_summary(self, report: object) -> tuple[str, str, str]:
             if not isinstance(report, dict):
-                return "音量処理完了", "音量処理が完了しました。", "音量処理が完了しました。"
+                done = _("Volume processing finished.")
+                return _("Done"), done, done
             action = report.get("action")
             results = report.get("results", [])
             results = results if isinstance(results, list) else []
             errors = sum(
                 1 for result in results if isinstance(result, dict) and result.get("error")
             )
-            action_label = "測定" if action == "measure" else "調整"
-            title = f"音量{action_label}完了"
-            label = f"{action_label}: {len(results) - errors}/{len(results)} 件成功"
+            title = (
+                _("Volume measured")
+                if action == "measure"
+                else _("Volume adjusted")
+            )
+            label = _("{title}: {ok}/{total} succeeded").format(
+                title=title, ok=len(results) - errors, total=len(results)
+            )
             details = [
-                f"{action_label}対象: {len(results)} 件",
-                f"成功: {len(results) - errors} 件",
-                f"エラー: {errors} 件",
+                _("Files: {total}  OK: {ok}  Errors: {errors}").format(
+                    total=len(results), ok=len(results) - errors, errors=errors
+                )
             ]
             for result in results:
                 if isinstance(result, dict) and result.get("error"):
@@ -1188,7 +1197,7 @@ def main() -> int:
                     "1 = serial"
                 )
             )
-            form.addRow("並列APIリクエスト数", self.tr_parallel_spin)
+            form.addRow(_("Parallel API requests"), self.tr_parallel_spin)
 
             self.tr_effort_combo = QComboBox()
             for effort, label in (
@@ -1215,8 +1224,7 @@ def main() -> int:
             self.tr_naming_combo.addItem(_("{stem}_{lang}.srt"), "stem")
             self.tr_naming_combo.addItem("GRAN_TENKU_{lang}.srt", "gran_tenku")
             naming_help = QLabel(
-                "命名規則: stem → <入力SRT名>_<lang>.srt / "
-                "gran_tenku → GRAN_TENKU_<lang>.srt"
+                _("File names: stem → <SRT name>_<lang>.srt / gran_tenku → GRAN_TENKU_<lang>.srt")
             )
             naming_help.setWordWrap(True)
             form.addRow("", naming_help)
@@ -1527,26 +1535,27 @@ def main() -> int:
             source = Path(self.srt_edit.text().strip())
             if not source.is_file():
                 QMessageBox.warning(
-                    self, "音声スタイル", "スタイルの元になるSRTを選択してください。"
+                    self,
+                    _("Speech settings"),
+                    _("Select the SRT to copy the speech settings from."),
                 )
                 return
             try:
                 profiles = load_speech_profiles(source)
             except ValueError as exc:
-                QMessageBox.warning(self, "音声スタイル", str(exc))
+                QMessageBox.warning(self, _("Speech settings"), str(exc))
                 return
             if not any(p.has_delivery for p in profiles.values()):
                 QMessageBox.information(
                     self,
-                    "音声スタイル",
-                    "元のSRTに保存済みの抑揚・字幕別話速・字幕別の声がありません。"
-                    "先に「SRT編集 / 音声表現」で設定して保存してください。",
+                    _("Speech settings"),
+                    _("The source SRT has no saved style, speed or voice for its cues. Set and save them in the SRT editor first."),
                 )
                 return
 
             targets, _selected_filter = QFileDialog.getOpenFileNames(
                 self,
-                "スタイルを反映する翻訳SRTを選択（複数可）",
+                _("Select the translated SRTs to change (one or more)"),
                 str(source.parent),
                 "SRT files (*.srt)",
             )
@@ -1559,10 +1568,8 @@ def main() -> int:
                 return
             answer = QMessageBox.question(
                 self,
-                "音声スタイルをコピー",
-                f"{len(targets)} 個の翻訳SRTへ、字幕番号と時間が一致する字幕の"
-                "抑揚・字幕別話速・字幕別の声を反映します。TTS専用本文は翻訳先の設定を保持します。"
-                "\n\n続行しますか？",
+                _("Copy speech settings"),
+                _("Copy the style, speed and voice of cues with the same number and time to {count} translated SRTs. Their TTS-only text is kept.\n\nContinue?").format(count=len(targets)),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
             )
@@ -1574,21 +1581,29 @@ def main() -> int:
             for target in targets:
                 try:
                     count = copy_speech_styles(source, target)
-                    copied.append(f"{Path(target).name}: {count} 件")
+                    copied.append(
+                        _("{name}: {count} cues").format(
+                            name=Path(target).name, count=count
+                        )
+                    )
                 except (OSError, ValueError) as exc:
                     errors.append(f"{Path(target).name}: {exc}")
             details = "\n".join(copied + errors)
             if errors:
                 QMessageBox.warning(
                     self,
-                    "音声スタイルのコピー結果",
-                    f"成功 {len(copied)} 件 / 失敗 {len(errors)} 件\n\n{details}",
+                    _("Result of copying speech settings"),
+                    _("OK: {ok}  Failed: {failed}").format(
+                        ok=len(copied), failed=len(errors)
+                    )
+                    + f"\n\n{details}",
                 )
             else:
                 QMessageBox.information(
                     self,
-                    "音声スタイルのコピー結果",
-                    f"{len(copied)} 個のSRTへ反映しました。\n\n{details}",
+                    _("Result of copying speech settings"),
+                    _("Changed {count} SRTs.").format(count=len(copied))
+                    + f"\n\n{details}",
                 )
 
         def _browse_tr_srt(self) -> None:

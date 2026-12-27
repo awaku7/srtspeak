@@ -1,6 +1,6 @@
 # 多言語 SRT 生成 — 設計と srtspeak アダプト方針
 
-**状態:** 実装済み（パッケージ `0.1.10`）・設計版 1.3  
+**状態:** 実装済み（パッケージ `0.1.11`）・設計版 1.4  
 **目的:** 入力 SRT 1 本から、**タイムコードを保持したまま**他言語 SRT を高精度に生成し、既存の `build` / `build-all`（Grok TTS + 強制フィット）へそのまま流す。  
 **関連:** [DESIGN.md](../DESIGN.md)（TTS パイプライン正本）  
 **必須:** TDD（P9）・progress（P5）・multi-target（P5b）・**言語以外同一（P0）**  
@@ -545,7 +545,7 @@ translate: xAI Responses REST (same XAI_API_KEY)
 
 - タブ **Translate**: ソース SRT、ターゲット複数チェック、glossary + Suggest、out、length mode、batch size、naming、fail-fast、no-cache、dry-run、実行、進捗
 - ソースパス Browse / 確定: `guess_lang_from_filename` → 元言語コンボ
-- 共有 API キー: マスク + **Save on this PC** / **Clear saved**（OS keyring; Windows 旧 DPAPI 移行）
+- 共有 API キー: マスク + **このPCに保存** / **保存したキーを削除**（OS keyring; Windows 旧 DPAPI 移行）
 - 進捗: 下部共有ラベル + bar（0–1000）。worker → `queue.SimpleQueue` + ~80ms drain（Responses API heartbeat で「実行中…」固定しない）
 - 診断: `SRTSPEAK_GUI_PROGRESS_LOG=1` → `out/work/gui_progress.log` のみ
 - 生成 SRT パスは `translate_report.json` / 結果ダイアログで確認し、Build タブへ手動で渡す
@@ -637,9 +637,9 @@ CLI ヘルプ・エラーは既存 gettext。**訳文本体はユーザーコン
 
 ---
 
-## 10. 実装状況（パッケージ v0.1.10）
+## 10. 実装状況（パッケージ v0.1.11）
 
-以下は当初の計画を現在のコードに照らして更新したチェックリスト。v0.1.10 では Phase 0–3 の必須機能を実装済み。任意項目と v2 項目は未実装。
+以下は当初の計画を現在のコードに照らして更新したチェックリスト。v0.1.11 では Phase 0–3 の必須機能を実装済み。任意項目と v2 項目は未実装。
 
 ### Phase 0 — 合意事項
 
@@ -654,7 +654,7 @@ CLI ヘルプ・エラーは既存 gettext。**訳文本体はユーザーコン
 - [x] cache、複数ターゲット、部分失敗、`--fail-fast`
 - [x] 共通 REST クライアント `core/xai_responses.py`
 - [x] progress、キャンセル、CLI、ターゲット別 report
-- [x] pytest 全スイート（v0.1.10 対応作業で再検証）
+- [x] pytest 全スイート（v0.1.11 対応作業で再検証）
 
 ### Phase 2 — 正確さ強化
 
@@ -724,5 +724,4 @@ DESIGN.md §1.2 の「文章リライト」は以下の責任分離を記載済�
 | 1.1 | パッケージ 0.1.7 同期: テキスト処理を xAI Responses REST (`grok-4.7`) へ移行。cache / dry-run / 進捗 / 実装状況を更新 |
 | 1.2 | パッケージ 0.1.9 同期: 実装状況・検証記述を更新。翻訳APIの並列数既定値と出力命名規則の説明を反映 |
 | 1.3 | パッケージ 0.1.10 同期: SRT編集、音声プロファイルの多言語反映、話速/スタイルの実装状況を更新 |
-
-
+| 1.4 | パッケージ 0.1.11 同期: ターゲットの並行翻訳、考える深さ、読み上げの長さの目標、出力SRTからのシード廃止、同名SRTの保護を反映 |

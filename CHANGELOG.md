@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## [Unreleased]
+## [0.1.11] - 2026-12-27
 
 ### Added
 - Set a voice per cue in the SRT editor, and apply a style, voice and speed together to any selected cues. All cues with the same voice or style can be selected at once. Voices are also copied to translated SRTs.
@@ -13,6 +13,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 - Translate faster: think at `low` by default and translate several languages at once. Defaults are now 20 cues per request and 4 concurrent requests over all languages. Results show the time and request count. Japanese reading, glossary and language detection also use `low`.
+- Translate the remaining English buttons and Japanese-only texts of the GUI.
 - Show `[perf]` lines only with `--verbose`.
 - SRT editor: stay open after saving, support the English locale, and announce cue renumbering and encoding changes before saving.
 - SRT editor: after an SRT was changed elsewhere, its speech settings can be kept, matched by cue number.
@@ -25,6 +26,7 @@ All notable changes to this project are documented in this file.
 - Do not reuse an existing output SRT when the translation cache is missing; it could keep translations of an older source text.
 - Translating an SRT of the same name from another folder no longer overwrites the earlier translation.
 - Report a missing glossary (`--glossary` / `--merge`, GUI) instead of ignoring it.
+- `--help` with `--locale` was shown in the language of the OS.
 - Start the GUI even when `gui_settings.json` is broken.
 - Reject `--max-speed` below 1 and a negative `--tail-pad-ms`.
 - Reject an unreadable `--base-wav` before using the API. ffmpeg failures and Japanese reading API errors exit with code 1 and a message.

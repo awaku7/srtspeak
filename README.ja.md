@@ -18,7 +18,7 @@ SRT 多言語 TTS。各キューの開始・終了時刻へ音声を強制フィ
 | ffmpeg / ffprobe | PATH 上を推奨。無ければ optional `imageio-ffmpeg` |
 | API キー | 実 TTS / 翻訳 / 用語集 / ja_yomi 時のみ `XAI_API_KEY`（dry-run ではテキストモデルを呼ばない） |
 
-パッケージ版: **0.1.10**（`pyproject.toml`）。
+パッケージ版: **0.1.11**（`pyproject.toml`）。
 
 ## インストール
 
@@ -157,7 +157,7 @@ TTS は **xAI Grok のみ**（`POST https://api.x.ai/v1/tts`）。
 | 解決順 | CLI: env → **OS keyring** → 旧 Windows DPAPI（移行） → `getpass`。GUI: 画面で入力したキー → env → **OS keyring** → 旧 Windows DPAPI |
 | dry-run | キー任意（テキストモデルへのAPIリクエストはスキップ） |
 | 実 TTS / 翻訳 / 用語集 | 解決チェーン。無ければ終了コード 2 |
-| GUI | キー準備済み時は入力欄をロックし、**Change / Override** で別のキーを入力すると、終了するまで環境変数や保存済みのキーより優先する。**Save on this PC** はOS資格情報ストアへ保存、**Clear saved** は保存済みキーのみ削除（環境変数／セッションキーは対象外） |
+| GUI | キー準備済み時は入力欄をロックし、**変更／上書き** で別のキーを入力すると、終了するまで環境変数や保存済みのキーより優先する。**このPCに保存** はOS資格情報ストアへ保存、**保存したキーを削除** は保存済みキーのみ削除（環境変数／セッションキーは対象外） |
 
 Windows cmd（現在のウィンドウのみ）:
 

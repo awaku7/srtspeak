@@ -1781,3 +1781,126 @@ msgstr ""
 
 msgid "Glossary file not found:\n{path}"
 msgstr ""
+
+msgid "Volume"
+msgstr ""
+
+msgid "Copy speech settings to translated SRTs"
+msgstr ""
+
+msgid "Copy the style, speed and voice of each cue to translated SRTs with the same cue numbers and times."
+msgstr ""
+
+msgid "Audio file name: <SRT name>_<path ID>_<lang>.wav"
+msgstr ""
+
+msgid "The path ID is a 12-digit identifier made from the input file path"
+msgstr ""
+
+msgid "Concurrent API requests for Japanese yomi and TTS (up to 4)"
+msgstr ""
+
+msgid "Parallel API requests"
+msgstr ""
+
+msgid "Grok speaking speed. Speech is fitted to the cue times separately."
+msgstr ""
+
+msgid "Grok speed (0.7–1.5)"
+msgstr ""
+
+msgid "Add WAV files or drop them here. Selected files are measured or adjusted one by one. Adjusting keeps the original files."
+msgstr ""
+
+msgid "Add audio"
+msgstr ""
+
+msgid "Remove selected"
+msgstr ""
+
+msgid "Clear list"
+msgstr ""
+
+msgid "Clears the list only; audio files are not deleted"
+msgstr ""
+
+msgid "Target loudness"
+msgstr ""
+
+msgid "Measure selected"
+msgstr ""
+
+msgid "Adjust selected"
+msgstr ""
+
+msgid "Select WAV files"
+msgstr ""
+
+msgid "Select the WAV files to process."
+msgstr ""
+
+msgid "not measured"
+msgstr ""
+
+msgid "Volume processing finished."
+msgstr ""
+
+msgid "Volume measured"
+msgstr ""
+
+msgid "Volume adjusted"
+msgstr ""
+
+msgid "{title}: {ok}/{total} succeeded"
+msgstr ""
+
+msgid "Files: {total}  OK: {ok}  Errors: {errors}"
+msgstr ""
+
+msgid "File names: stem → <SRT name>_<lang>.srt / gran_tenku → GRAN_TENKU_<lang>.srt"
+msgstr ""
+
+msgid "Speech settings"
+msgstr ""
+
+msgid "Select the SRT to copy the speech settings from."
+msgstr ""
+
+msgid "The source SRT has no saved style, speed or voice for its cues. Set and save them in the SRT editor first."
+msgstr ""
+
+msgid "Select the translated SRTs to change (one or more)"
+msgstr ""
+
+msgid "Copy speech settings"
+msgstr ""
+
+msgid "Copy the style, speed and voice of cues with the same number and time to {count} translated SRTs. Their TTS-only text is kept.\n\nContinue?"
+msgstr ""
+
+msgid "{name}: {count} cues"
+msgstr ""
+
+msgid "Result of copying speech settings"
+msgstr ""
+
+msgid "OK: {ok}  Failed: {failed}"
+msgstr ""
+
+msgid "Changed {count} SRTs."
+msgstr ""
+
+msgid "stem = <input stem>_<lang>.srt; gran_tenku = GRAN_TENKU_<lang>.srt"
+msgstr ""
+
+msgid "output root (lang appended; WAV: <SRT stem>_<source ID>_<lang>.wav; default: out)"
+msgstr ""
+
+msgid "normalize final audio to integrated loudness (e.g. -16 LUFS; off by default)"
+msgstr ""
+
+msgid "Grok speech speed multiplier (0.7–1.5; default: 1.0)"
+msgstr ""
+
+msgid "maximum concurrent API requests for TTS and Japanese yomi (default: 2)"
+msgstr ""
