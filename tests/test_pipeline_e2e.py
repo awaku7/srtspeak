@@ -12,7 +12,7 @@ import pytest
 
 from srtspeak.core.cancel import BuildCancelled, CancellationToken
 from srtspeak.core.models import BuildConfig
-from srtspeak.core.pipeline import BuildService, run_build
+from srtspeak.core.pipeline import BuildService, dry_run_build, run_build
 from srtspeak.core.speech_profiles import CueSpeechProfile, save_speech_profiles
 from srtspeak.core.util import ms_to_samples, wav_duration_ms
 
@@ -478,3 +478,54 @@ def test_low_rate_base_wav_keeps_cached_audio_quality(
     (cached,) = (tmp_path / "work" / "en" / "cache").iterdir()
     with wave.open(str(cached), "rb") as w:
         assert w.getframerate() == 48000
+
+
+def test_tts_only_text_is_converted_and_counted(tmp_path: Path) -> None:
+    srt = tmp_path / "in.srt"
+    srt.write_text(
+        "1\n00:00:00,000 --> 00:00:01,000\n字幕\n\n"
+        "2\n00:00:01,000 --> 00:00:02,000\n世界\n",
+        encoding="utf-8",
+    )
+    save_speech_profiles(srt, {1: CueSpeechProfile(tts_text="本日は[pause]", style="soft")})
+    cfg = BuildConfig(
+        srt_path=srt,
+        lang="ja",
+        language_code="ja",
+        out_dir=tmp_path / "out",
+        work_dir=tmp_path / "work",
+        parallel_requests=1,
+    )
+    asked: list[str] = []
+
+    def to_kana(items: list[dict[str, Any]], _key: str) -> dict[str, Any]:
+        asked.extend(item["text"] for item in items)
+        kana = {"本日": "ほんじつ", "世界": "せかい"}
+        cues = []
+        for item in items:
+            text = item["text"]
+            for kanji, reading in kana.items():
+                text = text.replace(kanji, reading)
+            cues.append({"index": item["index"], "text": text})
+        return {"cues": cues}
+
+    # Without a key the dry run counts the text before the kana conversion.
+    dry = dry_run_build(cfg)
+    assert [row["text_chars"] for row in dry["cues"]] == [
+        len("<soft>本日は[pause]</soft>"),
+        len("世界"),
+    ]
+    assert dry["total_chars"] == sum(row["text_chars"] for row in dry["cues"])
+
+    with (
+        patch("srtspeak.core.ja_yomi._call_chat_json", side_effect=to_kana),
+        patch(
+            "srtspeak.core.pipeline.synthesize_to_file", side_effect=_fake_synthesize
+        ) as tts,
+    ):
+        report = run_build(cfg, api_key="k")
+
+    assert not any("字幕" in text for text in asked)
+    sent = [call.kwargs["text"] for call in tts.call_args_list]
+    assert sent == ["<soft>ほんじつは[pause]</soft>", "せかい"]
+    assert [row["text_chars"] for row in report["cues"]] == [len(t) for t in sent]

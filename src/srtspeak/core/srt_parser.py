@@ -9,7 +9,7 @@ import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from srtspeak.core.speech_tags import strip_tags
+from srtspeak.core.speech_tags import has_removable_tags, strip_tags
 from srtspeak.i18n import _
 
 
@@ -325,6 +325,20 @@ def parse_srt(
         fixed.sort(key=lambda c: c.index)
         return fixed
     return cues
+
+
+def has_dropped_formatting(source: str) -> bool:
+    """Return True when parsing drops tags such as ``<i>`` or cue positions."""
+    for block in _split_blocks(source):
+        lines = block.strip("\n").split("\n")
+        if len(lines) < 2:
+            continue
+        timing = _ARROW_RE.split(lines[1].strip())
+        if len(timing) == 2 and len(timing[1].split()) > 1:
+            return True
+        if has_removable_tags("\n".join(lines[2:])):
+            return True
+    return False
 
 
 def apply_limit(cues: list[Cue], limit: int | None) -> list[Cue]:

@@ -13,6 +13,8 @@ All notable changes to this project are documented in this file.
 - Show each voice's gender in the GUI voice list, and add the gender of the 10 voices that had none so the gender filter and `voices --voice-filter` find them.
 
 ### Fixed
+- Convert TTS-only text with the Japanese reading pass instead of the unused subtitle text (kanji was sent as is), and include TTS-only text and speech tags in dry-run character counts and costs.
+- SRT editor: announce before saving that formatting tags and positions are removed, and ask to save when closing after speech settings were kept or discarded.
 - SRT editor: ask before discarding unsaved changes, delete every selected cue, add cues after the current one, and stop Enter in a time field from pressing a button.
 - SRT editor: select the cue that has an input error, open SRTs with overlapping cues without changing their times, and never replace an unconfirmed file when saving under a new name.
 - Restore both files when saving an SRT or its speech settings fails, and do not repeat a style tag that already encloses the text.

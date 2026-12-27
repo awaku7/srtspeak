@@ -370,3 +370,42 @@ def test_editor_is_translated(qapp, tmp_path: Path) -> None:
     dialog = _editor(tmp_path / "a.srt", _cues(1))
     assert dialog.delete_btn.text() == "選択字幕を削除"
     assert dialog.style_combo.itemText(0) == "通常"
+
+
+def test_dropped_formatting_is_announced_once(boxes, tmp_path: Path) -> None:
+    dialog = _editor(tmp_path / "a.srt", _cues(1), formatting_dropped=True)
+    assert dialog._overwrite() is True
+    assert "Formatting tags" in boxes.questions[0]
+    assert dialog._overwrite() is True
+    assert "Formatting tags" not in boxes.questions[1]
+
+
+def test_unsaved_profiles_are_offered_for_saving_on_close(
+    boxes, tmp_path: Path
+) -> None:
+    from PySide6.QtWidgets import QMessageBox
+
+    from srtspeak.core.speech_profiles import (
+        load_speech_profiles,
+        save_speech_profiles,
+    )
+
+    path = tmp_path / "a.srt"
+    profiles = {1: CueSpeechProfile(style="soft")}
+    path.write_text("old", encoding="utf-8")
+    save_speech_profiles(path, profiles)
+    path.write_text(format_srt(_cues(1)), encoding="utf-8")
+
+    dialog = _editor(path, _cues(1), profiles, profiles_unsaved=True)
+    dialog.show()
+    boxes.answer = QMessageBox.StandardButton.Cancel
+    dialog.close()
+    assert dialog.isVisible()
+    assert "do not match" in boxes.questions[0]
+
+    boxes.answer = QMessageBox.StandardButton.Yes
+    assert dialog._overwrite() is True
+    assert load_speech_profiles(path) == profiles
+    boxes.questions.clear()
+    dialog.close()
+    assert boxes.questions == []

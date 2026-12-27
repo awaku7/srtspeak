@@ -1694,3 +1694,12 @@ msgstr ""
 #, python-brace-format
 msgid "Audio playback is not available: {e}"
 msgstr ""
+
+msgid "Edit SRT / speech"
+msgstr ""
+
+msgid "Formatting tags such as <i> and positions written after the times will be removed."
+msgstr ""
+
+msgid "The speech settings do not match this SRT yet. Builds fail until you save here."
+msgstr ""

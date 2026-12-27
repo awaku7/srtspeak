@@ -8,6 +8,7 @@ import math
 import os
 import shutil
 import subprocess
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -45,6 +46,24 @@ def _work_lang_dir(config: BuildConfig) -> Path:
 
 def _out_lang_dir(config: BuildConfig) -> Path:
     return Path(config.out_dir)
+
+
+def _use_tts_text(
+    cues: list[Cue], profiles: dict[int, CueSpeechProfile]
+) -> tuple[list[Cue], dict[int, CueSpeechProfile]]:
+    """Move TTS-only text into the cues so later steps treat it like any text.
+
+    The Japanese yomi pass then converts what is spoken, not the unused subtitle.
+    """
+    spoken = {
+        index: profile.tts_text
+        for index, profile in profiles.items()
+        if profile.tts_text and profile.tts_text.strip()
+    }
+    return (
+        [replace(c, text=spoken[c.index]) if c.index in spoken else c for c in cues],
+        {index: replace(p, tts_text=None) for index, p in profiles.items()},
+    )
 
 
 def _cue_tts_settings(
@@ -417,7 +436,9 @@ def dry_run_build(
     text, srt_encoding = read_srt_text(config.srt_path)
     parsed_cues = parse_srt(text)
     speech_profiles = load_speech_profiles(config.srt_path)
-    cues = apply_limit(parsed_cues, config.limit)
+    cues, speech_profiles = _use_tts_text(
+        apply_limit(parsed_cues, config.limit), speech_profiles
+    )
     init_ja_yomi_log(_work_lang_dir(config))
     cues = apply_ja_yomi(
         cues,
@@ -438,16 +459,19 @@ def dry_run_build(
     )
 
     voice_id = resolve_voice_id(config.voice_id)
-    total_chars = sum(len(c.text) for c in cues)
+    total_chars = 0
     cue_rows: list[dict[str, Any]] = []
     for c in cues:
+        speak_text, _speed = _cue_tts_settings(c, config, speech_profiles)
+        text_chars = len(speak_text.strip())
+        total_chars += text_chars
         cue_rows.append(
             {
                 "index": c.index,
                 "start_ms": c.start_ms,
                 "end_ms": c.end_ms,
                 "window_ms": c.window_ms,
-                "text_chars": len(c.text),
+                "text_chars": text_chars,
                 "raw_duration_ms": None,
             }
         )
@@ -663,7 +687,9 @@ def run_build(
     text, srt_encoding = read_srt_text(config.srt_path)
     parsed_cues = parse_srt(text)
     speech_profiles = load_speech_profiles(config.srt_path)
-    cues = apply_limit(parsed_cues, config.limit)
+    cues, speech_profiles = _use_tts_text(
+        apply_limit(parsed_cues, config.limit), speech_profiles
+    )
     init_ja_yomi_log(_work_lang_dir(config))
     cues = apply_ja_yomi(
         cues,
@@ -862,7 +888,7 @@ def run_build(
                     "start_ms": cue.start_ms,
                     "end_ms": cue.end_ms,
                     "window_ms": cue.window_ms,
-                    "text_chars": len(cue.text),
+                    "text_chars": len(speak_text.strip()),
                     "tts_speed": cue_speed,
                     "raw_duration_ms": fit_result.raw_duration_ms,
                     "fitted_duration_ms": fit_result.fitted_duration_ms,

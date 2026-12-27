@@ -10,6 +10,7 @@ from srtspeak.core.srt_parser import (
     Cue,
     SrtParseError,
     format_srt,
+    has_dropped_formatting,
     parse_srt,
     parse_timestamp_ms,
 )
@@ -236,3 +237,18 @@ def test_speech_tags_survive_while_html_is_removed() -> None:
 def test_speech_tags_without_text_are_empty() -> None:
     with pytest.raises(SrtParseError):
         parse_srt(_one_cue_srt("<whisper></whisper>"))
+
+
+@pytest.mark.parametrize(
+    ("timing_suffix", "text", "dropped"),
+    [
+        ("", "plain 1 < 2", False),
+        ("", "<whisper>a</whisper> [pause]", False),
+        ("", "<i>a</i>", True),
+        (" X1:10 Y1:20", "a", True),
+    ],
+)
+def test_has_dropped_formatting(timing_suffix: str, text: str, dropped: bool) -> None:
+    first = f"1\n00:00:01,000 --> 00:00:02,000{timing_suffix}\n{text}\n"
+    second = "2\n00:00:03,000 --> 00:00:04,000\nb\n"
+    assert has_dropped_formatting(f"{first}\n{second}") is dropped

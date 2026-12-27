@@ -67,7 +67,13 @@ def main() -> int:
         secure_store_available,
         secure_store_backend_label,
     )
-    from srtspeak.core.srt_parser import SrtEncodingError, SrtParseError, parse_srt, read_srt_text
+    from srtspeak.core.srt_parser import (
+        SrtEncodingError,
+        SrtParseError,
+        has_dropped_formatting,
+        parse_srt,
+        read_srt_text,
+    )
     from srtspeak.core.speech_profiles import (
         SpeechProfileMismatchError,
         copy_speech_styles,
@@ -698,7 +704,7 @@ def main() -> int:
             self.srt_edit.editingFinished.connect(self._save_current_settings)
             browse = QPushButton("…")
             browse.clicked.connect(self._browse_srt)
-            edit_srt_btn = QPushButton("SRT編集 / 音声表現")
+            edit_srt_btn = QPushButton(_("Edit SRT / speech"))
             edit_srt_btn.clicked.connect(self._edit_srt)
             row = QHBoxLayout()
             row.addWidget(self.srt_edit)
@@ -1435,6 +1441,7 @@ def main() -> int:
                 )
                 return
             buttons = QMessageBox.StandardButton
+            profiles_unsaved = False
             try:
                 profiles = load_speech_profiles(path)
             except SpeechProfileMismatchError:
@@ -1460,6 +1467,7 @@ def main() -> int:
                     profiles = {}
                 else:
                     return
+                profiles_unsaved = True
             except ValueError as exc:
                 answer = QMessageBox.question(
                     self,
@@ -1474,7 +1482,16 @@ def main() -> int:
                 if answer != buttons.Yes:
                     return
                 profiles = {}
-            dialog = SrtEditorDialog(path, cues, profiles, self, encoding=encoding)
+                profiles_unsaved = True
+            dialog = SrtEditorDialog(
+                path,
+                cues,
+                profiles,
+                self,
+                encoding=encoding,
+                formatting_dropped=has_dropped_formatting(source_text),
+                profiles_unsaved=profiles_unsaved,
+            )
             dialog.exec()
             if dialog.saved_path:
                 self.srt_edit.setText(str(dialog.saved_path))

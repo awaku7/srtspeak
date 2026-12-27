@@ -89,11 +89,20 @@ class SrtEditorDialog(QDialog):
         parent: QWidget | None = None,
         *,
         encoding: str = "utf-8",
+        formatting_dropped: bool = False,
+        profiles_unsaved: bool = False,
     ) -> None:
+        """
+        *formatting_dropped*: the file has tags or positions that *cues* lack.
+        *profiles_unsaved*: *profiles* do not match the stored ones, so a build
+        fails until the SRT is saved here.
+        """
         super().__init__(parent)
         self.srt_path = Path(srt_path)
         self.saved_path: Path | None = None
         self._encoding = encoding
+        self._formatting_dropped = formatting_dropped
+        self._profiles_unsaved = profiles_unsaved
         self._rows: list[dict[str, object]] = []
         for cue in sorted(cues, key=lambda c: (c.start_ms, c.index)):
             profile = profiles.get(cue.index, CueSpeechProfile())
@@ -251,7 +260,7 @@ class SrtEditorDialog(QDialog):
 
     def _has_unsaved_changes(self) -> bool:
         self._store_current()
-        return self._rows != self._saved_rows
+        return self._profiles_unsaved or self._rows != self._saved_rows
 
     def _store_current(self) -> None:
         row = self._active_row
@@ -523,6 +532,13 @@ class SrtEditorDialog(QDialog):
                     "longer be copied to translated SRTs that keep the old numbers."
                 )
             )
+        if self._formatting_dropped:
+            notes.append(
+                _(
+                    "Formatting tags such as <i> and positions written after the "
+                    "times will be removed."
+                )
+            )
         if self._encoding not in _UTF8_NAMES:
             notes.append(
                 _("The character encoding changes from {encoding} to UTF-8.").format(
@@ -556,6 +572,8 @@ class SrtEditorDialog(QDialog):
         self.srt_path = target
         self.saved_path = target
         self._encoding = "utf-8"
+        self._formatting_dropped = False
+        self._profiles_unsaved = False
         for row, data in enumerate(self._rows):
             data["index"] = row + 1
         self._saved_rows = self._snapshot()
@@ -614,10 +632,20 @@ class SrtEditorDialog(QDialog):
         """Close, Esc and the window button all arrive here."""
         if self._has_unsaved_changes():
             buttons = QMessageBox.StandardButton
+            message = _("Save the changes before closing?")
+            if self._profiles_unsaved:
+                message = (
+                    _(
+                        "The speech settings do not match this SRT yet. "
+                        "Builds fail until you save here."
+                    )
+                    + "\n\n"
+                    + message
+                )
             answer = QMessageBox.question(
                 self,
                 _("Unsaved changes"),
-                _("Save the changes before closing?"),
+                message,
                 buttons.Save | buttons.Discard | buttons.Cancel,
                 buttons.Save,
             )
