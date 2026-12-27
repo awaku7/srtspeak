@@ -5,7 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
-- Set a voice per cue in the SRT editor, and apply a style, voice and speed together to any selected cues. Voices are also copied to translated SRTs.
+- Set a voice per cue in the SRT editor, and apply a style, voice and speed together to any selected cues. All cues with the same voice or style can be selected at once. Voices are also copied to translated SRTs.
 - Preview the selected voice in the GUI with a short sample in the current language and speed. Each combination is synthesized once (paid) and then played from the cache.
 
 ### Changed

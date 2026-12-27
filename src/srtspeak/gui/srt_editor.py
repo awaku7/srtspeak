@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from pathlib import Path
 
 from PySide6.QtWidgets import (
@@ -123,6 +124,7 @@ class SrtEditorDialog(QDialog):
             )
         self._saved_rows = self._snapshot()
         self._active_row: int | None = None
+        self._match_choices: list[tuple[str, tuple[str, str] | None]] = []
         self._refresh_title()
         self.setMinimumSize(900, 650)
 
@@ -143,7 +145,15 @@ class SrtEditorDialog(QDialog):
         self.cue_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         self.cue_list.setToolTip(_("Use Ctrl / Shift to select several cues."))
         self.cue_list.currentRowChanged.connect(self._select_row)
-        body.addWidget(self.cue_list)
+        self.match_combo = QComboBox()
+        self.match_combo.setToolTip(
+            _("Selects every cue that uses the chosen voice or style.")
+        )
+        self.match_combo.activated.connect(self._select_matching)
+        list_column = QVBoxLayout()
+        list_column.addWidget(self.match_combo)
+        list_column.addWidget(self.cue_list, 1)
+        body.addLayout(list_column)
 
         form = QFormLayout()
         self.start_edit = QLineEdit()
@@ -173,6 +183,9 @@ class SrtEditorDialog(QDialog):
 
         self.voice_combo = self._create_voice_combo()
         form.addRow(_("Voice"), self.voice_combo)
+        # Keep the list and the selection choices up to date while editing.
+        for combo in (self.style_combo, self.voice_combo):
+            combo.activated.connect(lambda *_args: self._store_current())
 
         speed_row = QHBoxLayout()
         self.speed_override = QCheckBox(_("Override speed for this cue only"))
@@ -329,6 +342,7 @@ class SrtEditorDialog(QDialog):
             voice_id=str(self.voice_combo.currentData() or ""),
         )
         self._update_list_item(row)
+        self._refresh_match_combo()
 
     def _select_row(self, row: int) -> None:
         self._store_current()
@@ -372,6 +386,7 @@ class SrtEditorDialog(QDialog):
             self.cue_list.addItem(QListWidgetItem(""))
             self._update_list_item(row)
         self.cue_list.blockSignals(False)
+        self._refresh_match_combo()
         if self._rows:
             self.cue_list.setCurrentRow(min(max(select, 0), len(self._rows) - 1))
             return
@@ -395,6 +410,52 @@ class SrtEditorDialog(QDialog):
 
     def _selected_rows(self) -> list[int]:
         return sorted(self.cue_list.row(item) for item in self.cue_list.selectedItems())
+
+    def _refresh_match_combo(self) -> None:
+        """List only the voices and styles that this SRT really uses."""
+        choices: list[tuple[str, tuple[str, str] | None]] = [
+            (_("Select cues by voice or style…"), None)
+        ]
+        voices = Counter(str(data["voice_id"]) for data in self._rows)
+        for voice_id, count in sorted(voices.items()):
+            name = voice_id or _("Voice chosen for the build")
+            choices.append(
+                (
+                    _("Voice: {name} ({n})").format(name=name, n=count),
+                    ("voice_id", voice_id),
+                )
+            )
+        styles = Counter(str(data["style"]) for data in self._rows)
+        for label, tag in STYLE_OPTIONS:
+            if styles[tag]:
+                choices.append(
+                    (
+                        _("Style: {name} ({n})").format(name=_(label), n=styles[tag]),
+                        ("style", tag),
+                    )
+                )
+        if choices == self._match_choices:
+            return
+        self._match_choices = choices
+        self.match_combo.clear()
+        self.match_combo.addItems([text for text, _match in choices])
+
+    def _select_matching(self, choice: int) -> None:
+        match = self._match_choices[choice][1]
+        self.match_combo.setCurrentIndex(0)
+        if match is None:
+            return
+        field, value = match
+        self._store_current()
+        rows = [row for row, data in enumerate(self._rows) if data[field] == value]
+        if not rows:
+            return
+        self.cue_list.setCurrentRow(rows[0])
+        self.cue_list.clearSelection()
+        for row in rows:
+            self.cue_list.item(row).setSelected(True)
+        self.cue_list.scrollToItem(self.cue_list.item(rows[0]))
+        self.status_label.setText(_("Selected {n} cues.").format(n=len(rows)))
 
     # ----- editing actions --------------------------------------------------
 
@@ -424,6 +485,7 @@ class SrtEditorDialog(QDialog):
             self._update_list_item(row)
         if self._active_row is not None:
             self._load_fields(self._active_row)
+        self._refresh_match_combo()
         self.status_label.setText(
             _("Changed {n} cues.").format(n=len(selected_rows))
         )

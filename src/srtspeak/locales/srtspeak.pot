@@ -1721,3 +1721,21 @@ msgstr ""
 #, python-brace-format
 msgid "Changed {n} cues."
 msgstr ""
+
+msgid "Selects every cue that uses the chosen voice or style."
+msgstr ""
+
+msgid "Select cues by voice or style…"
+msgstr ""
+
+#, python-brace-format
+msgid "Voice: {name} ({n})"
+msgstr ""
+
+#, python-brace-format
+msgid "Style: {name} ({n})"
+msgstr ""
+
+#, python-brace-format
+msgid "Selected {n} cues."
+msgstr ""

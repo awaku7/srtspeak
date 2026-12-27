@@ -1777,3 +1777,21 @@ msgstr "適用する抑揚・声・話速を選んでください。"
 #, python-brace-format
 msgid "Changed {n} cues."
 msgstr "{n} 件の字幕を変更しました。"
+
+msgid "Selects every cue that uses the chosen voice or style."
+msgstr "指定した声・抑揚の字幕をすべて選択します。"
+
+msgid "Select cues by voice or style…"
+msgstr "声・抑揚で字幕を選択…"
+
+#, python-brace-format
+msgid "Voice: {name} ({n})"
+msgstr "声: {name}（{n}件）"
+
+#, python-brace-format
+msgid "Style: {name} ({n})"
+msgstr "抑揚: {name}（{n}件）"
+
+#, python-brace-format
+msgid "Selected {n} cues."
+msgstr "{n} 件の字幕を選択しました。"
