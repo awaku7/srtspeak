@@ -121,10 +121,13 @@ def _source_output_names(srt_path: Path, lang: str) -> tuple[str, str, str]:
 
 
 def _write_build_report(
-    out_dir: Path, source_token: str, report: dict[str, Any]
+    out_dir: Path, source_token: str, report: dict[str, Any], *, suffix: str = ""
 ) -> None:
-    """Keep a per-input report and the legacy latest-run report."""
-    write_json(out_dir / f"report_{source_token}.json", report)
+    """Write the report of this input and the report of the latest run.
+
+    *suffix* keeps the record of complete audio when a run made something else.
+    """
+    write_json(out_dir / f"report_{source_token}{suffix}.json", report)
     write_json(out_dir / "report.json", report)
 
 
@@ -457,6 +460,17 @@ def _normalize_loudness(
             pass
 
 
+def loudness_notice(stats: dict[str, Any]) -> str | None:
+    """Tell when the target was missed, which protects loud peaks from clipping."""
+    target, actual = stats.get("target_lufs"), stats.get("output_lufs")
+    if target is None or actual is None or abs(actual - target) <= 1.0:
+        return None
+    return _(
+        "The loudness is {actual:.1f} LUFS instead of {target:g} LUFS. The audio has "
+        "loud peaks that would be distorted."
+    ).format(actual=actual, target=target)
+
+
 def normalize_loudness_file(
     wav_path: Path | str,
     output_path: Path | str,
@@ -587,7 +601,12 @@ def dry_run_build(
 
     out_dir = Path(config.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    _write_build_report(out_dir, source_token, report)
+    _write_build_report(
+        out_dir,
+        source_token,
+        report,
+        suffix=f"{_limit_suffix(config.limit, len(parsed_cues))}_dry_run",
+    )
     emit(
         progress_cb,
         stage="report",
@@ -1040,6 +1059,9 @@ def run_build(
                 channels=base_channels,
                 sample_width=base_sampwidth,
             )
+            missed = loudness_notice(loudness_report)
+            if missed:
+                notices.append(missed)
 
         if config.also_mp3:
             mp3_path = out_dir / track_filename(
@@ -1146,14 +1168,20 @@ def run_build(
         "notices": notices,
         "cues": cue_rows,
     }
-    _write_build_report(out_dir, source_token, report)
-    emit(
-        progress_cb,
-        stage="report",
-        stage_fraction=1.0,
-        message="report done",
-        lang=config.lang,
+    _write_build_report(
+        out_dir,
+        source_token,
+        report,
+        suffix=f"{track_suffix}_partial" if status == "cancelled" else track_suffix,
     )
+    if status != "cancelled":  # leave the progress where it stopped
+        emit(
+            progress_cb,
+            stage="report",
+            stage_fraction=1.0,
+            message="report done",
+            lang=config.lang,
+        )
     return report
 
 

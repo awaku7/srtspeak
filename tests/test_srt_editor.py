@@ -521,3 +521,16 @@ def test_overwrite_announces_changes_by_another_app(boxes, tmp_path: Path) -> No
     assert "changed by another app" in boxes.questions[0]
     assert dialog._overwrite() is True
     assert "changed by another app" not in boxes.questions[1]
+
+
+def test_typed_formatting_is_removed_and_announced(boxes, tmp_path: Path) -> None:
+    path = tmp_path / "a.srt"
+    dialog = _editor(path, _cues(2))
+    dialog.caption_edit.setPlainText(r"{\an8}<i>Hello</i> 1 < 2 [pause]")
+    assert dialog._overwrite() is True
+    assert "Formatting tags" in boxes.questions[0]
+    assert dialog.caption_edit.toPlainText() == "Hello 1 < 2 [pause]"
+    assert not dialog._has_unsaved_changes()
+    assert "Hello 1 < 2 [pause]" in path.read_text(encoding="utf-8")
+    assert dialog._overwrite() is True
+    assert "Formatting tags" not in boxes.questions[1]

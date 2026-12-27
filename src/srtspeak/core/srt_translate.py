@@ -27,6 +27,7 @@ from srtspeak.core.models import TranslateConfig
 from srtspeak.core.perf import log_perf
 from srtspeak.core.progress import ProgressEvent
 from srtspeak.core.report import write_json
+from srtspeak.core.speech_tags import strip_tags
 from srtspeak.core.srt_parser import (
     Cue,
     apply_limit,
@@ -46,16 +47,43 @@ from srtspeak.core.xai_responses import (
     ResponsesAPIError,
     request_responses_text,
 )
+from srtspeak.i18n import _
 
 ProgressCb = Callable[[ProgressEvent], None]
 ChatFn = Callable[..., dict[str, Any]]
 
 _NEWLINE_RE = re.compile(r"\r\n?|[\u2028\u2029]")
 _BLANK_LINES_RE = re.compile(r"\n(?:[^\S\n]*\n)+")
+# Number and times of a cue: as text they would start a new cue in the SRT.
+_CUE_HEADER_RE = re.compile(
+    r"^(?:[^\S\n]*\d+[^\S\n]*\n)?[^\S\n]*\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->.*$",
+    re.MULTILINE,
+)
 
 
 class TranslateError(ValueError):
     """Translation pipeline failure."""
+
+
+class TranslateBatchError(TranslateError):
+    """One request failed, also after the retry of an unusable response."""
+
+    def __init__(
+        self, batch: int, total: int, indexes: Sequence[int], detail: str
+    ) -> None:
+        super().__init__(
+            _("request {batch}/{total} (cue {indexes}) failed: {detail}").format(
+                batch=batch,
+                total=total,
+                indexes=_index_list(indexes),
+                detail=detail,
+            )
+        )
+
+
+def _index_list(indexes: Sequence[int], limit: int = 10) -> str:
+    text = ", ".join(str(index) for index in indexes[:limit])
+    return f"{text}, …" if len(indexes) > limit else text
 
 
 _TIMEOUT_S = 300
@@ -89,6 +117,47 @@ def budget_chars(window_ms: int, language_code: str, *, safety: float = _SAFETY)
     cps = chars_per_second(language_code)
     raw = (max(window_ms, 0) / 1000.0) * cps * safety
     return max(8, math.floor(raw))
+
+
+def _clean_translation(text: object) -> str:
+    """Return text that is safe inside one SRT cue; empty when nothing is left."""
+    if not isinstance(text, str):
+        return ""
+    cleaned = strip_tags(_NEWLINE_RE.sub("\n", text), keep_speech_tags=True)
+    cleaned = _BLANK_LINES_RE.sub("\n", _CUE_HEADER_RE.sub("", cleaned)).strip()
+    return cleaned if strip_tags(cleaned, keep_speech_tags=False).strip() else ""
+
+
+def _read_response(
+    result: object, batch: Sequence[Cue], *, allow_empty: bool
+) -> tuple[dict[int, str], str | None]:
+    """Return the translations by cue index, and why they cannot be used."""
+    entries = result.get("cues") if isinstance(result, dict) else None
+    entries = entries if isinstance(entries, list) else []
+    texts: dict[int, str] = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        try:
+            index = int(entry["index"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        texts[index] = _clean_translation(entry.get("text"))
+    if len(entries) != len(batch):
+        return texts, _("the response has {got} cues instead of {expected}").format(
+            got=len(entries), expected=len(batch)
+        )
+    missing = [cue.index for cue in batch if cue.index not in texts]
+    if missing:
+        return texts, _("the response lacks cue {indexes}").format(
+            indexes=_index_list(missing)
+        )
+    empty = [cue.index for cue in batch if not texts[cue.index]]
+    if empty and not allow_empty:
+        return texts, _("the translation of cue {indexes} is empty").format(
+            indexes=_index_list(empty)
+        )
+    return texts, None
 
 
 def _length_goal(cue: Cue, source_lang: str, target: str) -> tuple[int, int]:
@@ -148,24 +217,18 @@ def quality_warnings(
             identical_idx.append(a.index)
     n = max(len(src), 1)
     if empty_idx:
-        sample = empty_idx[:10]
-        more = len(empty_idx) - len(sample)
-        msg = f"empty translation at index {sample}"
-        if more > 0:
-            msg += f" (+{more} more)"
+        msg = _("the translation of cue {indexes} is empty").format(
+            indexes=_index_list(empty_idx)
+        )
         warnings.append(msg)
     if identical_idx:
         ratio = len(identical_idx) / n
         if ratio >= identical_ratio_warn or len(identical_idx) >= 3:
-            sample = identical_idx[:10]
-            more = len(identical_idx) - len(sample)
-            msg = (
-                f"translation identical to source at {len(identical_idx)}/{n} cues "
-                f"(index {sample}"
+            msg = _(
+                "{count} of {total} cues are the same as the source (cue {indexes})"
+            ).format(
+                count=len(identical_idx), total=n, indexes=_index_list(identical_idx)
             )
-            if more > 0:
-                msg += f" +{more} more"
-            msg += f"); ratio={ratio:.0%}"
             warnings.append(msg)
     return warnings
 
@@ -179,10 +242,10 @@ def length_warnings(out: Sequence[Cue], target: str) -> list[str]:
     ]
     if not over:
         return []
-    more = f" +{len(over) - 10} more" if len(over) > 10 else ""
     return [
-        f"translation too long for its display time at {len(over)}/{len(out)} cues "
-        f"(index {over[:10]}{more})"
+        _(
+            "{count} of {total} cues are too long for their display time (cue {indexes})"
+        ).format(count=len(over), total=len(out), indexes=_index_list(over))
     ]
 
 
@@ -199,13 +262,17 @@ def merge_translated_cues(
     out: list[Cue] = []
     for cue in src:
         text = translated[cue.index]
-        if text is None or not str(text).strip():
+        # Also for cached text, which older versions stored as received.
+        cleaned = _clean_translation(text)
+        if not cleaned:
             if on_empty == "keep-source":
                 out.append(cue)
                 continue
-            raise TranslateError(f"empty translated text at index {cue.index}")
-        # A blank line would end the cue when the SRT is read again.
-        cleaned = _BLANK_LINES_RE.sub("\n", _NEWLINE_RE.sub("\n", str(text))).strip()
+            raise TranslateError(
+                _("the translation of cue {indexes} is empty").format(
+                    indexes=cue.index
+                )
+            )
         if len(cleaned) > 15_000:
             raise TranslateError(
                 f"text exceeds 15000 characters at index {cue.index}"
@@ -762,7 +829,7 @@ def _translate_one_target(
         if (
             entry is not None
             and entry.get("src") == cue.text
-            and (entry.get("tgt") or "").strip()
+            and _clean_translation(entry.get("tgt"))
         ):
             translated_map[cue.index] = entry["tgt"]
         else:
@@ -839,8 +906,10 @@ def _translate_one_target(
         api_calls += 1
         api_seconds += elapsed
 
-        cues_out = result.get("cues", []) if isinstance(result, dict) else []
-        if len(cues_out) != len(batch):
+        index_map, problem = _read_response(
+            result, batch, allow_empty=cfg.on_empty == "keep-source"
+        )
+        if problem:
             batch_pct = report_done(processed) / max(total_all, 1) * 100.0
             try:
                 api_calls += 1
@@ -877,39 +946,13 @@ def _translate_one_target(
             except BuildCancelled:
                 raise
             except Exception as exc:
-                raise TranslateError(
-                    f"batch {batch_number}/{total_batches} target={target} "
-                    f"indexes={batch_indexes} chat retry error: {exc}"
+                raise TranslateBatchError(
+                    batch_number, total_batches, batch_indexes, str(exc)
                 ) from exc
-            result = retry_result
-            cues_out = result.get("cues", []) if isinstance(result, dict) else []
-        if len(cues_out) != len(batch):
-            got_idx = []
-            if isinstance(cues_out, list):
-                for entry in cues_out:
-                    if isinstance(entry, dict) and entry.get("index") is not None:
-                        got_idx.append(entry.get("index"))
-            raise TranslateError(
-                f"batch {batch_number}/{total_batches} target={target} "
-                f"count mismatch: got {len(cues_out)} expected {len(batch)}; "
-                f"expected_indexes={batch_indexes} got_indexes={got_idx}"
-            )
-
-        index_map: dict[int, str] = {}
-        for entry in cues_out:
-            if not isinstance(entry, dict):
-                continue
-            idx = entry.get("index")
-            txt = entry.get("text", "")
-            if idx is not None:
-                index_map[int(idx)] = str(txt)
-
-        for cue in batch:
-            if cue.index not in index_map:
-                raise TranslateError(
-                    f"batch {batch_number}/{total_batches} target={target} "
-                    f"missing index in API response: {cue.index}; "
-                    f"expected_indexes={batch_indexes} got_indexes={sorted(index_map)}"
+            index_map, problem = _read_response(retry_result, batch, allow_empty=True)
+            if problem:
+                raise TranslateBatchError(
+                    batch_number, total_batches, batch_indexes, problem
                 )
 
         too_long: list[dict[str, Any]] = []
@@ -961,7 +1004,7 @@ def _translate_one_target(
             )
             api_seconds += comp_elapsed
             for entry in comp.get("cues") or []:
-                shorter = str(entry.get("text") or "").strip()
+                shorter = _clean_translation(entry.get("text"))
                 if entry.get("index") in indexes and shorter:
                     index_map[entry["index"]] = shorter
 
@@ -1035,9 +1078,8 @@ def _translate_one_target(
             except BuildCancelled:
                 raise
             except Exception as exc:
-                raise TranslateError(
-                    f"batch {batch_number}/{total_batches} target={target} "
-                    f"indexes={plan['indexes']} chat error: {exc}"
+                raise TranslateBatchError(
+                    batch_number, total_batches, plan["indexes"], str(exc)
                 ) from exc
             _process_batch_response(plan, result, elapsed)
     elif batch_plans:
@@ -1063,14 +1105,15 @@ def _translate_one_target(
             if error is not None:
                 if isinstance(error, BuildCancelled):
                     raise error
-                raise TranslateError(
-                    f"batch {batch_number}/{total_batches} target={target} "
-                    f"indexes={plan['indexes']} chat error: {error}"
+                raise TranslateBatchError(
+                    batch_number, total_batches, plan["indexes"], str(error)
                 ) from error
             if result is None:
-                raise TranslateError(
-                    f"batch {batch_number}/{total_batches} target={target} "
-                    "chat returned no result"
+                raise TranslateBatchError(
+                    batch_number,
+                    total_batches,
+                    plan["indexes"],
+                    _("the API returned no result"),
                 )
             _process_batch_response(plan, result, elapsed)
 
@@ -1311,7 +1354,10 @@ def run_translate(
                 taken = out_name
                 out_name = f"{source_stem}_{source_id}_{_target_dir_name(tgt)}.srt"
                 notes.append(
-                    f"{taken} is the translation of another SRT; saved as {out_name}"
+                    _(
+                        "{taken} is the translation of another SRT, so this one was "
+                        "saved as {name}"
+                    ).format(taken=taken, name=out_name)
                 )
             # The cache is shared with a run over all cues.
             out_path = tgt_dir / _with_suffix(out_name, limit_suffix)
@@ -1371,8 +1417,7 @@ def run_translate(
                 stop.set()
             err_s = str(exc)
             detail: dict[str, Any] = {"message": err_s}
-            # best-effort parse batch marker from message
-            if "batch " in err_s and "target=" in err_s:
+            if isinstance(exc, TranslateBatchError):
                 detail["kind"] = "batch_failure"
             result = {
                 "ok": False,

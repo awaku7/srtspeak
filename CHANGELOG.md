@@ -21,6 +21,13 @@ All notable changes to this project are documented in this file.
 - Show each voice's gender in the GUI voice list, and add the gender of the 10 voices that had none so the gender filter and `voices --voice-filter` find them.
 
 ### Fixed
+- A cancelled build is shown as cancelled instead of finished, and result states are translated.
+- Cancelled builds, dry runs and runs over the first cues no longer replace the record of complete audio (`report_{name}_{id}.json`). Their records are saved with `_partial`, `_dry_run` and `_firstN`. `report.json` still describes the latest run.
+- Repeat a translation request once also when cue numbers are missing or a translation is empty. Translations that contain only tags, and unusable values, no longer fail forever from the cache.
+- Translate the warnings and errors of the translation.
+- Report when a loudness target was missed to protect loud peaks.
+- `build` and `dry-run` explain wrong values and exit with code 2 instead of showing a traceback, also when no API key can be entered. Ctrl+C works while the key is asked for.
+- The SRT editor announces and removes typed formatting tags such as `<i>` when saving. They stayed in the file but were hidden the next time.
 - Clicking the SRT field and leaving it reset the chosen or detected language to the guess from the file name.
 - `--lang JA` and `--lang jp` now use the Japanese reading pass and write to `out/ja`.
 - The SRT editor announces when an overwrite discards changes made by another app after the file was opened.

@@ -1931,3 +1931,51 @@ msgstr ""
 
 msgid "adjusted {name}"
 msgstr ""
+
+msgid "request {batch}/{total} (cue {indexes}) failed: {detail}"
+msgstr ""
+
+msgid "the API returned no result"
+msgstr ""
+
+msgid "the response has {got} cues instead of {expected}"
+msgstr ""
+
+msgid "the response lacks cue {indexes}"
+msgstr ""
+
+msgid "the translation of cue {indexes} is empty"
+msgstr ""
+
+msgid "{count} of {total} cues are the same as the source (cue {indexes})"
+msgstr ""
+
+msgid "{count} of {total} cues are too long for their display time (cue {indexes})"
+msgstr ""
+
+msgid "{taken} is the translation of another SRT, so this one was saved as {name}"
+msgstr ""
+
+msgid "glossary file not found: {path}"
+msgstr ""
+
+msgid "The loudness is {actual:.1f} LUFS instead of {target:g} LUFS. The audio has loud peaks that would be distorted."
+msgstr ""
+
+msgid "The build was cancelled."
+msgstr ""
+
+msgid "The audio so far was saved separately."
+msgstr ""
+
+msgid "succeeded"
+msgstr ""
+
+msgid "succeeded, with warnings"
+msgstr ""
+
+msgid "partly failed"
+msgstr ""
+
+msgid "failed"
+msgstr ""
