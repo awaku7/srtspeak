@@ -581,6 +581,14 @@ Choose an SRT in the Build tab and press **Edit SRT / speech**.
 
 The list shows a voice set for a cue as `[eve]`.
 
+**Listen to this cue**
+
+Plays the current cue as it is now, also before saving. Language, overall voice and speed, Japanese yomi, readings and so on come from the Build tab.
+
+- Speech longer than the cue is played faster, as in a build, and the factor is shown
+- New text uses the paid API. A build reuses the audio, so the same content is not paid twice
+- With "ignore existing cache" on, listening again does not make new audio, but a build does
+
 **Selecting cues**
 
 | Action | Selected cues |

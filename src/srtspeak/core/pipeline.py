@@ -8,6 +8,7 @@ import math
 import os
 import shutil
 import subprocess
+import threading
 import wave
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -801,7 +802,8 @@ def dry_run_build(
 def _store_in_cache(src: Path, dst: Path) -> None:
     """Copy into the cache atomically so a partial file is never a cache hit."""
     dst.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dst.with_name(dst.name + ".tmp")
+    # A preview in the editor may store the same speech at the same time.
+    tmp = dst.with_name(f"{dst.name}.{threading.get_ident()}.tmp")
     try:
         shutil.copyfile(src, tmp)
         os.replace(tmp, dst)

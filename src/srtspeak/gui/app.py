@@ -75,7 +75,9 @@ def main(locale: str | None = None) -> int:
         DEFAULT_READINGS_FILE,
         load_readings,
     )
+    from srtspeak.core.cue_preview import make_cue_preview
     from srtspeak.core.srt_parser import (
+        Cue,
         SrtEncodingError,
         SrtParseError,
         has_dropped_formatting,
@@ -83,11 +85,13 @@ def main(locale: str | None = None) -> int:
         read_srt_text,
     )
     from srtspeak.core.speech_profiles import (
+        CueSpeechProfile,
         SpeechProfileMismatchError,
         copy_speech_styles,
         load_speech_profiles,
     )
     from srtspeak.core.srt_translate import TranslateError, run_translate
+    from srtspeak.gui.cue_preview import PreviewJob
     from srtspeak.gui.settings import load_settings, save_settings
     from srtspeak.gui.result_links import set_linked_text
     from srtspeak.gui.fish_dialog import FishVoicesDialog
@@ -1612,6 +1616,7 @@ def main(locale: str | None = None) -> int:
                 encoding=encoding,
                 formatting_dropped=has_dropped_formatting(source_text),
                 profiles_unsaved=profiles_unsaved,
+                make_preview=self._cue_preview_job,
             )
             dialog.exec()
             if dialog.saved_path:
@@ -1985,6 +1990,65 @@ def main(locale: str | None = None) -> int:
             else:
                 self._start_build()
 
+        def _build_config(self, srt: Path) -> BuildConfig:
+            """Return the settings of the Build tab; raises ValueError."""
+            language_code = self._current_code(self.lang_combo)
+            language_code = resolve_language_code(
+                lang=language_code, explicit=language_code
+            )
+            lang = internal_lang_from_code(language_code)
+            base_wav = self.base_wav_edit.text().strip()
+            return BuildConfig(
+                srt_path=srt,
+                lang=lang,
+                language_code=language_code,
+                out_dir=resolve_out_dir(
+                    self._abs_dir_text(self.out_edit.text(), str(DEFAULT_OUT_ROOT)), lang
+                ),
+                voice_id=str(self.voice_combo.currentData() or DEFAULT_VOICE_ID),
+                fish_model=self._fish_model,
+                limit=self.limit_spin.value() or None,
+                dry_run=self.dry_run_cb.isChecked(),
+                parallel_requests=int(self.build_parallel_spin.value()),
+                tts_speed=float(self.tts_speed_spin.value()),
+                ja_yomi=self.ja_yomi_cb.isChecked(),
+                strip_emoticons=self.strip_emoticons_cb.isChecked(),
+                no_cache=self.no_cache_cb.isChecked(),
+                base_wav=Path(base_wav) if base_wav else None,
+                readings_path=(
+                    DEFAULT_READINGS_FILE if DEFAULT_READINGS_FILE.is_file() else None
+                ),
+                work_dir=DEFAULT_WORK_DIR,
+            )
+
+        def _cue_preview_job(self, cue: Cue, profile: CueSpeechProfile) -> PreviewJob:
+            """Return the job that speaks one cue of the editor."""
+            if self._job_running():
+                raise ValueError(_("Wait until the running job has finished."))
+            config = self._build_config(Path(self.srt_edit.text().strip()))
+            api_key = self._current_api_key()
+            fish_api_key = resolve_fish_api_key(session_key=self._fish_session_key)
+            voice_id = profile.voice_id or config.voice_id
+            if is_fish_voice(voice_id) and not fish_api_key:
+                raise ValueError(
+                    _("Enter the API key in “Fish Audio voices…” first.")
+                )
+            if not is_fish_voice(voice_id) and not api_key:
+                raise ValueError(
+                    _(
+                        "XAI_API_KEY is not set.\n"
+                        "Set the environment variable or enter the key above."
+                    )
+                )
+            return lambda token: make_cue_preview(
+                config,
+                cue,
+                profile,
+                api_key=api_key or "",
+                fish_api_key=fish_api_key or "",
+                cancel_token=token,
+            )
+
         def _start_build(self) -> None:
             srt = Path(self.srt_edit.text().strip())
             if not srt.is_file():
@@ -1994,23 +2058,16 @@ def main(locale: str | None = None) -> int:
                     _("SRT file not found:\n{path}").format(path=srt),
                 )
                 return
-            language_code = self._current_code(self.lang_combo)
             try:
-                language_code = resolve_language_code(
-                    lang=language_code, explicit=language_code
-                )
-                lang = internal_lang_from_code(language_code)
+                cfg = self._build_config(srt)
             except ValueError as exc:
                 QMessageBox.critical(self, _("Error"), str(exc))
                 return
-            voice_id = self.voice_combo.currentData() or DEFAULT_VOICE_ID
-            limit = self.limit_spin.value() or None
-            dry = self.dry_run_cb.isChecked()
             api_key = self._current_api_key()
             fish_api_key = resolve_fish_api_key(session_key=self._fish_session_key)
-            if not dry:
+            if not cfg.dry_run:
                 try:
-                    needed = required_api_keys(srt, str(voice_id), limit=limit)
+                    needed = required_api_keys(srt, cfg.voice_id, limit=cfg.limit)
                 except (ValueError, OSError):
                     needed = []  # the build stops for the same reason and explains it
                 message = ""
@@ -2024,32 +2081,6 @@ def main(locale: str | None = None) -> int:
                 if message:
                     QMessageBox.critical(self, _("Error"), message)
                     return
-            cfg = BuildConfig(
-                srt_path=srt,
-                lang=lang,
-                language_code=language_code,
-                out_dir=resolve_out_dir(
-                    self._abs_dir_text(self.out_edit.text(), str(DEFAULT_OUT_ROOT)), lang
-                ),
-                voice_id=str(voice_id),
-                fish_model=self._fish_model,
-                limit=limit,
-                dry_run=dry,
-                parallel_requests=int(self.build_parallel_spin.value()),
-                tts_speed=float(self.tts_speed_spin.value()),
-                ja_yomi=self.ja_yomi_cb.isChecked(),
-                strip_emoticons=self.strip_emoticons_cb.isChecked(),
-                no_cache=self.no_cache_cb.isChecked(),
-                base_wav=(
-                    Path(self.base_wav_edit.text().strip())
-                    if self.base_wav_edit.text().strip()
-                    else None
-                ),
-                readings_path=(
-                    DEFAULT_READINGS_FILE if DEFAULT_READINGS_FILE.is_file() else None
-                ),
-                work_dir=DEFAULT_WORK_DIR,
-            )
             self._begin_job(
                 kind="build",
                 worker=BuildWorker(cfg, api_key, CancellationToken(), fish_api_key),
