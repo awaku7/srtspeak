@@ -124,7 +124,9 @@ class VoicePreviewButton(QPushButton):
         api_key = self._get_api_key()
         if not api_key:
             self.failed.emit(
-                _(
+                _("Enter the API key in “Fish Audio voices…” first.")
+                if request.is_fish
+                else _(
                     "XAI_API_KEY is not set.\n"
                     "Set the environment variable or enter the key above."
                 )

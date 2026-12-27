@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [0.1.11] - 2026-12-27
 
 ### Added
+- Read subtitles with Fish Audio voices, including a copy of your own voice, mixed with Grok voices cue by cue ("Fish Audio voices…" in the GUI; `--voice-id fish:<ID>`, `--fish-model` and `voices --fish` in the CLI; environment variable `FISH_API_KEY`).
 - Open the audio, translations, glossary, reports and their folders by clicking them in the result window.
 - Register the readings of names and other words per language. They apply to all cues, and the subtitles on screen stay the same ("Readings" on the Build tab, `--readings` in the CLI).
 - Support speech tags for breathing and sighs (`[breath]`, `[inhale]`, `[exhale]`, `[sigh]`, `[lip-smack]`). The SRT editor inserts pauses and sounds into the TTS text from a list. Translations are asked to keep these tags.

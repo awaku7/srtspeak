@@ -1,7 +1,7 @@
 # srtspeak 設計書（実装準拠）
 
 **状態:** 実装済み（パッケージ版 `0.1.11`）。本ドキュメントはコードと同期した仕様の正本。  
-**目的:** 多言語 SRT を xAI Grok TTS で音声化し、各キューの開始・終了時刻へ **強制フィット** したナレーション WAV を生成する。SRT→SRT 翻訳・日本語よみ・用語集提案には Grok 4.7 の Responses REST API を使う。
+**目的:** 多言語 SRT を xAI Grok または Fish Audio の TTS で音声化し、各キューの開始・終了時刻へ **強制フィット** したナレーション WAV を生成する。SRT→SRT 翻訳・日本語よみ・用語集提案には Grok 4.7 の Responses REST API を使う。
 
 関連:
 
@@ -16,7 +16,7 @@
 | 項目 | 内容 |
 |------|------|
 | 入力 | SRT（UTF-8 / BOM 可） |
-| TTS | xAI Grok unary REST のみ `POST https://api.x.ai/v1/tts` |
+| TTS | xAI Grok unary REST `POST https://api.x.ai/v1/tts`。声が `fish:<ID>` なら Fish Audio `POST https://api.fish.audio/v1/tts`（6-D） |
 | 翻訳 / よみ / 用語集 / 言語検出 | Grok 4.7 Responses REST `POST /v1/responses`（`store: false`、同一 `XAI_API_KEY`） |
 | フィット | ffmpeg CLI（`atempo` 0.5–2.0 多段 + pad/stretch + hard_trim/pad） |
 | タイムライン | 無音キャンバス（または base WAV）へ PCM 配置・加算ミックス |
@@ -57,7 +57,7 @@ cli.py / gui/app.py
 - 文章リライト（ja_yomi の漢字→ひらがな以外。翻訳は別系統）
 - Web UI
 - `jobs > 1` の並列 TTS
-- Google Translate 等の非 Grok プロバイダ
+- Google Translate 等の非 Grok の翻訳プロバイダ
 
 ---
 
@@ -159,7 +159,8 @@ GUI は **BCP-47 を1つ選ぶ** UI。内部 `lang` は `internal_lang_from_code
 | `language_code` | 必須 | API BCP-47 |
 | `out_dir` | 解決後パス | **言語付き最終ディレクトリ**（`resolve_out_dir` 済み） |
 | `work_dir` | `out/work` | 作業ルート。実体は `out/work/{lang}/` |
-| `provider` | `xai_grok` | 固定想定 |
+| `provider` | `xai_grok` | Grok の声のキャッシュキー。提供元は声の ID で決まる |
+| `fish_model` | `s3-pro` | Fish Audio の声に使うモデル（6-D） |
 | `voice_id` | `leo` | |
 | `tts_model` | `None` | 予約。**リクエストに載せない** |
 | `sample_rate` | `48000` | base_wav 無し時の内部レート |
@@ -278,6 +279,23 @@ GUI は **BCP-47 を1つ選ぶ** UI。内部 `lang` は `internal_lang_from_code
 | キャッシュ | 置き換えた本文がキーになるので、該当する字幕だけ作り直す |
 
 xAI TTS の `replace` は使わない。ja_yomi との順序が競合し、キーに記号を使えず、200 件の上限があるため。
+
+## 6-D. Fish Audio の声（`core/fish_audio.py`）
+
+提供元は設定ではなく声の ID で決まる。`fish:<32桁の16進数>` なら Fish Audio、ほかは xAI。字幕ごとの声で両方を混ぜられる。
+
+| 項目 | 内容 |
+|------|------|
+| 必要なキー | `required_api_keys()` が SRT と字幕別設定を読み、実際に使う提供元のキーだけを求める |
+| モデル | `s3-pro` / `s3-pro-free` だけを送る。API は知らない名前を有料の別モデルで処理するため |
+| 話速 | `s3-pro-free` は標準の速さだけ。指定があれば使わずに `notices` で知らせる |
+| 音声タグ | `whisper` `emphasis` `soft` `fast` `slow` は同じタグ。ほかは `[speaking loudly]` などの指示に置き換える |
+| ja_yomi | 対象外。`language: "ja"` を送れば漢字を読め、ひらがなにすると課金対象のバイト数が増えるため |
+| 音声 | WAV 44.1 kHz で受け取る。長さの欄が未確定の WAV は書き直してから保存する |
+| 見積もり | 送る文の UTF-8 バイト数 × 単価 |
+| キャッシュ | `provider` は `fish_audio/<モデル>`。モデルごとに別 |
+| 登録した声 | 起動フォルダの `fish_voices.json`。読めないファイルは上書きしない |
+| キーの保存 | 環境変数 `FISH_API_KEY` または keyring。DPAPI ファイルは使わない |
 
 ---
 
@@ -501,6 +519,7 @@ srtspeak [--locale en|ja] [--verbose|--quiet] <command>
 | `--tail-pad-ms` | `0` | |
 | `--base-wav` | なし | ミックス先 WAV |
 | `--readings` | なし | 語の読み方の JSON |
+| `--fish-model` | `s3-pro` | `s3-pro`\|`s3-pro-free` |
 | `--tts-speed` | `1.0` | `0.7`〜`1.5` |
 | `--target-lufs` | なし | 完成トラックの音量 |
 | `--parallel-requests` | `2` | よみと TTS の同時リクエスト数 |
@@ -584,6 +603,7 @@ src/srtspeak/
     app.py
     settings.py            # gui_settings.json の検証と保存
     srt_editor.py
+    fish_dialog.py         # Fish Audio のキー・モデル・声の登録
     readings_dialog.py     # 読み方の登録
     result_links.py        # 結果の画面のリンク
     voice_preview.py
@@ -599,6 +619,7 @@ src/srtspeak/
     ja_yomi.py
     text_sanitize.py       # strip_emoticons / tts_speak_text
     tts_xai.py
+    fish_audio.py          # Fish Audio の TTS と声の一覧
     voice_preview.py
     xai_responses.py
     http_retry.py
@@ -722,4 +743,4 @@ optional extras（`pyproject.toml`）:
 | 0.1.8 同期 | GUI に声の性別フィルターを追加。性別不明の声は推測せず「すべて」で選択可能 |
 | 0.1.9 同期 | WAV の LUFS 測定・正規化、よみ変換/TTS API の並列数設定、翻訳並列数の既定値変更、出力命名規則の表示を追加 |
 | 0.1.10 同期 | SRT 編集・確認付き上書き、Grok 音声タグ/話速、字幕スタイル一括適用と多言語SRTへの反映を追加 |
-| 0.1.11 同期 | 字幕別の声・試聴、SRT編集の保存と引き継ぎ、翻訳の並行実行・考える深さ・読み上げの長さ合わせ、よみキャッシュの本文単位化、息などの音声タグ、読み方の登録、結果の画面のリンク、再翻訳での手直しの保護、build-all の継続、GUI のスレッド間通信の変更を反映 |
+| 0.1.11 同期 | 字幕別の声・試聴、SRT編集の保存と引き継ぎ、翻訳の並行実行・考える深さ・読み上げの長さ合わせ、よみキャッシュの本文単位化、息などの音声タグ、読み方の登録、Fish Audio の声、結果の画面のリンク、再翻訳での手直しの保護、build-all の継続、GUI のスレッド間通信の変更を反映 |

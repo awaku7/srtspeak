@@ -261,7 +261,7 @@ msgid "work directory root (default: out/work)"
 msgstr ""
 
 #: src/srtspeak/cli.py:724
-msgid "voice id or lang=voice (repeatable)"
+msgid "voice id or lang=voice (repeatable); fish:<ID> for a Fish Audio voice"
 msgstr ""
 
 #: src/srtspeak/cli.py:730
@@ -1479,7 +1479,7 @@ msgstr ""
 msgid "Emphasis <emphasis>"
 msgstr ""
 
-msgid "Edit subtitle text and timing. The settings below for Grok speech are not shown in subtitles; they are saved in a .srtspeak.json file next to the SRT.\nTTS text accepts tags such as [pause] and [laugh]."
+msgid "Edit subtitle text and timing. The speech settings below are not shown in subtitles; they are saved in a .srtspeak.json file next to the SRT.\nTTS text accepts tags such as [pause] and [laugh]."
 msgstr ""
 
 msgid "Use Ctrl / Shift to select several cues."
@@ -1577,7 +1577,7 @@ msgid "Cue {number}: {detail}"
 msgstr ""
 
 #, python-brace-format
-msgid "SRT editor / Grok speech — {name}"
+msgid "SRT editor / speech — {name}"
 msgstr ""
 
 #, python-brace-format
@@ -1803,10 +1803,10 @@ msgstr ""
 msgid "Parallel API requests"
 msgstr ""
 
-msgid "Grok speaking speed. Speech is fitted to the cue times separately."
+msgid "Speaking speed. Speech is fitted to the cue times separately."
 msgstr ""
 
-msgid "Grok speed (0.7–1.5)"
+msgid "Speaking speed (0.7–1.5)"
 msgstr ""
 
 msgid "Add WAV files or drop them here. Selected files are measured or adjusted one by one. Adjusting keeps the original files."
@@ -1899,7 +1899,7 @@ msgstr ""
 msgid "normalize final audio to integrated loudness (e.g. -16 LUFS; off by default)"
 msgstr ""
 
-msgid "Grok speech speed multiplier (0.7–1.5; default: 1.0)"
+msgid "speech speed multiplier (0.7–1.5; default: 1.0)"
 msgstr ""
 
 msgid "maximum concurrent API requests for TTS and Japanese yomi (default: 2)"
@@ -2091,4 +2091,114 @@ msgid "Register… (the file is not usable)"
 msgstr ""
 
 msgid "Register… ({n} words)"
+msgstr ""
+
+#, python-brace-format
+msgid "This is not a Fish Audio voice ID: {voice_id}"
+msgstr ""
+
+#, python-brace-format
+msgid "unknown Fish Audio model: {model}"
+msgstr ""
+
+msgid "The Fish Audio API key is not accepted. Check FISH_API_KEY."
+msgstr ""
+
+msgid "Fish Audio has no API credit for this model. Add credit on the Fish Audio website, or choose the model s3-pro-free."
+msgstr ""
+
+msgid "This Fish Audio API key may not do this. Check its permissions."
+msgstr ""
+
+msgid "This voice was not found on Fish Audio."
+msgstr ""
+
+msgid "This voice cannot be used for reading text aloud."
+msgstr ""
+
+#, python-brace-format
+msgid "The file of Fish Audio voices cannot be read: {path} ({error})"
+msgstr ""
+
+#, python-brace-format
+msgid "The file of Fish Audio voices has an unusable entry: {path}"
+msgstr ""
+
+#, python-brace-format
+msgid "The speech speed was not used for Fish Audio voices: the model {model} only speaks at the normal speed."
+msgstr ""
+
+#, python-brace-format
+msgid "{name} is not set"
+msgstr ""
+
+msgid "This Fish Audio account has no voices of its own."
+msgstr ""
+
+#, python-brace-format
+msgid "FISH_API_KEY: {status}"
+msgstr ""
+
+msgid "model for Fish Audio voices (default: s3-pro; s3-pro-free is for trials)"
+msgstr ""
+
+msgid "list the voices of your Fish Audio account (FISH_API_KEY)"
+msgstr ""
+
+msgid "s3-pro — paid ($15 per 1M bytes, about 330,000 Japanese characters)"
+msgstr ""
+
+msgid "s3-pro-free — free, for trials (normal speed only)"
+msgstr ""
+
+msgid "Fish Audio voices"
+msgstr ""
+
+msgid "Fish Audio voices…"
+msgstr ""
+
+msgid "Read subtitles with voices from Fish Audio, also with a copy of your own voice. Make the voice and the API key on the Fish Audio website first, then register the voice here."
+msgstr ""
+
+msgid "API key (FISH_API_KEY)"
+msgstr ""
+
+msgid "Address or ID of a voice page"
+msgstr ""
+
+msgid "Load my voices"
+msgstr ""
+
+msgid "Add a voice"
+msgstr ""
+
+msgid "Enter the Fish Audio API key first."
+msgstr ""
+
+msgid "Paste the address of a voice page on Fish Audio, or its ID (32 letters and digits)."
+msgstr ""
+
+msgid "Asking Fish Audio…"
+msgstr ""
+
+#, python-brace-format
+msgid "{n} voices were added. Press Save to keep them."
+msgstr ""
+
+msgid "Already in the list."
+msgstr ""
+
+msgid "Cannot save the voices"
+msgstr ""
+
+msgid "Register voices made on Fish Audio, such as a copy of your own voice"
+msgstr ""
+
+msgid "Enter the API key in “Fish Audio voices…” first."
+msgstr ""
+
+msgid "Model"
+msgstr ""
+
+msgid "Name"
 msgstr ""

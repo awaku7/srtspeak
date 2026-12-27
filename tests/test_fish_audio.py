@@ -1,0 +1,443 @@
+"""Fish Audio voices: requests, registered voices, mixed builds, CLI and GUI."""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import time
+import urllib.error
+import wave
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from srtspeak import cli
+from srtspeak.core import fish_audio, ja_yomi, pipeline, tts_xai, voice_preview
+from srtspeak.core.fish_audio import (
+    FishVoicesError,
+    fetch_my_voices,
+    fetch_voice,
+    find_voice_id,
+    load_fish_voices,
+    save_fish_voices,
+    synthesize_fish_to_file,
+    to_fish_text,
+)
+from srtspeak.core.models import BuildConfig
+from srtspeak.core.speech_profiles import CueSpeechProfile, save_speech_profiles
+from srtspeak.core.srt_parser import Cue, format_srt
+from srtspeak.core.tts_xai import TtsError
+from srtspeak.core.util import wav_duration_ms
+from srtspeak.core.voices import VoiceOption, voice_label
+
+HEX = "802e3bc2b27e49c2995d23ef70e6ac89"
+MINE = f"fish:{HEX}"
+OTHER = "fish:" + "a" * 32
+
+
+def _wav(seconds: float = 0.5, *, streamed: bool = False) -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(44_100)
+        out.writeframes(b"\x01\x00" * int(44_100 * seconds))
+    data = bytearray(buffer.getvalue())
+    if streamed:
+        data[4:8] = data[40:44] = b"\xff\xff\xff\xff"
+    return bytes(data)
+
+
+class FakeServer:
+    """Stands in for urlopen; records every request."""
+
+    def __init__(self) -> None:
+        self.requests: list[Any] = []
+        self.answers: dict[str, bytes] = {}
+        self.status: int | None = None
+
+    def __call__(self, request: Any, *, timeout: float) -> Any:
+        self.requests.append(request)
+        if self.status is not None:
+            raise urllib.error.HTTPError(
+                request.full_url, self.status, "", {}, io.BytesIO(b'{"message": "no"}')
+            )
+        body = self.answers.get(request.full_url, _wav())
+        response = io.BytesIO(body)
+        response.status = 200  # type: ignore[attr-defined]
+        return response
+
+    def body(self, number: int = -1) -> dict[str, Any]:
+        return json.loads(self.requests[number].data)
+
+
+@pytest.fixture
+def server(monkeypatch: pytest.MonkeyPatch) -> FakeServer:
+    fake = FakeServer()
+    monkeypatch.setattr(tts_xai, "_urlopen", fake)
+    return fake
+
+
+def _speak(path: Path, **changes: Any) -> Path:
+    options = {
+        "text": "漢字",
+        "voice_id": MINE,
+        "language_code": "ja",
+        "api_key": "fish-key",
+        "out_path": path,
+    }
+    return synthesize_fish_to_file(**{**options, **changes})
+
+
+# ----- requests ---------------------------------------------------------------
+
+
+def test_request(server: FakeServer, tmp_path: Path) -> None:
+    _speak(tmp_path / "a.wav", tts_speed=1.2)
+    request = server.requests[0]
+    assert request.full_url == "https://api.fish.audio/v1/tts"
+    assert request.get_header("Authorization") == "Bearer fish-key"
+    assert request.get_header("Model") == "s3-pro"
+    assert server.body() == {
+        "text": "漢字",
+        "reference_id": HEX,
+        "language": "ja",
+        "normalize": True,
+        "format": "wav",
+        "sample_rate": 44_100,
+        "prosody": {"speed": 1.2},
+    }
+
+
+def test_free_model_gets_no_speed(server: FakeServer, tmp_path: Path) -> None:
+    _speak(tmp_path / "a.wav", tts_speed=1.2, model="s3-pro-free")
+    assert server.requests[0].get_header("Model") == "s3-pro-free"
+    assert "prosody" not in server.body()
+
+
+def test_unknown_model_or_voice_is_never_sent(server: FakeServer, tmp_path: Path) -> None:
+    # The service would bill an unknown name as a paid model.
+    for change in ({"model": "s9"}, {"voice_id": "fish:abc"}, {"voice_id": "leo"}):
+        with pytest.raises(ValueError):
+            _speak(tmp_path / "a.wav", **change)
+    with pytest.raises(ValueError):
+        BuildConfig(Path("a"), "ja", "ja", Path("b"), fish_model="s9").validate()
+    assert server.requests == []
+
+
+@pytest.mark.parametrize("streamed", [False, True])
+def test_wav_length_is_right(
+    server: FakeServer, tmp_path: Path, streamed: bool
+) -> None:
+    server.answers[fish_audio.TTS_URL] = _wav(0.5, streamed=streamed)
+    assert wav_duration_ms(_speak(tmp_path / "a.wav")) == pytest.approx(500, abs=1)
+
+
+@pytest.mark.parametrize(
+    ("status", "hint"),
+    [(401, "FISH_API_KEY"), (402, "s3-pro-free"), (404, "not found"), (400, "no")],
+)
+def test_errors_say_what_to_do(
+    server: FakeServer, tmp_path: Path, status: int, hint: str
+) -> None:
+    server.status = status
+    with pytest.raises(TtsError, match=hint) as caught:
+        _speak(tmp_path / "a.wav")
+    assert caught.value.status == status
+    assert "fish-key" not in str(caught.value)
+    assert len(server.requests) == 1
+
+
+def test_answer_without_audio(server: FakeServer, tmp_path: Path) -> None:
+    server.answers[fish_audio.TTS_URL] = b"{}"
+    with pytest.raises(TtsError, match="no usable audio"):
+        _speak(tmp_path / "a.wav")
+    assert not (tmp_path / "a.wav").exists()
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("<whisper>ね</whisper>", "<whisper>ね</whisper>"),
+        ("<loud>待て</loud>", "[speaking loudly] 待て"),
+        ("<LOUD>待て</LOUD>と言う", "[speaking loudly] 待て [normal voice] と言う"),
+        ("<loud>待て</loud>[sigh]", "[speaking loudly] 待て[sighing]"),
+        ("さて[pause]次[long-pause]。[laugh]", "さて[break]次[long-break]。[laughing]"),
+        ("1 < 2 [warm] text", "1 < 2 [warm] text"),
+    ],
+)
+def test_speech_tags(text: str, expected: str) -> None:
+    assert to_fish_text(text) == expected
+
+
+def test_every_speech_tag_is_known() -> None:
+    from srtspeak.core.speech_tags import INLINE_SPEECH_TAGS, SPEECH_STYLES
+
+    for style in SPEECH_STYLES:
+        assert "a" in to_fish_text(f"<{style}>a</{style}>")
+    for tag in INLINE_SPEECH_TAGS:
+        assert to_fish_text(f"a[{tag}]b")
+
+
+# ----- voices -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (HEX, MINE),
+        (HEX.upper(), MINE),
+        (MINE, MINE),
+        (f"https://fish.audio/ja/m/{HEX}/?x=1", MINE),
+        (f"https://fish.audio/app/text-to-speech/?modelId={HEX}&version=s3", MINE),
+        (HEX + "0", None),
+        ("leo", None),
+        ("", None),
+    ],
+)
+def test_find_voice_id(text: str, expected: str | None) -> None:
+    assert find_voice_id(text) == expected
+
+
+def _model(number: int, **changes: Any) -> dict[str, Any]:
+    return {
+        "_id": f"{number:032x}",
+        "type": "tts",
+        "title": f"voice {number}",
+        "state": "trained",
+        "tags": ["Male"],
+        **changes,
+    }
+
+
+def test_my_voices_reads_all_pages(server: FakeServer) -> None:
+    url = f"{fish_audio.MODELS_URL}?self=true&page_size=100&page_number="
+    first = [_model(n) for n in range(100)]
+    second = [
+        _model(100),
+        _model(101, state="training"),
+        _model(102, type="svc"),
+        _model(103, tags=None, title=" a \n b "),
+        "?",
+    ]
+    server.answers[url + "1"] = json.dumps({"total": 105, "items": first}).encode()
+    server.answers[url + "2"] = json.dumps({"total": 105, "items": second}).encode()
+    voices = fetch_my_voices(api_key="k")
+    assert len(voices) == 102
+    assert voices[0] == VoiceOption(f"fish:{0:032x}", "voice 0", "", ("male",))
+    assert voices[-1].name == "a b"
+    assert len(server.requests) == 2
+
+
+def test_one_voice(server: FakeServer) -> None:
+    url = f"{fish_audio.MODELS_URL}/{HEX}"
+    server.answers[url] = json.dumps(_model(1, _id=HEX, title="私の声")).encode()
+    assert fetch_voice(MINE, api_key="k").name == "私の声"
+    server.answers[url] = json.dumps(_model(1, _id=HEX, state="failed")).encode()
+    with pytest.raises(TtsError, match="cannot be used"):
+        fetch_voice(MINE, api_key="k")
+
+
+def test_voices_file(tmp_path: Path) -> None:
+    path = tmp_path / "fish_voices.json"
+    assert load_fish_voices(path) == []
+    voices = [VoiceOption(MINE, "私の声", "", ("male",)), VoiceOption(OTHER, "b", "")]
+    save_fish_voices(voices, path)
+    assert load_fish_voices(path) == voices
+    for broken in ("{", "[]", '{"voices": [{"id": "x"}]}', '{"voices": [1]}'):
+        path.write_text(broken, encoding="utf-8")
+        with pytest.raises(FishVoicesError):
+            load_fish_voices(path)
+
+
+def test_registered_voices_filter_and_label(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    save_fish_voices(
+        [VoiceOption(MINE, "me", "", ("male",)), VoiceOption(OTHER, "x", "")]
+    )
+    voices = fish_audio.registered_voices("female")
+    assert [voice.name for voice in voices] == ["x"]  # unknown gender stays visible
+    assert voice_label(fish_audio.registered_voices()[0]) == "me (Male) — Fish Audio"
+    assert fish_audio.voice_name(MINE) == "me"
+    assert fish_audio.voice_name("fish:" + "b" * 32) == "fish:" + "b" * 32
+
+
+# ----- build ------------------------------------------------------------------
+
+
+def _config(tmp_path: Path, **changes: Any) -> BuildConfig:
+    srt = tmp_path / "in.srt"
+    cues = [Cue(i, i * 1000, (i + 1) * 1000, f"漢字{i}") for i in (1, 2, 3)]
+    srt.write_text(format_srt(cues), encoding="utf-8")
+    return BuildConfig(
+        **{
+            "srt_path": srt,
+            "lang": "ja",
+            "language_code": "ja",
+            "out_dir": tmp_path / "out",
+            "work_dir": tmp_path / "work",
+            "voice_id": MINE,
+            **changes,
+        }
+    )
+
+
+@pytest.mark.parametrize("parallel", [1, 2])
+def test_mixed_build(
+    server: FakeServer, tmp_path: Path, monkeypatch, parallel: int
+) -> None:
+    yomi: list[str] = []
+
+    def fake_yomi(cues: Any, *, enabled: bool, **_: Any) -> Any:
+        assert enabled
+        yomi.extend(cue.text for cue in cues)
+        return [Cue(c.index, c.start_ms, c.end_ms, "かんじ") for c in cues]
+
+    monkeypatch.setattr(pipeline, "apply_ja_yomi", fake_yomi)
+    config = _config(tmp_path, parallel_requests=parallel)
+    save_speech_profiles(
+        config.srt_path,
+        {2: CueSpeechProfile(voice_id="eve"), 3: CueSpeechProfile(style="loud")},
+    )
+    assert pipeline.required_api_keys(config.srt_path, MINE) == [
+        "XAI_API_KEY",
+        "FISH_API_KEY",
+    ]
+    report = pipeline.run_build(config, api_key="xai-key", fish_api_key="fish-key")
+    assert report["status"] == "ok"
+    assert report["fish_model"] == "s3-pro"
+    assert yomi == ["漢字2"]  # only the Grok cue
+    sent = {
+        (r.host, r.get_header("Authorization"), json.loads(r.data)["text"])
+        for r in server.requests
+    }
+    assert sent == {
+        ("api.fish.audio", "Bearer fish-key", "漢字1"),
+        ("api.x.ai", "Bearer xai-key", "かんじ"),
+        ("api.fish.audio", "Bearer fish-key", "[speaking loudly] 漢字3"),
+    }
+    # A second build plays everything from the cache; another model does not.
+    pipeline.run_build(config, api_key="xai-key", fish_api_key="fish-key")
+    assert len(server.requests) == 3
+    free = _config(tmp_path, parallel_requests=parallel, fish_model="s3-pro-free")
+    pipeline.run_build(free, api_key="xai-key", fish_api_key="fish-key")
+    assert len(server.requests) == 5
+
+
+def test_only_fish_needs_no_xai_key(server: FakeServer, tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(ja_yomi, "_call_chat_json", lambda *_a: pytest.fail("xAI used"))
+    config = _config(tmp_path, fish_model="s3-pro-free", tts_speed=1.2)
+    assert pipeline.required_api_keys(config.srt_path, MINE) == ["FISH_API_KEY"]
+    report = pipeline.run_build(config, api_key="", fish_api_key="k")
+    assert report["ja_yomi"] is False
+    assert "only speaks at the normal speed" in report["notices"][0]
+    with pytest.raises(ValueError, match="FISH_API_KEY is not set"):
+        pipeline.run_build(config, api_key="xai-key")
+
+
+def test_dry_run_counts_bytes(tmp_path: Path) -> None:
+    config = _config(tmp_path, dry_run=True)
+    report = pipeline.dry_run_build(config)
+    # Three times "漢字1": 7 bytes each.
+    assert report["estimated_cost_usd"] == pytest.approx(21 * 15 / 1_000_000)
+    free = _config(tmp_path, dry_run=True, fish_model="s3-pro-free")
+    assert pipeline.dry_run_build(free)["estimated_cost_usd"] == 0
+
+
+def test_preview(server: FakeServer, tmp_path: Path) -> None:
+    request = voice_preview.PreviewRequest(MINE, "ja", 1.2, "s3-pro-free")
+    path = voice_preview.ensure_preview(request, api_key="k", directory=tmp_path)
+    assert "字幕" in server.body()["text"]
+    # The free model has one speed, so its sample is not made twice.
+    same = voice_preview.PreviewRequest(MINE, "ja", 0.8, "s3-pro-free")
+    assert voice_preview.cached_preview(same, directory=tmp_path) == path
+    paid = voice_preview.PreviewRequest(MINE, "ja", 1.2)
+    assert voice_preview.cached_preview(paid, directory=tmp_path) is None
+
+
+# ----- command line -----------------------------------------------------------
+
+
+def test_cli_build(server: FakeServer, tmp_path: Path, monkeypatch, capsys) -> None:
+    monkeypatch.setenv("FISH_API_KEY", "fish-key")
+    monkeypatch.delenv("XAI_API_KEY", raising=False)
+    monkeypatch.setattr(cli, "resolve_api_key", lambda **_: pytest.fail("not needed"))
+    config = _config(tmp_path)
+    args = ["build", "--srt", str(config.srt_path), "--lang", "ja", "--out"]
+    args += [str(tmp_path / "o"), "--work-dir", str(tmp_path / "w")]
+    args += ["--voice-id", f"ja={MINE}", "--fish-model", "s3-pro-free"]
+    assert cli.main(args) == 0
+    assert "warning" not in capsys.readouterr().err
+    assert {r.get_header("Model") for r in server.requests} == {"s3-pro-free"}
+
+
+def test_cli_voices(server: FakeServer, monkeypatch, capsys) -> None:
+    monkeypatch.setenv("FISH_API_KEY", "k")
+    url = f"{fish_audio.MODELS_URL}?self=true&page_size=100&page_number=1"
+    server.answers[url] = json.dumps({"items": [_model(1)]}).encode()
+    assert cli.main(["voices", "--fish"]) == 0
+    assert f"fish:{1:032x}  voice 1  [male]" in capsys.readouterr().out
+    server.status = 401
+    assert cli.main(["voices", "--fish"]) == 1
+
+
+# ----- GUI --------------------------------------------------------------------
+
+
+@pytest.fixture
+def dialog(tmp_path: Path, monkeypatch):  # type: ignore[no-untyped-def]
+    pytest.importorskip("PySide6.QtWidgets")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from srtspeak.gui.fish_dialog import FishVoicesDialog
+
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setenv("FISH_API_KEY", "k")
+    window = FishVoicesDialog([], "s3-pro", None, path=tmp_path / "v.json")
+
+    def wait() -> None:
+        deadline = time.monotonic() + 5
+        while not window.load_btn.isEnabled():
+            assert time.monotonic() < deadline
+            app.processEvents()
+            time.sleep(0.005)
+
+    window.wait = wait
+    yield window
+    window._saved = window._state()
+    window.close()
+
+
+def test_dialog_registers_voices(dialog, server: FakeServer, tmp_path: Path) -> None:
+    dialog.add_edit.setText("nonsense")
+    dialog.add_btn.click()
+    assert "32" in dialog.status_label.text()
+    assert server.requests == []
+
+    server.answers[f"{fish_audio.MODELS_URL}/{HEX}"] = json.dumps(
+        _model(1, _id=HEX, title="me")
+    ).encode()
+    for _ in range(2):  # the second time it is already there
+        dialog.add_edit.setText(f"https://fish.audio/m/{HEX}")
+        dialog.add_btn.click()
+        dialog.wait()
+    assert dialog.voices() == [VoiceOption(MINE, "me", "", ("male",))]
+
+    dialog.table.item(0, 0).setText("自分")
+    dialog.model_combo.setCurrentIndex(1)
+    dialog._save()
+    assert dialog.model == "s3-pro-free"
+    assert load_fish_voices(tmp_path / "v.json")[0].name == "自分"
+
+
+def test_dialog_shows_errors(dialog, server: FakeServer) -> None:
+    server.status = 401
+    dialog.key_edit.setText("typed")
+    dialog.load_btn.click()
+    dialog.wait()
+    assert "not accepted" in dialog.status_label.text()
+    assert dialog.session_key == "typed"
+    assert server.requests[0].get_header("Authorization") == "Bearer typed"

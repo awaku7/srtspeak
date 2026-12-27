@@ -44,6 +44,7 @@ from srtspeak.core.srt_parser import (
     parse_srt,
     parse_timestamp_ms,
 )
+from srtspeak.core.fish_audio import registered_voices, voice_name
 from srtspeak.core.voices import list_builtin_voices, voice_label
 from srtspeak.i18n import _
 
@@ -155,6 +156,7 @@ class SrtEditorDialog(QDialog):
                     "voice_id": profile.voice_id or "",
                 }
             )
+        self._voice_names = {v.voice_id: v.name for v in registered_voices()}
         self._saved_rows = self._snapshot()
         self._active_row: int | None = None
         self._match_choices: list[tuple[str, tuple[str, str] | None]] = []
@@ -164,7 +166,7 @@ class SrtEditorDialog(QDialog):
         root = QVBoxLayout(self)
         help_label = QLabel(
             _(
-                "Edit subtitle text and timing. The settings below for Grok speech are "
+                "Edit subtitle text and timing. The speech settings below are "
                 "not shown in subtitles; they are saved in a .srtspeak.json file next "
                 "to the SRT.\nTTS text accepts tags such as [pause] and [laugh]."
             )
@@ -325,7 +327,7 @@ class SrtEditorDialog(QDialog):
         if keep_option:
             combo.addItem(_("No change"), KEEP)
         combo.addItem(_("Voice chosen for the build"), "")
-        for voice in list_builtin_voices():
+        for voice in [*registered_voices(), *list_builtin_voices()]:
             combo.addItem(voice_label(voice), voice.voice_id)
         return combo
 
@@ -339,7 +341,7 @@ class SrtEditorDialog(QDialog):
 
     def _refresh_title(self) -> None:
         self.setWindowTitle(
-            _("SRT editor / Grok speech — {name}").format(name=self.srt_path.name)
+            _("SRT editor / speech — {name}").format(name=self.srt_path.name)
         )
 
     def _set_fields_enabled(self, enabled: bool) -> None:
@@ -413,7 +415,7 @@ class SrtEditorDialog(QDialog):
         voice_id = str(data["voice_id"])
         if self.voice_combo.findData(voice_id) < 0:
             # A custom voice; keep it instead of falling back silently.
-            self.voice_combo.addItem(voice_id, voice_id)
+            self.voice_combo.addItem(voice_name(voice_id), voice_id)
         self.voice_combo.setCurrentIndex(self.voice_combo.findData(voice_id))
         speed = data["speed"]
         self.speed_override.setChecked(speed is not None)
@@ -448,7 +450,9 @@ class SrtEditorDialog(QDialog):
         preview = " ".join(str(data["text"]).split())
         if len(preview) > 42:
             preview = preview[:39] + "..."
-        voice = f"[{data['voice_id']}] " if data["voice_id"] else ""
+        voice_id = str(data["voice_id"])
+        name = self._voice_names.get(voice_id, voice_id)
+        voice = f"[{name}] " if name else ""
         self.cue_list.item(row).setText(
             f"{row + 1:04d}  {data['start']}  {voice}{preview or _('(no text)')}"
         )
@@ -463,7 +467,9 @@ class SrtEditorDialog(QDialog):
         ]
         voices = Counter(str(data["voice_id"]) for data in self._rows)
         for voice_id, count in sorted(voices.items()):
-            name = voice_id or _("Voice chosen for the build")
+            name = self._voice_names.get(voice_id, voice_id) or _(
+                "Voice chosen for the build"
+            )
             choices.append(
                 (
                     _("Voice: {name} ({n})").format(name=name, n=count),

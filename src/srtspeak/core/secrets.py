@@ -3,6 +3,8 @@
 Priority: env ``XAI_API_KEY`` > session > keyring > DPAPI file (Windows legacy)
 > optional prompt.
 
+The Fish Audio key (``FISH_API_KEY``) uses the environment, session and keyring.
+
 Plaintext keys are never written to gui_settings, reports, or logs.
 
 Backends:
@@ -24,6 +26,7 @@ from pathlib import Path
 _ENV_NAME = "XAI_API_KEY"
 _KEYRING_SERVICE = "srtspeak"
 _KEYRING_USERNAME = "XAI_API_KEY"
+FISH_ENV_NAME = "FISH_API_KEY"  # also its name in the keyring
 _STORE_FILENAME = "xai_api_key.dpapi"
 _STORE_DIRNAME = "srtspeak"
 
@@ -84,7 +87,7 @@ def secure_store_backend_label() -> str:
 
 # ----- keyring --------------------------------------------------------------
 
-def save_api_key_keyring(key: str) -> None:
+def save_api_key_keyring(key: str, *, username: str = _KEYRING_USERNAME) -> None:
     text = normalize_api_key(key)
     if not text:
         raise ValueError("api key is empty")
@@ -94,19 +97,19 @@ def save_api_key_keyring(key: str) -> None:
     from keyring.errors import KeyringError
 
     try:
-        keyring.set_password(_KEYRING_SERVICE, _KEYRING_USERNAME, text)
+        keyring.set_password(_KEYRING_SERVICE, username, text)
     except KeyringError as exc:
         raise OSError(f"keyring set_password failed: {exc}") from exc
 
 
-def load_api_key_keyring() -> str | None:
+def load_api_key_keyring(*, username: str = _KEYRING_USERNAME) -> str | None:
     if not keyring_available():
         return None
     import keyring
     from keyring.errors import KeyringError
 
     try:
-        val = keyring.get_password(_KEYRING_SERVICE, _KEYRING_USERNAME)
+        val = keyring.get_password(_KEYRING_SERVICE, username)
     except KeyringError:
         return None
     if val is None:
@@ -115,7 +118,7 @@ def load_api_key_keyring() -> str | None:
     return text or None
 
 
-def clear_api_key_keyring() -> bool:
+def clear_api_key_keyring(*, username: str = _KEYRING_USERNAME) -> bool:
     """Delete keyring entry. True if delete was attempted successfully."""
     if not keyring_available():
         return False
@@ -123,7 +126,7 @@ def clear_api_key_keyring() -> bool:
     from keyring.errors import KeyringError, PasswordDeleteError
 
     try:
-        keyring.delete_password(_KEYRING_SERVICE, _KEYRING_USERNAME)
+        keyring.delete_password(_KEYRING_SERVICE, username)
         return True
     except PasswordDeleteError:
         return False
@@ -387,4 +390,32 @@ def api_key_status(
         return "set (keyring)"
     if has_api_key_dpapi(path=dpapi_path):
         return "set (dpapi)"
+    return "missing"
+
+
+# ----- Fish Audio -----------------------------------------------------------
+
+def resolve_fish_api_key(
+    *,
+    session_key: str | None = None,
+    prompt_fn: Callable[[], str] | None = None,
+) -> str | None:
+    """Resolve the Fish Audio key: session > env > keyring > optional prompt."""
+    key = resolve_api_key(
+        session_key=session_key,
+        env_name=FISH_ENV_NAME,
+        use_secure_store=False,
+        prefer_session=True,
+    ) or load_api_key_keyring(username=FISH_ENV_NAME)
+    if key is None and prompt_fn is not None:
+        key = normalize_api_key(prompt_fn()) or None
+    return key
+
+
+def fish_api_key_status() -> str:
+    """Presence only: set (env) / set (keyring) / missing."""
+    if normalize_api_key(os.environ.get(FISH_ENV_NAME)):
+        return "set (env)"
+    if load_api_key_keyring(username=FISH_ENV_NAME):
+        return "set (keyring)"
     return "missing"

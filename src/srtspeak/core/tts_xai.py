@@ -109,9 +109,10 @@ def _http_post_bytes(
     api_key: str,
     body: dict[str, Any],
     timeout: float = READ_TIMEOUT_S,
+    extra_headers: dict[str, str] | None = None,
 ) -> tuple[bytes, int]:
     payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
-    headers = _auth_headers(api_key)
+    headers = {**_auth_headers(api_key), **(extra_headers or {})}
 
     def _send() -> tuple[bytes, int]:
         req = urllib.request.Request(
