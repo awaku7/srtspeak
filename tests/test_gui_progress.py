@@ -70,16 +70,12 @@ def test_format_gui_progress_label_nan_safe() -> None:
 
 
 def test_app_progress_first_event_flushes(app_src: str) -> None:
-    assert "_progress_seen" in app_src
     assert "format_gui_progress_label" in app_src
     assert "def _log_progress" in app_src
     assert "gui_progress.log" in app_src
     assert "self._progress_q" in app_src
     assert "get_nowait" in app_src
-    # queue drain + paint path
-    assert "self._progress_seen = True" in app_src
     assert "self._flush_progress()" in app_src
-    assert "duck_ok" in app_src or "hasattr(ev, \"percent\")" in app_src
 
 
 def test_app_flush_does_not_drop_on_error(app_src: str) -> None:

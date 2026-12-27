@@ -24,6 +24,7 @@ All notable changes to this project are documented in this file.
 - Show each voice's gender in the GUI voice list, and add the gender of the 10 voices that had none so the gender filter and `voices --voice-filter` find them.
 
 ### Fixed
+- The result window was sometimes missing after a job, and the window returned to "Ready" or crashed. Closing the window during a build now stores the audio on its way before the app ends.
 - Translating again no longer overwrites translations that were edited or have speech settings. The new translation is saved under a name with `_new_` and announced.
 - `build-all` still builds the other languages when one fails, and `summary.json` lists the failed languages and reasons.
 - Check the shape of a glossary before the paid suggestion. Glossaries of another shape lost their content, and unreadable ones lost the suggestion.

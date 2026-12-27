@@ -6,6 +6,7 @@ import json
 import os
 import queue
 import sys
+import threading
 from pathlib import Path
 
 
@@ -13,7 +14,7 @@ def main(locale: str | None = None) -> int:
     os.environ.setdefault("PYTHONUTF8", "1")
     os.environ.setdefault("PYTHONIOENCODING", "utf-8")
     try:
-        from PySide6.QtCore import QObject, Qt, QThread, QTimer, Signal, Slot
+        from PySide6.QtCore import Qt, QTimer, Signal
         from PySide6.QtWidgets import (
             QApplication,
             QCheckBox,
@@ -210,34 +211,42 @@ def main(locale: str | None = None) -> int:
         except OSError:
             pass
 
-    class BuildWorker(QObject):
-        progress = Signal(object)
-        finished = Signal(object)
-        failed = Signal(str)
+    class JobWorker:
+        """Base of the jobs that run in their own thread.
 
+        A job never touches the window. It leaves progress and its outcome here, and
+        a timer of the window fetches them. Qt signals between the threads are not
+        used: PySide can run the receiving method in the job's thread, which loses
+        results or crashes the app.
+        """
+
+        token: CancellationToken
+        progress_q: queue.SimpleQueue
+        outcome: tuple[str, object] | None = None
+
+        def run(self) -> None:
+            raise NotImplementedError
+
+        def _emit_progress(self, ev: object) -> None:
+            self.progress_q.put(ev)
+
+        def _succeed(self, report: object) -> None:
+            self.outcome = ("ok", report)
+
+        def _fail(self, message: str) -> None:
+            self.outcome = ("err", message)
+
+    class BuildWorker(JobWorker):
         def __init__(
             self,
             config: BuildConfig,
             api_key: str | None,
             token: CancellationToken,
-            progress_q: queue.SimpleQueue | None = None,
         ) -> None:
-            super().__init__()
             self.config = config
             self.api_key = api_key
             self.token = token
-            self.progress_q = progress_q
 
-        def _emit_progress(self, ev: object) -> None:
-            # Queue is thread-safe; Signal alone can stall until QThread ends on some hosts.
-            if self.progress_q is not None:
-                try:
-                    self.progress_q.put(ev)
-                except Exception:  # noqa: BLE001
-                    pass
-            self.progress.emit(ev)
-
-        @Slot()
         def run(self) -> None:
             try:
                 svc = BuildService(
@@ -247,20 +256,16 @@ def main(locale: str | None = None) -> int:
                     cancel_token=self.token,
                 )
                 report = svc.run()
-                self.finished.emit(report)
+                self._succeed(report)
             except BuildCancelled:
-                self.failed.emit("cancelled")
+                self._fail("cancelled")
             except Exception as exc:  # noqa: BLE001
                 import traceback
 
                 _log_crash(traceback.format_exc())
-                self.failed.emit(str(exc))
+                self._fail(str(exc))
 
-    class VolumeWorker(QObject):
-        progress = Signal(object)
-        finished = Signal(object)
-        failed = Signal(str)
-
+    class VolumeWorker(JobWorker):
         def __init__(
             self,
             paths: list[Path],
@@ -268,7 +273,6 @@ def main(locale: str | None = None) -> int:
             target_lufs: float,
             token: CancellationToken,
         ) -> None:
-            super().__init__()
             self.paths = paths
             self.action = action
             self.target_lufs = target_lufs
@@ -283,7 +287,6 @@ def main(locale: str | None = None) -> int:
                 number += 1
             return candidate
 
-        @Slot()
         def run(self) -> None:
             try:
                 ffmpeg = resolve_ffmpeg().ffmpeg
@@ -311,7 +314,7 @@ def main(locale: str | None = None) -> int:
                     except Exception as exc:  # noqa: BLE001
                         result["error"] = str(exc)
                     results.append(result)
-                    self.progress.emit(
+                    self._emit_progress(
                         ProgressEvent(
                             percent=100.0 * index / total if total else 100.0,
                             stage="volume",
@@ -320,7 +323,7 @@ def main(locale: str | None = None) -> int:
                             message=f"{self.action}: {source.name}",
                         )
                     )
-                self.finished.emit(
+                self._succeed(
                     {
                         "action": self.action,
                         "target_lufs": self.target_lufs,
@@ -328,48 +331,21 @@ def main(locale: str | None = None) -> int:
                     }
                 )
             except BuildCancelled:
-                self.failed.emit("cancelled")
+                self._fail("cancelled")
             except Exception as exc:  # noqa: BLE001
-                self.failed.emit(str(exc))
+                self._fail(str(exc))
 
-    class TranslateWorker(QObject):
-        progress = Signal(object)
-        finished = Signal(object)
-        failed = Signal(str)
-
+    class TranslateWorker(JobWorker):
         def __init__(
             self,
             config: TranslateConfig,
             api_key: str,
             token: CancellationToken,
-            progress_q: queue.SimpleQueue | None = None,
         ) -> None:
-            super().__init__()
             self.config = config
             self.api_key = api_key
             self.token = token
-            self.progress_q = progress_q
 
-        def _emit_progress(self, ev: object) -> None:
-            try:
-                _log_progress(
-                    "worker.emit "
-                    f"type={type(ev).__name__} "
-                    f"mod={getattr(type(ev), '__module__', '?')} "
-                    f"pct={getattr(ev, 'percent', None)!r} "
-                    f"stage={getattr(ev, 'stage', None)!r} "
-                    f"msg={getattr(ev, 'message', None)!r}"
-                )
-            except Exception:  # noqa: BLE001
-                pass
-            if self.progress_q is not None:
-                try:
-                    self.progress_q.put(ev)
-                except Exception:  # noqa: BLE001
-                    pass
-            self.progress.emit(ev)
-
-        @Slot()
         def run(self) -> None:
             try:
                 report = run_translate(
@@ -378,22 +354,18 @@ def main(locale: str | None = None) -> int:
                     progress_cb=self._emit_progress,
                     cancel_token=self.token,
                 )
-                self.finished.emit(report)
+                self._succeed(report)
             except BuildCancelled:
-                self.failed.emit("cancelled")
+                self._fail("cancelled")
             except TranslateError as exc:
-                self.failed.emit(str(exc))
+                self._fail(str(exc))
             except Exception as exc:  # noqa: BLE001
                 import traceback
 
                 _log_crash(traceback.format_exc())
-                self.failed.emit(str(exc))
+                self._fail(str(exc))
 
-    class GlossaryWorker(QObject):
-        progress = Signal(object)
-        finished = Signal(object)
-        failed = Signal(str)
-
+    class GlossaryWorker(JobWorker):
         def __init__(
             self,
             *,
@@ -405,9 +377,7 @@ def main(locale: str | None = None) -> int:
             merge_existing: bool,
             token: CancellationToken,
             limit: int | None,
-            progress_q: queue.SimpleQueue | None = None,
         ) -> None:
-            super().__init__()
             self.srt_path = srt_path
             self.source_lang = source_lang
             self.targets = targets
@@ -416,17 +386,7 @@ def main(locale: str | None = None) -> int:
             self.merge_existing = merge_existing
             self.token = token
             self.limit = limit
-            self.progress_q = progress_q
 
-        def _emit_progress(self, ev: object) -> None:
-            if self.progress_q is not None:
-                try:
-                    self.progress_q.put(ev)
-                except Exception:  # noqa: BLE001
-                    pass
-            self.progress.emit(ev)
-
-        @Slot()
         def run(self) -> None:
             try:
                 from srtspeak.core.srt_parser import apply_limit, parse_srt, read_srt_text
@@ -452,7 +412,7 @@ def main(locale: str | None = None) -> int:
                 if base:
                     suggested = merge_glossary(base, suggested, prefer="base")
                 save_glossary(self.out_path, suggested)
-                self.finished.emit(
+                self._succeed(
                     {
                         "status": "ok",
                         "path": str(self.out_path),
@@ -461,35 +421,33 @@ def main(locale: str | None = None) -> int:
                     }
                 )
             except BuildCancelled:
-                self.failed.emit("cancelled")
+                self._fail("cancelled")
             except GlossaryError as exc:
-                self.failed.emit(str(exc))
+                self._fail(str(exc))
             except Exception as exc:  # noqa: BLE001
                 import traceback
 
                 _log_crash(traceback.format_exc())
-                self.failed.emit(str(exc))
+                self._fail(str(exc))
 
     class MainWindow(QMainWindow):
         def __init__(self) -> None:
             super().__init__()
             self.setWindowTitle("srtspeak")
             self._token = CancellationToken()
-            self._thread: QThread | None = None
-            self._worker: QObject | None = None
+            self._thread: threading.Thread | None = None
+            self._worker: JobWorker | None = None
             self._session_key: str | None = None
             self._key_override_enabled = False
-            self._pending_result: tuple[str, object] | None = None
             self._job_kind: str | None = None
             self._last_result_kind: str = "build"
             self._result_boxes: list[QMessageBox] = []
             self._latest_progress: ProgressEvent | None = None
-            self._progress_seen: bool = False
             self._progress_q: queue.SimpleQueue = queue.SimpleQueue()
             self._last_browse_dir: str = ""
             self._progress_timer = QTimer(self)
             self._progress_timer.setInterval(80)
-            self._progress_timer.timeout.connect(self._flush_progress)
+            self._progress_timer.timeout.connect(self._poll_job)
 
             root = QWidget()
             self.setCentralWidget(root)
@@ -1868,18 +1826,8 @@ def main(locale: str | None = None) -> int:
 
         # ----- job control -----
         def _job_running(self) -> bool:
-            return self._thread is not None and self._thread.isRunning()
-
-        def _cleanup_worker_thread(self) -> None:
-            worker = self._worker
-            thread = self._thread
-            self._worker = None
-            self._thread = None
-            self._job_kind = None
-            if worker is not None:
-                worker.deleteLater()
-            if thread is not None:
-                thread.deleteLater()
+            """True until the result of the job was handled."""
+            return self._thread is not None
 
         def _suggest_glossary(self) -> None:
             if self._job_running():
@@ -1955,7 +1903,6 @@ def main(locale: str | None = None) -> int:
                     merge_existing=merge_existing,
                     token=CancellationToken(),
                     limit=limit,
-                    progress_q=self._progress_q,
                 ),
             )
 
@@ -1963,8 +1910,6 @@ def main(locale: str | None = None) -> int:
             self._save_current_settings()
             if self._job_running():
                 return
-            if self._thread is not None and not self._thread.isRunning():
-                self._cleanup_worker_thread()
             if self.tabs.currentWidget() is self._translate_tab:
                 self._start_translate()
             elif self.tabs.currentWidget() is self._volume_tab:
@@ -2031,7 +1976,7 @@ def main(locale: str | None = None) -> int:
             )
             self._begin_job(
                 kind="build",
-                worker=BuildWorker(cfg, api_key, CancellationToken(), self._progress_q),
+                worker=BuildWorker(cfg, api_key, CancellationToken()),
             )
 
         def _start_translate(self) -> None:
@@ -2104,30 +2049,17 @@ def main(locale: str | None = None) -> int:
                 return
             self._begin_job(
                 kind="translate",
-                worker=TranslateWorker(cfg, api_key, CancellationToken(), self._progress_q),
+                worker=TranslateWorker(cfg, api_key, CancellationToken()),
             )
 
-        def _begin_job(self, *, kind: str, worker: QObject) -> None:
+        def _begin_job(self, *, kind: str, worker: JobWorker) -> None:
             self.preview_btn.stop()
-            self._token = worker.token  # type: ignore[attr-defined]
-            self._pending_result = None
+            self._token = worker.token
             self._job_kind = kind
-            self._thread = QThread(self)
+            # A new queue, so that late events of an earlier job are not shown.
+            self._progress_q = worker.progress_q = queue.SimpleQueue()
             self._worker = worker
-            worker.moveToThread(self._thread)
-            self._thread.started.connect(worker.run)  # type: ignore[attr-defined]
-            worker.progress.connect(  # type: ignore[attr-defined]
-                self._on_progress, Qt.ConnectionType.QueuedConnection
-            )
-            worker.finished.connect(  # type: ignore[attr-defined]
-                self._on_worker_finished, Qt.ConnectionType.QueuedConnection
-            )
-            worker.failed.connect(  # type: ignore[attr-defined]
-                self._on_worker_failed, Qt.ConnectionType.QueuedConnection
-            )
-            worker.finished.connect(self._thread.quit)  # type: ignore[attr-defined]
-            worker.failed.connect(self._thread.quit)  # type: ignore[attr-defined]
-            self._thread.finished.connect(self._on_thread_finished)
+            self._thread = threading.Thread(target=worker.run, name=kind, daemon=True)
             self.start_btn.setEnabled(False)
             self.tabs.setEnabled(False)
             self.cancel_btn.setEnabled(True)
@@ -2136,13 +2068,6 @@ def main(locale: str | None = None) -> int:
             self.label.setText(_("Running…"))
             self.bar.setValue(0)
             self._latest_progress = None
-            self._progress_seen = False
-            # Drop stale events from a previous job.
-            while True:
-                try:
-                    self._progress_q.get_nowait()
-                except queue.Empty:
-                    break
             self._progress_timer.start()
             _log_progress(f"begin_job kind={kind} thread_start")
             self._thread.start()
@@ -2152,40 +2077,15 @@ def main(locale: str | None = None) -> int:
             self.cancel_btn.setEnabled(False)
             self.cancel_btn.setText(_("Cancelling…"))
 
-        @Slot(object)
-        def _on_progress(self, ev: object) -> None:
-            # Accept ProgressEvent or any duck-typed object with percent+stage.
-            # Dual-import / Signal packing can break isinstance across modules.
-            ok = isinstance(ev, ProgressEvent)
-            if not ok:
-                name_ok = type(ev).__name__ == "ProgressEvent"
-                duck_ok = hasattr(ev, "percent") and hasattr(ev, "stage")
-                ok = name_ok or duck_ok
-            if not ok:
-                _log_progress(
-                    "on_progress DROP "
-                    f"type={type(ev)!r} name={type(ev).__name__!r} "
-                    f"mod={getattr(type(ev), '__module__', '?')!r}"
-                )
-                return
-            # Prefer queue path (same as worker). Signal is backup if queue put failed.
-            try:
-                self._progress_q.put(ev)
-            except Exception:  # noqa: BLE001
-                self._latest_progress = ev  # type: ignore[assignment]
-            _log_progress(
-                "on_progress keep "
-                f"pct={getattr(ev, 'percent', None)!r} "
-                f"stage={getattr(ev, 'stage', None)!r} "
-                f"msg={getattr(ev, 'message', None)!r} "
-                f"seen={self._progress_seen}"
-            )
-            self._progress_seen = True
+        def _poll_job(self) -> None:
+            """Called by the timer in the window's own thread."""
+            thread = self._thread
+            ended = thread is not None and not thread.is_alive()
             self._flush_progress()
+            if ended:
+                self._on_job_finished()
 
-        @Slot()
         def _flush_progress(self) -> None:
-            # Primary path: drain thread-safe queue (works even if Signal stalls).
             drained = 0
             while True:
                 try:
@@ -2196,8 +2096,6 @@ def main(locale: str | None = None) -> int:
             ev = self._latest_progress
             if ev is None:
                 return
-            if drained:
-                self._progress_seen = True
             try:
                 try:
                     pct = float(getattr(ev, "percent", 0.0) or 0.0)
@@ -2217,14 +2115,6 @@ def main(locale: str | None = None) -> int:
                 _log_progress(f"flush FAIL {exc!r}")
                 return
             self._latest_progress = None
-
-        @Slot(object)
-        def _on_worker_finished(self, report: object) -> None:
-            self._pending_result = ("ok", report)
-
-        @Slot(str)
-        def _on_worker_failed(self, msg: str) -> None:
-            self._pending_result = ("err", msg)
 
         def _format_build_summary(self, report: object) -> tuple[str, str, str]:
             if not isinstance(report, dict):
@@ -2472,15 +2362,14 @@ def main(locale: str | None = None) -> int:
             except ValueError:
                 pass
 
-        @Slot()
-        def _on_thread_finished(self) -> None:
+        def _on_job_finished(self) -> None:
             self._progress_timer.stop()
-            self._flush_progress()
-            pending = self._pending_result
-            self._pending_result = None
+            pending = self._worker.outcome if self._worker is not None else None
             result_kind = self._job_kind or "build"
             self._last_result_kind = result_kind
-            self._cleanup_worker_thread()
+            self._thread = None
+            self._worker = None
+            self._job_kind = None
             self.start_btn.setEnabled(True)
             self.tabs.setEnabled(True)
             self.cancel_btn.setEnabled(False)
@@ -2529,11 +2418,8 @@ def main(locale: str | None = None) -> int:
                 self._token.cancel()
                 thread = self._thread
                 if thread is not None:
-                    thread.quit()
-                    if not thread.wait(5000):
-                        thread.terminate()
-                        thread.wait(2000)
-                self._cleanup_worker_thread()
+                    thread.join(5)  # audio still on its way is cached afterwards
+                self._thread = None
             # Keep app alive across job completion dialogs; quit only when
             # the main window itself is closed by the user.
             app = QApplication.instance()
