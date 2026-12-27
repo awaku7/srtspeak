@@ -6,6 +6,8 @@ import struct
 import wave
 from pathlib import Path
 
+import pytest
+
 from srtspeak.core.srt_parser import Cue
 from srtspeak.core.timeline import place_cues, write_timeline_wav
 
@@ -72,3 +74,42 @@ def test_write_timeline_wav(tmp_path: Path) -> None:
         assert w.getsampwidth() == 2
         assert w.getframerate() == sample_rate
         assert w.getnframes() == n
+
+
+@pytest.mark.parametrize("channels", [1, 2])
+@pytest.mark.parametrize("sampwidth", [1, 2, 3, 4])
+@pytest.mark.parametrize("frames", [4000, 4001])
+def test_base_wav_mix_position_and_level(
+    tmp_path: Path, channels: int, sampwidth: int, frames: int
+) -> None:
+    rate = 1000
+    silence = b"\x80" if sampwidth == 1 else b"\x00" * sampwidth
+    base = tmp_path / "base.wav"
+    with wave.open(str(base), "wb") as w:
+        w.setnchannels(channels)
+        w.setsampwidth(sampwidth)
+        w.setframerate(rate)
+        w.writeframes(silence * (frames * channels))
+    narration = tmp_path / "1.wav"
+    _write_pcm_wav(narration, [16384, -16384] * 500, rate)
+
+    pcm, ch, sw = place_cues(
+        cues=[Cue(index=1, start_ms=2000, end_ms=3000, text="a")],
+        fitted_paths={1: narration},
+        base_wav=base,
+    )
+
+    assert (ch, sw, len(pcm)) == (channels, sampwidth, frames * channels * sampwidth)
+    full_scale = 1 << (8 * sampwidth - 1)
+    values = [
+        (
+            int.from_bytes(pcm[i : i + sampwidth], "little", signed=sampwidth > 1)
+            - (128 if sampwidth == 1 else 0)
+        )
+        / full_scale
+        for i in range(0, len(pcm), sampwidth)
+    ]
+    for c in range(channels):
+        track = values[c::channels]
+        assert track[2000:3000] == [0.5, -0.5] * 500
+        assert not any(track[:2000]) and not any(track[3000:])
