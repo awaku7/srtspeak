@@ -44,6 +44,7 @@ def main() -> int:
     from srtspeak.core.cancel import BuildCancelled, CancellationToken
     from srtspeak.core.ffmpeg_resolve import resolve_ffmpeg
     from srtspeak.core.languages import (
+        closest_language_code,
         guess_lang_from_filename,
         internal_lang_from_code,
         list_language_options,
@@ -1739,15 +1740,16 @@ def main() -> int:
                     },
                     strict=True,
                     temperature=0.0,
-                    max_output_tokens=128,
+                    max_output_tokens=4000,  # includes the thinking tokens
                     timeout=30,
                     max_retries=0,  # runs on the UI thread
                 )
-                code = json.loads(result_text)["language_code"].strip().lower()
-                try:
-                    code = resolve_language_code(lang=code, explicit=code)
-                except ValueError:
-                    pass
+                detected = json.loads(result_text)["language_code"].strip()
+                code = closest_language_code(detected)
+                if code is None:
+                    raise ValueError(
+                        _("the language {code} is not supported").format(code=detected)
+                    )
                 self._select_language_code(combo, code)
             except Exception as exc:  # noqa: BLE001
                 QMessageBox.warning(
@@ -1758,14 +1760,17 @@ def main() -> int:
 
         def _on_srt_path_changed(self) -> None:
             path = self.srt_edit.text().strip()
-            if path:
+            # editingFinished also fires when the field only loses the focus.
+            if path and self.srt_edit.isModified():
                 self._apply_filename_lang_guess(path, self.lang_combo)
+            self.srt_edit.setModified(False)
             self._refresh_cue_count(self.srt_edit, self.cue_count_label)
 
         def _on_tr_srt_changed(self) -> None:
             path = self.tr_srt_edit.text().strip()
-            if path:
+            if path and self.tr_srt_edit.isModified():
                 self._apply_filename_lang_guess(path, self.tr_source_combo)
+            self.tr_srt_edit.setModified(False)
             self._refresh_cue_count(self.tr_srt_edit, self.tr_cue_label)
 
         def _refresh_cue_count(self, edit: QLineEdit, label: QLabel) -> None:

@@ -172,6 +172,8 @@ def _http_get_json(
         ) from exc
     except urllib.error.URLError as exc:
         raise TtsError(f"voices network error: {exc.reason}") from exc
+    except (*TRANSPORT_ERRORS, ValueError) as exc:
+        raise TtsError(f"voices response unusable: {exc}") from exc
 
 
 def synthesize_to_file(

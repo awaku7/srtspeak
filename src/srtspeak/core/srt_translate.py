@@ -314,6 +314,8 @@ def _glossary_prompt_block(glossary: dict[str, Any], target_lang: str) -> str:
     if tone:
         lines.append(f"Tone: {tone}")
     dnt = glossary.get("do_not_translate") or []
+    if isinstance(dnt, str):
+        dnt = [dnt]
     if dnt:
         lines.append("Do not translate: " + ", ".join(str(x) for x in dnt))
     terms = glossary.get("terms") or []
@@ -325,7 +327,9 @@ def _glossary_prompt_block(glossary: dict[str, Any], target_lang: str) -> str:
             lines.append(f'- "{src}" => keep "{t["keep"]}"')
             continue
         # prefer target-specific, then en, then any
-        tgt_val = t.get(target_lang) or t.get(target_lang.split("-")[0])
+        values = {str(k).lower().replace("_", "-"): v for k, v in t.items()}
+        wanted = target_lang.lower()
+        tgt_val = values.get(wanted) or values.get(wanted.split("-")[0])
         if tgt_val:
             lines.append(f'- "{src}" => "{tgt_val}"')
     if not lines:

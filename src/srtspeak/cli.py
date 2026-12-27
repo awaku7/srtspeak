@@ -19,6 +19,7 @@ from srtspeak.core.ja_yomi import JaYomiError
 from srtspeak.core.languages import (
     guess_lang_from_filename,
     internal_lang_from_code,
+    language_key,
     list_language_options,
     resolve_language_code,
 )
@@ -106,7 +107,7 @@ def _parse_voice_map(values: list[str] | None) -> dict[str, str] | str | None:
     for v in values:
         if "=" in v:
             lang, vid = v.split("=", 1)
-            out[lang.strip().lower()] = vid.strip()
+            out[language_key(lang)] = vid.strip()
         else:
             single = v.strip()
     if out and single:
@@ -124,8 +125,9 @@ def _voice_for_lang(
         return resolve_voice_id(None)
     if isinstance(spec, str):
         return resolve_voice_id(spec)
-    if lang in spec:
-        return resolve_voice_id(spec[lang])
+    for key in (lang, lang.split("-")[0]):
+        if key in spec:
+            return resolve_voice_id(spec[key])
     if "*" in spec:
         return resolve_voice_id(spec["*"])
     return resolve_voice_id(None)
@@ -141,7 +143,12 @@ def _parse_map_args(values: list[str] | None) -> dict[str, Path]:
                 _("invalid --map (expected lang=path): {item}").format(item=item)
             )
         lang, path = item.split("=", 1)
-        result[lang.strip().lower()] = Path(path.strip())
+        key = language_key(lang)
+        if key in result:
+            raise SystemExit(
+                _("--map has more than one SRT for {lang}").format(lang=key)
+            )
+        result[key] = Path(path.strip())
     return result
 
 
@@ -157,7 +164,7 @@ def _parse_lang_code_map(values: list[str] | None) -> dict[str, str]:
                 ).format(item=item)
             )
         lang, code = item.split("=", 1)
-        result[lang.strip().lower()] = code.strip()
+        result[language_key(lang)] = code.strip()
     return result
 
 
@@ -319,7 +326,7 @@ def _build_one(
         _finish_progress_line()
         print(_("error: {exc}").format(exc=exc), file=sys.stderr)
         raise SystemExit(1) from None
-    except (ValueError, FileNotFoundError, FFmpegNotFoundError, RuntimeError) as exc:
+    except (ValueError, FFmpegNotFoundError, RuntimeError, OSError) as exc:
         _finish_progress_line()
         print(_("error: {exc}").format(exc=exc), file=sys.stderr)
         code = 2 if isinstance(exc, (ValueError, FFmpegNotFoundError)) else 1
@@ -337,7 +344,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         return 2
 
     guessed = None if args.lang else guess_lang_from_filename(srt) or "ja"
-    lang = args.lang or internal_lang_from_code(str(guessed))
+    lang = language_key(args.lang) if args.lang else internal_lang_from_code(str(guessed))
     try:
         language_code = resolve_language_code(
             lang=lang, explicit=args.language_code or guessed

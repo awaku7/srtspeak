@@ -21,6 +21,14 @@ All notable changes to this project are documented in this file.
 - Show each voice's gender in the GUI voice list, and add the gender of the 10 voices that had none so the gender filter and `voices --voice-filter` find them.
 
 ### Fixed
+- Clicking the SRT field and leaving it reset the chosen or detected language to the guess from the file name.
+- `--lang JA` and `--lang jp` now use the Japanese reading pass and write to `out/ja`.
+- The SRT editor announces when an overwrite discards changes made by another app after the file was opened.
+- Do not process SRTs in non-Japanese legacy encodings as garbled text; ask to save them as UTF-8.
+- Language detection allows more output tokens, accepts regions such as `en-US`, and reports unsupported languages.
+- The progress of a Japanese build no longer drops from 100% to 2%, and the remaining English progress texts are translated.
+- Read glossaries in UTF-8 with a BOM and lower-case language keys such as `pt-br`.
+- `build-all` rejects two SRTs for one language. An output file that cannot be written and an unusable `voices` response no longer show a traceback.
 - A translated SRT such as `talk_ja_en.srt` was taken for the source language. `pt-PT` and `pt-BR` are now told apart.
 - Broken or empty audio and empty Japanese readings are no longer kept, so a retry creates them again.
 - Cancelling a rebuild or processing only the first cues no longer replaces complete audio or translations. Cancelled audio is saved with `_partial`, and the first N cues with `_firstN`. A trial with `--no-cache` no longer discards the other cached translations.
