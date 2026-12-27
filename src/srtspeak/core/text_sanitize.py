@@ -7,17 +7,22 @@ from __future__ import annotations
 
 import re
 
-# Kaomoji only — must NOT match normal parentheticals like （税込） or (see note).
-# Face-like: eyes/mouth symbols inside short parens.
+# Kaomoji only. Ordinary parentheticals such as （税込）, (part-time) or (XS-XL)
+# must stay, so every character inside must be one that faces are made of.
+_FACE_CHARS = (
+    r"\s^＾_＿\-－ー~～=＝*＊+＋;；:：.．,，。･・'’\"`´｀°゜o0OＯTtxXuUwWvVдДωε∀∇△▽▲▼□○●◎◇◆☆★"
+    r"≧≦<>＜＞@＠≡≖╹╥◕◡ಠ｡ﾟзｗノﾉ♪♡♥\\/／|｜"
+)
+# At least one of these is needed: they do not occur in ordinary text.
+_FACE_ONLY_CHARS = r"\^＾ωД∀∇△▽≧≦´｀≡╹╥◕◡ಠ｡ﾟ"
 _KAOMOJI_RE = re.compile(
     r"(?:"
     r"m\([ \t]?_[ \t]?_[ \t]?\)m"  # m(_ _)m
-    r"|\([^()\n]{0,4}[;；^￣¯>＞<＜TTt×xX+＋*＊★☆@＠][^()\n]{0,6}"
-    r"[_＿\-ー−~～^￣¯.．・∀∇□○●ωω▽△▲][^()\n]{0,6}"
-    r"[;；^￣¯>＞<＜TTt×xX+＋*＊★☆@＠]?[^()\n]{0,4}\)"  # (^_^) (T_T) (;_;)
-    r"|（[^（）\n]{0,4}[;；´`^￣¯>＞<＜★☆・･ﾟ][^（）\n]{0,8}"
-    r"[_＿\-ー−~～^￣¯.．・∀∇□○●ωω▽△▲][^（）\n]{0,8}"
-    r"[;；´`^￣¯>＞<＜★☆・･ﾟ]?[^（）\n]{0,4}）"  # （´∀｀）（・∀・）
+    # (^^) （・∀・） (*^^*) (´・ω・`)
+    rf"|[(（](?=[^()（）]*[{_FACE_ONLY_CHARS}])[{_FACE_CHARS}]{{2,14}}[)）]"
+    # eye, mouth, same eye: (T_T) (;_;) (-_-) (@_@) (・_・)
+    r"|[(（][*＊=＝\s]*([TtoO0xX;；\-－ー・･@＠•])[_＿.．。]+\1[;；*＊=＝\s]*[)）]"
+    r"|[(（][>＞][_＿.．。]+[<＜][)）]"  # (>_<)
     r"|(?<![A-Za-z])orz(?![A-Za-z])"
     r"|(?<![A-Za-z])OTL(?![A-Za-z])"
     r")"

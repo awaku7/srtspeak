@@ -8,12 +8,26 @@ All notable changes to this project are documented in this file.
 - Set a voice per cue in the SRT editor, and apply a style, voice and speed together to any selected cues. All cues with the same voice or style can be selected at once. Voices are also copied to translated SRTs.
 - Preview the selected voice in the GUI with a short sample in the current language and speed. Each combination is synthesized once (paid) and then played from the cache.
 
+- Translations now aim for the length of the source when spoken (length modes `hint` and `enforce`). The time the source takes to say is estimated per cue and passed as a character goal. Results show the estimated spoken length relative to the source.
+- Choose how deeply the model thinks for translation (`--reasoning-effort`, "Thinking depth" in the GUI).
+
 ### Changed
+- Translate faster: think at `low` by default and translate several languages at once. Defaults are now 20 cues per request and 4 concurrent requests over all languages. Results show the time and request count. Japanese reading, glossary and language detection also use `low`.
+- Show `[perf]` lines only with `--verbose`.
 - SRT editor: stay open after saving, support the English locale, and announce cue renumbering and encoding changes before saving.
 - SRT editor: after an SRT was changed elsewhere, its speech settings can be kept, matched by cue number.
 - Show each voice's gender in the GUI voice list, and add the gender of the 10 voices that had none so the gender filter and `voices --voice-filter` find them.
 
 ### Fixed
+- Kaomoji removal dropped ordinary parentheses such as (part-time) and missed faces such as (・∀・).
+- Cache Japanese readings by cue text, so that editing one cue or trying `--limit` no longer converts everything again.
+- A blank line in a translation made it fail permanently.
+- Do not reuse an existing output SRT when the translation cache is missing; it could keep translations of an older source text.
+- Translating an SRT of the same name from another folder no longer overwrites the earlier translation.
+- Report a missing glossary (`--glossary` / `--merge`, GUI) instead of ignoring it.
+- Start the GUI even when `gui_settings.json` is broken.
+- Reject `--max-speed` below 1 and a negative `--tail-pad-ms`.
+- Reject an unreadable `--base-wav` before using the API. ffmpeg failures and Japanese reading API errors exit with code 1 and a message.
 - An API key typed in the GUI now takes priority over the environment variable.
 - The translation length mode `report-only` reports cues that are too long for their display time (it behaved like `off`). `enforce` also reports cues that remain too long.
 - Convert TTS-only text with the Japanese reading pass instead of the unused subtitle text (kanji was sent as is), and include TTS-only text and speech tags in dry-run character counts and costs.

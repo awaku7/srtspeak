@@ -414,10 +414,11 @@ srtspeak translate ^
 | `--out` | 出力ルート | `out/srt_gen` |
 | `--work-dir` | 作業ルート | `out/work` |
 | `--glossary` | 用語集 JSON | なし |
-| `--length-mode` | `off`: 長さを考慮しない / `hint`: 目安として伝える / `enforce`: 長すぎる訳を短くし直す / `report-only`: 長すぎる字幕を報告するだけ | `hint` |
+| `--length-mode` | `off`: 長さを考慮しない / `hint`: 元の文と同じくらいの時間で読める長さを、目標として伝える / `enforce`: さらに、長すぎる訳を短くし直す / `report-only`: 長すぎる字幕を報告するだけ | `hint` |
 | `--on-empty` | `fail` / `keep-source` | `fail` |
-| `--batch-size` | Responses API 1 リクエストのキュー数 | `8` |
-| `--parallel-requests` | 同時に実行する翻訳APIリクエスト数（1〜4） | `2` |
+| `--batch-size` | Responses API 1 リクエストのキュー数 | `20` |
+| `--parallel-requests` | 同時に実行する翻訳APIリクエスト数（1〜4）。全言語の合計。複数の言語は同時に翻訳する（`--fail-fast` のときは1言語ずつ） | `4` |
+| `--reasoning-effort` | モデルが考える深さ（`low` / `medium` / `high`）。深いほど遅く、料金も増える | `low` |
 | `--model` | Grok モデル ID | `grok-4.7` |
 | `--limit N` | 先頭 N キューのみ | 全件 |
 | `--dry-run` | キュー数・文字数・予算超過・バッチ数のみ（API 呼び出し・トークン数・費用は見積もらない） | off |
@@ -572,7 +573,9 @@ srtspeak gui
 
 #### 翻訳
 
-元の SRT、元言語、対象言語（複数可）、出力フォルダを選んで「翻訳」を押す。用語集は「提案」で SRT から作れる。各設定の意味は「翻訳（SRT→SRT）」の表を参照。
+元の SRT、元言語、対象言語（複数可）、出力フォルダを選んで「翻訳」を押す。用語集は「提案」で SRT から作れる。「長さモード」は、読み上げの長さを元の言語にどこまで合わせるかの設定。長さをよりそろえたいときは「強制」を選ぶ。
+
+各設定の意味は「翻訳（SRT→SRT）」の表を参照。
 
 #### 設定とログ
 
@@ -586,7 +589,7 @@ srtspeak gui
 
 - パイプライン: parse → limit → **ja_yomi**（ja）→ TTS/cache → 正規化 → fit → timeline → report
 - TTS: xAI Grok unary REST のみ（`speed` は `--tts-speed` / 字幕別設定、既定 1.0）
-- ja_yomi: Grok 4.7 Responses REST の structured JSON、バッチ 5、`out/work/{lang}/` にキャッシュ
+- ja_yomi: Grok 4.7 Responses REST の structured JSON、バッチ 10、`out/work/{lang}/` に本文ごとにキャッシュ（変更した字幕だけを変換し直す）
 - strip_emoticons: **TTS 発話テキストのみ**顔文字除去。絵文字は保持。SRT キュー本文は変更しない。既定 **オン**
 - インライン音声タグ: SRT本文に xAI のタグを記述できます。例: `<whisper>秘密です。</whisper>[pause]`。`[long-pause]`、`[laugh]`、`[chuckle]`、`[giggle]`、`[cry]`、`[tsk]`、`[tongue-click]`、`[hum-tune]` など。日本語読み変換ではタグを保護し、読み変換後に元のタグを戻します。本文のタグはプレーヤーによっては字幕に表示されるため、編集画面での設定を推奨します。
 - 尺合わせ: ffmpeg CLI のみ（`atempo` 0.5–2.0 多段、不足は pad 既定）
@@ -602,8 +605,11 @@ srtspeak gui
 - パイプライン: parse → limit → ターゲット毎: cache → Responses API バッチ → 構造ロック → SRT 書き出し → `translate_report.json`
 - 構造ロック: キュー数 / index / start_ms / end_ms がソースと同一
 - glossary 任意（`terms` / `do_not_translate` / `tone`）
-- length_mode `hint`（既定）は予算をプロンプトへ。`enforce` は 2nd compress pass 可
-- モデル既定 `grok-4.7`、batch_size 既定 8
+- length_mode `hint`（既定）は、元の文を話す時間を見積もり、同じ時間で話せる文字数を字幕ごとに渡す（表示時間に収まる文字数が上限）。`enforce` は長すぎる訳をもう一度短くする
+- 結果の「読み上げの長さ」は、元の文に対する倍率。言語ごとの平均的な話速から求めた見積もりで、実際の音声を測った値ではない
+- 翻訳済みの字幕はキャッシュを使う。長さモード・モデル・用語集・考える深さを変えて訳し直すときは `--no-cache`（GUI は「既存の翻訳キャッシュを無視」）を指定する
+- 別のフォルダーにある同名の SRT を翻訳しても、前の翻訳は上書きせず、`{元の名前}_{識別子}_{lang}.srt` に保存して警告する
+- モデル既定 `grok-4.7`、batch_size 既定 20
 
 ## 終了コード
 

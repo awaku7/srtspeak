@@ -1783,3 +1783,45 @@ msgstr "Style: {name} ({n})"
 #, python-brace-format
 msgid "Selected {n} cues."
 msgstr "Selected {n} cues."
+
+msgid "cues per Responses request (default: 20)"
+msgstr "cues per Responses request (default: 20)"
+
+msgid "maximum concurrent requests over all target languages (default: 4)"
+msgstr "maximum concurrent requests over all target languages (default: 4)"
+
+msgid "how deeply the model thinks; higher is slower and costs more (default: low)"
+msgstr "how deeply the model thinks; higher is slower and costs more (default: low)"
+
+msgid "time={seconds}s requests={requests}"
+msgstr "time={seconds}s requests={requests}"
+
+msgid "spoken length [{tgt}]: about {ratio}x the source (estimate)"
+msgstr "spoken length [{tgt}]: about {ratio}x the source (estimate)"
+
+msgid "Maximum concurrent API requests over all target languages; 1 = serial"
+msgstr "Maximum concurrent API requests over all target languages; 1 = serial"
+
+msgid "Low (fast, default)"
+msgstr "Low (fast, default)"
+
+msgid "Medium"
+msgstr "Medium"
+
+msgid "High (slow, costs more)"
+msgstr "High (slow, costs more)"
+
+msgid "How deeply the model thinks before it translates"
+msgstr "How deeply the model thinks before it translates"
+
+msgid "Thinking depth"
+msgstr "Thinking depth"
+
+msgid "Time: {seconds}s  API requests: {requests}"
+msgstr "Time: {seconds}s  API requests: {requests}"
+
+msgid "Spoken length: about {ratio}x the source (estimate)"
+msgstr "Spoken length: about {ratio}x the source (estimate)"
+
+msgid "Glossary file not found:\n{path}"
+msgstr "Glossary file not found:\n{path}"

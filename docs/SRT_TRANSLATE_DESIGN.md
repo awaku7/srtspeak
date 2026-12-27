@@ -101,8 +101,8 @@ srtspeak translate --srt src.srt --source-lang ja --to en,pt-BR,es --out out/srt
 | 重複 | 正規化後に同一コードが二度出たら **エラー**（黙ってユニーク化しない） |
 | ソース言語除外 | `target == source_lang` は **スキップ + warning**（ja→ja コピーしない）。全部スキップならエラー |
 | 未知コード | `normalize_language_code` 失敗で **即エラー**（他 tgt に進まない）— 設定ミスを早期発見 |
-| 実行順 | **直列**（tgt を一つずつ）。並列 Responses API リクエストは非スコープ（レート制限） |
-| キャッシュ | **出力 SRT ファイル名キー** `out/work/translate/by_out/{tgt}__{out_name}.json`。既存出力 SRT からもシード。言語間で共有しない |
+| 実行順 | ターゲットを並行して翻訳する（`fail_fast` のときは直列）。同時リクエスト数は全ターゲット合計で `parallel_requests`（既定 4）まで |
+| キャッシュ | **出力 SRT ファイル名キー** `out/work/translate/by_out/{tgt}__{out_name}.json`。言語間で共有しない。別の SRT が使っている出力名は上書きせず、識別子付きの名前にする |
 | 成果物 | `{out}/{tgt}/…srt` を言語ごとに独立書き出し。1 言語成功分は残す |
 | 失敗ポリシー | 既定 **continue**: 1 tgt 失敗 → report に error、他 tgt 続行、終了コードは部分失敗（例: 1）。`--fail-fast` で即中断 |
 | progress | 分母 = 全 tgt の対象キュー合計。`lang=` に現在 tgt。message 例: `en batch 3/12 (target 1/4)` |
@@ -223,7 +223,7 @@ merge 後に件数・index 集合・各 ms をソースと突合。不一致は�
 
 **コンテキスト窓（バッチ）:**
 
-- バッチサイズ: 既定 **5〜10**（ja_yomi=5。翻訳は文脈が重要なので **8** 前後を初期値に検証）
+- バッチサイズ: （ja_yomi=10、翻訳=20）
 - 各バッチに **オーバーラップ文脈**: 直前 1〜2 キューの原文（訳さない・参照のみ）を prompt に付与
 - 作品全体 glossary を毎バッチ添付（短い bullet）
 
@@ -267,8 +267,8 @@ budget_chars ≈ floor(window_ms / 1000 * chars_per_sec[lang] * safety)
 | モード | 挙動 |
 |--------|------|
 | `off` | 予算を渡さない（意味優先） |
-| `hint`（既定案） | prompt に max_chars を渡すのみ |
-| `enforce` | 超過キューを **第二パス圧縮翻訳**（同一 index、指示を「短縮」に変更） |
+| `hint`（既定） | prompt に `target_chars`（元の文と同じ時間で話せる文字数）と `max_chars`（目標の 1.25 倍と表示時間の予算の小さいほう）を渡す |
+| `enforce` | `max_chars` を超えたキューを、バッチごとに 1 リクエストで **第二パス圧縮翻訳** |
 | `report-only` | 予算を渡さず、翻訳後に超過した件数と index を warning として report |
 
 第二パスも structured JSON。結果は同一 out キャッシュの index エントリへ上書き。
@@ -320,12 +320,12 @@ path = out/work/translate/by_out/{target_dir}__{out_srt_name}.json
 
 ヒット条件: `cache[index].src == 現在のソース cue.text` かつ `tgt` 非空。
 
-**シード:** キャッシュ未登録でも、出力先 `out_dir/{lang}/{out_name}` が既に存在し structure-lock（件数/index/timing）が通るなら、そのテキストを `src=現ソース` でシード → 再実行は API ゼロ。
+**シードしない:** 既存の出力 SRT はどの原文の訳か分からないため、キャッシュの代わりに使わない（0.1.10 までは使っていて、原文を直しても古い訳が残ることがあった）。
 
 | 項目 | 挙動 |
 |------|------|
 | 無効化 | 同一 index のソース text が変わったエントリのみミス |
-| `no_cache` | 読込・出力SRTシードをスキップ。成功後は従来どおり書く |
+| `no_cache` | 読込をスキップ。成功後は従来どおり書く |
 | 旧形式 | `out/work/translate/{srt_hash}/cache_*.json`（sha256 キー）は読まない |
 | model/glossary | ファイル名キーには含めない（再訳は `--no-cache` または該当 index の src 変更） |
 
@@ -342,7 +342,7 @@ srtspeak translate
   3. load glossary
   4. for each target:
        a. resolve out_path / out_name
-       b. load by_out cache + seed from existing out SRT
+       b. load by_out cache
        c. pending cues をバッチ化
        d. Responses API（context + glossary + budget）
           ※ 各バッチ前後で ProgressEvent 必須
@@ -468,7 +468,7 @@ glossary を YAML にしたい場合のみ optional `pyyaml` — **v1 は JSON �
 ```text
 srt_path, source_lang, targets: list[str]
 out_dir, work_dir
-model=grok-4.7, batch_size=8
+model=grok-4.7, batch_size=20, parallel_requests=4, reasoning_effort=low
 glossary_path: Path | None
 length_mode: off|hint|enforce|report-only   # default hint
 on_empty: fail|keep-source                  # default fail
@@ -509,7 +509,9 @@ srtspeak glossary-suggest \
 | `--glossary` | なし | |
 | `--length-mode` | `hint` | |
 | `--on-empty` | `fail` | |
-| `--batch-size` | `8` | |
+| `--batch-size` | `20` | |
+| `--parallel-requests` | `4` | 全ターゲット合計 |
+| `--reasoning-effort` | `low` | |
 | `--model` | `grok-4.7` | |
 | `--limit` | 全件 | |
 | `--dry-run` | off | |
@@ -618,7 +620,6 @@ CLI ヘルプ・エラーは既存 gettext。**訳文本体はユーザーコン
 - 動画焼き込み・字幕プレビュー GUI
 - 翻訳と TTS の完全自動閉ループ最適化
 - 方言・ルビ付き SRT
-- `jobs > 1` の並列 Responses API リクエスト（レート制限。v1 は直列）
 
 ---
 

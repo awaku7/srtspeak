@@ -12,6 +12,10 @@ from srtspeak.core.http_retry import MAX_RETRIES, TRANSPORT_ERRORS, send_with_re
 RESPONSES_URL = "https://api.x.ai/v1/responses"
 DEFAULT_GROK_MODEL = "grok-4.7"
 DEFAULT_TIMEOUT_S = 300
+# grok-4.7 thinks at "high" unless told otherwise, which is slow and costly for
+# short text work such as subtitles.
+DEFAULT_REASONING_EFFORT = "low"
+REASONING_EFFORTS = ("low", "medium", "high")
 
 
 class ResponsesAPIError(RuntimeError):
@@ -69,12 +73,14 @@ def request_responses_text(
     temperature: float | None = None,
     timeout: float = DEFAULT_TIMEOUT_S,
     max_retries: int = MAX_RETRIES,
+    reasoning_effort: str | None = DEFAULT_REASONING_EFFORT,
 ) -> str:
     """Send one non-streaming Responses request and return assistant text.
 
     ``store=False`` preserves the app's previous behavior of not retaining
     prompts and outputs for later retrieval on the provider's servers.
-    Temporary failures are retried up to *max_retries* times.
+    Temporary failures are retried up to *max_retries* times. Models that do not
+    support *reasoning_effort* are asked again without it.
     """
     key = api_key.strip()
     if not key:
@@ -98,6 +104,8 @@ def request_responses_text(
         }
     if max_output_tokens is not None:
         body["max_output_tokens"] = int(max_output_tokens)
+    if reasoning_effort is not None:
+        body["reasoning"] = {"effort": reasoning_effort}
     if temperature is not None:
         body["temperature"] = float(temperature)
 
@@ -123,6 +131,24 @@ def request_responses_text(
             detail = exc.read(500).decode("utf-8", errors="replace").strip()
         except OSError:
             detail = ""
+        if (
+            exc.code in (400, 422)
+            and reasoning_effort is not None
+            and "reasoning" in detail.lower()
+        ):
+            return request_responses_text(
+                api_key=api_key,
+                model=model,
+                input=input,
+                schema_name=schema_name,
+                schema=schema,
+                strict=strict,
+                max_output_tokens=max_output_tokens,
+                temperature=temperature,
+                timeout=timeout,
+                max_retries=max_retries,
+                reasoning_effort=None,
+            )
         message = f"Responses API HTTP {exc.code}"
         if detail:
             message = f"{message}: {detail}"

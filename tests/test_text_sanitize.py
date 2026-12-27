@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from srtspeak.core.text_sanitize import (
     sanitize_for_tts,
     strip_emoticons_enabled_text,
@@ -68,3 +70,28 @@ def test_strips_common_kaomoji_not_notes() -> None:
     assert "orz" not in sanitize_for_tts("failed orz").lower()
     assert sanitize_for_tts("（・∀・）") == ""
     assert sanitize_for_tts("（´∀｀）") == ""
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "(part-time)", "(Oct 3-5)", "(XS-XL)", "(post-war)", "(T-1000)", "(x-ray)",
+        "(3*4-2)", "(TOTO)", "(Tokyo)", "(o)", "(x)", "(...)", "(・)", "(U.T.)", "(two)",
+        "（〜）", "(TV)", "(OK)", "(W/O)", "(24:00)", "(wow)", "(−)", "(100°)", "(20°)",
+        "（ア・イ）", "(w/o)", "(v.v)", "(OO)", "(Xbox)", "(A_A)",
+    ],
+)
+def test_ordinary_parentheses_are_read(text: str) -> None:
+    assert sanitize_for_tts(f"前{text}後") == f"前{text}後"
+
+
+@pytest.mark.parametrize(
+    "face",
+    [
+        "(・∀・)", "(´・ω・`)", "(≧▽≦)", "(^^)", "(*^^*)", "(^^;)", "(^_^)/", "(T_T)",
+        "(;_;)", "(>_<)", "(@_@)", "(o_o)", "(-_-)", "(・_・)", "（＾＾）", "(´；ω；`)",
+        "m(_ _)m", "(*´▽｀*)", "(^o^)", "(ﾟ∀ﾟ)",
+    ],
+)
+def test_faces_are_not_read(face: str) -> None:
+    assert sanitize_for_tts(f"どうも{face}").rstrip("/ ") == "どうも"
