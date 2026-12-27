@@ -5,13 +5,16 @@ from pathlib import Path
 
 import pytest
 
+from srtspeak.core import speech_profiles
 from srtspeak.core.speech_profiles import (
     CueSpeechProfile,
+    SpeechProfileMismatchError,
     copy_speech_styles,
     effective_tts_speed,
     load_speech_profiles,
     prepare_tts_text,
     save_speech_profiles,
+    save_srt_with_profiles,
     speech_profile_path,
 )
 
@@ -132,3 +135,51 @@ def test_copy_speech_styles_rejects_different_cue_timings(tmp_path: Path) -> Non
 
     with pytest.raises(ValueError, match="timings differ"):
         copy_speech_styles(source, target)
+
+
+def test_profiles_of_an_edited_srt_can_be_kept_on_request(tmp_path: Path) -> None:
+    srt = tmp_path / "a.srt"
+    srt.write_text("before", encoding="utf-8")
+    profiles = {1: CueSpeechProfile(style="soft")}
+    save_speech_profiles(srt, profiles)
+    srt.write_text("after", encoding="utf-8")
+
+    with pytest.raises(SpeechProfileMismatchError):
+        load_speech_profiles(srt)
+    assert load_speech_profiles(srt, require_match=False) == profiles
+
+
+@pytest.mark.parametrize("existing", [True, False])
+def test_failed_profile_save_restores_srt_and_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, existing: bool
+) -> None:
+    srt = tmp_path / "a.srt"
+    profiles = {1: CueSpeechProfile(style="soft")}
+    if existing:
+        save_srt_with_profiles(srt, "before\n", profiles)
+    before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
+
+    def fail(*_args: object) -> None:
+        # Fail after the old profile is already gone.
+        speech_profile_path(srt).unlink(missing_ok=True)
+        raise OSError("locked")
+
+    monkeypatch.setattr(speech_profiles, "save_speech_profiles", fail)
+    with pytest.raises(OSError, match="locked"):
+        save_srt_with_profiles(srt, "after\n", {})
+
+    assert {p.name: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("<soft>a</soft>", "<soft>a</soft>"),
+        ("<soft>a\nb</soft>", "<soft>a\nb</soft>"),
+        ("<soft>a</soft> b", "<soft><soft>a</soft> b</soft>"),
+        ("<soft>a</soft> <soft>b</soft>", "<soft><soft>a</soft> <soft>b</soft></soft>"),
+        ("<loud>a</loud>", "<soft><loud>a</loud></soft>"),
+    ],
+)
+def test_style_is_not_added_twice(text: str, expected: str) -> None:
+    assert prepare_tts_text(text, CueSpeechProfile(style="soft")) == expected

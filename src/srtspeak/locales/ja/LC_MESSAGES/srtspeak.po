@@ -6,11 +6,14 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: srtspeak 0.1.0\n"
-"Report-Msgid-Bugs-To: hirofumi@ukawa.biz\n"
+"Report-Msgid-Bugs-To: hirofumi@ukawa.biz
+"
 "POT-Creation-Date: 2026-07-25 00:49+0900\n"
 "PO-Revision-Date: 2026-03-22 00:00+0900\n"
-"Last-Translator: Hirofumi Ukawa <hirofumi@ukawa.biz>\n"
-"Language-Team: ja <hirofumi@ukawa.biz>\n"
+"Last-Translator: Hirofumi Ukawa <hirofumi@ukawa.biz>
+"
+"Language-Team: ja <hirofumi@ukawa.biz>
+"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1501,3 +1504,227 @@ msgstr "APIキー準備完了 — 変更／上書きから差し替えできま�
 #: src/srtspeak/gui/app.py
 msgid "Type an API key to override the current key"
 msgstr "現在のAPIキーを上書きするキーを入力してください"
+
+msgid "Normal"
+msgstr "通常"
+
+msgid "Soft <soft>"
+msgstr "柔らかく <soft>"
+
+msgid "Whisper <whisper>"
+msgstr "ささやく <whisper>"
+
+msgid "Loud <loud>"
+msgstr "大きく <loud>"
+
+msgid "Build intensity <build-intensity>"
+msgstr "強さを増す <build-intensity>"
+
+msgid "Decrease intensity <decrease-intensity>"
+msgstr "強さを抑える <decrease-intensity>"
+
+msgid "Higher pitch <higher-pitch>"
+msgstr "高い声 <higher-pitch>"
+
+msgid "Lower pitch <lower-pitch>"
+msgstr "低い声 <lower-pitch>"
+
+msgid "Slow <slow>"
+msgstr "ゆっくり <slow>"
+
+msgid "Fast <fast>"
+msgstr "速く <fast>"
+
+msgid "Sing-song <sing-song>"
+msgstr "歌うように <sing-song>"
+
+msgid "Singing <singing>"
+msgstr "歌う <singing>"
+
+msgid "Emphasis <emphasis>"
+msgstr "強調 <emphasis>"
+
+msgid "Edit subtitle text and timing. The settings below for Grok speech are not shown in subtitles; they are saved in a .srtspeak.json file next to the SRT.\nTTS text accepts tags such as [pause] and [laugh]."
+msgstr "字幕本文と時間を編集できます。Grok向けの音声設定は字幕に表示されず、同名の .srtspeak.json に保存されます。\nTTS本文には [pause] / [laugh] などのタグを使えます。"
+
+msgid "Use Ctrl / Shift to select several cues."
+msgstr "Ctrl / Shift を使って複数の字幕を選択できます。"
+
+msgid "Start time"
+msgstr "開始時刻"
+
+msgid "End time"
+msgstr "終了時刻"
+
+msgid "Text shown as the subtitle"
+msgstr "字幕として表示する本文"
+
+msgid "Subtitle text"
+msgstr "字幕本文"
+
+msgid "Leave empty to use the subtitle text. Example: <whisper>It is a secret.</whisper> [pause]"
+msgstr "空欄なら字幕本文を使用。例: <whisper>内緒だよ。</whisper> [pause]"
+
+msgid "TTS text (optional)"
+msgstr "TTS本文（任意）"
+
+msgid "Delivery style"
+msgstr "抑揚・スタイル"
+
+msgid "Override speed for this cue only"
+msgstr "この字幕だけ話速を上書き"
+
+msgid "Speed"
+msgstr "話速"
+
+msgid "Apply to selected cues"
+msgstr "選択字幕へ適用"
+
+msgid "Delete selected cues"
+msgstr "選択字幕を削除"
+
+msgid "Save edited SRT"
+msgstr "編集したSRTを保存"
+
+msgid "Set style for selected cues"
+msgstr "選択字幕に一括設定"
+
+msgid "Add cue after current"
+msgstr "現在の字幕の後に追加"
+
+msgid "Overwrite"
+msgstr "上書き保存"
+
+msgid "Save SRT as…"
+msgstr "別名でSRT保存"
+
+msgid "Close"
+msgstr "閉じる"
+
+msgid "Select the cues to apply the style to."
+msgstr "スタイルを適用する字幕を選択してください。"
+
+msgid "Select the cues to delete."
+msgstr "削除する字幕を選択してください。"
+
+msgid "Delete cues"
+msgstr "字幕を削除"
+
+#, python-brace-format
+msgid "{n} cues start before an earlier cue ends (cue {numbers}). A build delays their start, or fails if a cue lies entirely within an earlier one."
+msgstr "前の字幕と時間が重なっている字幕が {n} 件あります（字幕 {numbers}）。ビルド時は開始時刻を自動で遅らせます。前の字幕の時間内に完全に収まる場合はビルドできません。"
+
+msgid "An SRT needs at least one cue."
+msgstr "SRTに最低1件の字幕が必要です。"
+
+msgid "Cue numbers will be renumbered from 1. Speech styles can no longer be copied to translated SRTs that keep the old numbers."
+msgstr "字幕番号は1からの連番に振り直されます。元の番号のままの翻訳SRTへは、音声スタイルをコピーできなくなります。"
+
+msgid "Cannot overwrite"
+msgstr "上書き保存できません"
+
+msgid "The original SRT was not found. Use “Save SRT as…” instead."
+msgstr "元のSRTが見つかりません。「別名でSRT保存」を使ってください。"
+
+#, python-brace-format
+msgid "This overwrites the SRT and its speech settings.\n{path}"
+msgstr "元のSRTと音声設定を上書きします。\n{path}"
+
+msgid "Overwrite SRT"
+msgstr "SRTを上書き保存"
+
+#, python-brace-format
+msgid "This file already exists and will be replaced.\n{path}"
+msgstr "このファイルは既にあり、置き換えられます。\n{path}"
+
+msgid "Unsaved changes"
+msgstr "未保存の変更"
+
+msgid "Save the changes before closing?"
+msgstr "閉じる前に変更を保存しますか？"
+
+#, python-brace-format
+msgid "Cue {number}: {detail}"
+msgstr "字幕 {number}: {detail}"
+
+#, python-brace-format
+msgid "SRT editor / Grok speech — {name}"
+msgstr "SRT編集・Grok音声表現 — {name}"
+
+#, python-brace-format
+msgid "Cue {number} of {total}"
+msgstr "字幕 {number} / {total}"
+
+#, python-brace-format
+msgid "Applied the style to {n} cues."
+msgstr "{n} 件の字幕にスタイルを適用しました。"
+
+msgid "Cannot add a cue"
+msgstr "字幕を追加できません"
+
+#, python-brace-format
+msgid "the start time is not valid ({detail})"
+msgstr "開始時刻が正しくありません（{detail}）"
+
+#, python-brace-format
+msgid "the end time is not valid ({detail})"
+msgstr "終了時刻が正しくありません（{detail}）"
+
+msgid "the end time must be after the start time."
+msgstr "終了時刻は開始時刻より後にしてください。"
+
+msgid "it starts before the previous cue starts."
+msgstr "前の字幕より開始時刻が早くなっています。"
+
+msgid "it lies entirely within an earlier cue."
+msgstr "前の字幕の時間内に完全に収まっています。"
+
+msgid "the subtitle text is empty."
+msgstr "本文が空です。"
+
+msgid "the subtitle text cannot contain a blank line."
+msgstr "本文の途中に空行は使えません。"
+
+msgid "Cannot save the SRT"
+msgstr "SRTを保存できません"
+
+msgid "Continue?"
+msgstr "続行しますか？"
+
+msgid "SRT save error"
+msgstr "SRT保存エラー"
+
+#, python-brace-format
+msgid "Saved: {path}"
+msgstr "保存しました: {path}"
+
+msgid "Save SRT as"
+msgstr "別名でSRT保存"
+
+msgid "(no text)"
+msgstr "(本文なし)"
+
+#, python-brace-format
+msgid "Added cue {number}, but there is no free time before the next cue. Adjust the times."
+msgstr "字幕 {number} を追加しましたが、次の字幕までに空き時間がありません。時刻を調整してください。"
+
+#, python-brace-format
+msgid "Delete the {n} selected cues?"
+msgstr "選択した {n} 件の字幕を削除しますか？"
+
+#, python-brace-format
+msgid "The character encoding changes from {encoding} to UTF-8."
+msgstr "文字コードが {encoding} から UTF-8 に変わります。"
+
+msgid "SRT editor"
+msgstr "SRT編集"
+
+msgid "Select the SRT file to edit first."
+msgstr "先に編集するSRTファイルを選択してください。"
+
+msgid "This SRT was changed after its speech settings were saved.\n\nYes: keep the settings, matched by cue number\nNo: discard the settings\n\nIf cues were added or removed, check the settings after opening."
+msgstr "音声設定を保存したあとに、このSRTが変更されています。\n\n「はい」: 字幕番号を基準に音声設定を引き継ぐ\n「いいえ」: 音声設定を破棄する\n\n字幕を追加・削除した場合は、開いたあとに設定を確認してください。"
+
+#, python-brace-format
+msgid "The speech settings cannot be read. Discard them and start over?\n\n{e}"
+msgstr "音声設定を読み込めません。破棄して作り直しますか？\n\n{e}"

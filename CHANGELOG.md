@@ -5,9 +5,14 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Changed
+- SRT editor: stay open after saving, support the English locale, and announce cue renumbering and encoding changes before saving.
+- SRT editor: after an SRT was changed elsewhere, its speech settings can be kept, matched by cue number.
 - Show each voice's gender in the GUI voice list, and add the gender of the 10 voices that had none so the gender filter and `voices --voice-filter` find them.
 
 ### Fixed
+- SRT editor: ask before discarding unsaved changes, delete every selected cue, add cues after the current one, and stop Enter in a time field from pressing a button.
+- SRT editor: select the cue that has an input error, open SRTs with overlapping cues without changing their times, and never replace an unconfirmed file when saving under a new name.
+- Restore both files when saving an SRT or its speech settings fails, and do not repeat a style tag that already encloses the text.
 - Stop sending parallel TTS / Japanese-reading requests after cancellation or an error, and cache results already received so a rerun does not pay for them again.
 - Place narration correctly when mixing into a mono `--base-wav` (it could start late and play at half speed).
 - Match narration level to 8/24/32-bit `--base-wav` files.

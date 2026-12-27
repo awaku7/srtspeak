@@ -6,11 +6,14 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: srtspeak 0.1.0\n"
-"Report-Msgid-Bugs-To: hirofumi@ukawa.biz\n"
+"Report-Msgid-Bugs-To: hirofumi@ukawa.biz
+"
 "POT-Creation-Date: 2026-07-25 00:49+0900\n"
 "PO-Revision-Date: 2026-03-22 00:00+0900\n"
-"Last-Translator: Hirofumi Ukawa <hirofumi@ukawa.biz>\n"
-"Language-Team: en <hirofumi@ukawa.biz>\n"
+"Last-Translator: Hirofumi Ukawa <hirofumi@ukawa.biz>
+"
+"Language-Team: en <hirofumi@ukawa.biz>
+"
 "Language: en\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1480,3 +1483,236 @@ msgstr "Cancelled"
 #: src/srtspeak/gui/app.py:1604
 msgid "Operation was cancelled."
 msgstr "Operation was cancelled."
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Soft <soft>"
+msgstr "Soft <soft>"
+
+msgid "Whisper <whisper>"
+msgstr "Whisper <whisper>"
+
+msgid "Loud <loud>"
+msgstr "Loud <loud>"
+
+msgid "Build intensity <build-intensity>"
+msgstr "Build intensity <build-intensity>"
+
+msgid "Decrease intensity <decrease-intensity>"
+msgstr "Decrease intensity <decrease-intensity>"
+
+msgid "Higher pitch <higher-pitch>"
+msgstr "Higher pitch <higher-pitch>"
+
+msgid "Lower pitch <lower-pitch>"
+msgstr "Lower pitch <lower-pitch>"
+
+msgid "Slow <slow>"
+msgstr "Slow <slow>"
+
+msgid "Fast <fast>"
+msgstr "Fast <fast>"
+
+msgid "Sing-song <sing-song>"
+msgstr "Sing-song <sing-song>"
+
+msgid "Singing <singing>"
+msgstr "Singing <singing>"
+
+msgid "Emphasis <emphasis>"
+msgstr "Emphasis <emphasis>"
+
+msgid "Edit subtitle text and timing. The settings below for Grok speech are not shown in subtitles; they are saved in a .srtspeak.json file next to the SRT.\nTTS text accepts tags such as [pause] and [laugh]."
+msgstr "Edit subtitle text and timing. The settings below for Grok speech are not shown in subtitles; they are saved in a .srtspeak.json file next to the SRT.\nTTS text accepts tags such as [pause] and [laugh]."
+
+msgid "Use Ctrl / Shift to select several cues."
+msgstr "Use Ctrl / Shift to select several cues."
+
+msgid "Start time"
+msgstr "Start time"
+
+msgid "End time"
+msgstr "End time"
+
+msgid "Text shown as the subtitle"
+msgstr "Text shown as the subtitle"
+
+msgid "Subtitle text"
+msgstr "Subtitle text"
+
+msgid "Leave empty to use the subtitle text. Example: <whisper>It is a secret.</whisper> [pause]"
+msgstr "Leave empty to use the subtitle text. Example: <whisper>It is a secret.</whisper> [pause]"
+
+msgid "TTS text (optional)"
+msgstr "TTS text (optional)"
+
+msgid "Delivery style"
+msgstr "Delivery style"
+
+msgid "Override speed for this cue only"
+msgstr "Override speed for this cue only"
+
+msgid "Speed"
+msgstr "Speed"
+
+msgid "Apply to selected cues"
+msgstr "Apply to selected cues"
+
+msgid "Delete selected cues"
+msgstr "Delete selected cues"
+
+msgid "Save edited SRT"
+msgstr "Save edited SRT"
+
+msgid "Set style for selected cues"
+msgstr "Set style for selected cues"
+
+msgid "Add cue after current"
+msgstr "Add cue after current"
+
+msgid "Overwrite"
+msgstr "Overwrite"
+
+msgid "Save SRT as…"
+msgstr "Save SRT as…"
+
+msgid "Close"
+msgstr "Close"
+
+msgid "Select the cues to apply the style to."
+msgstr "Select the cues to apply the style to."
+
+msgid "Select the cues to delete."
+msgstr "Select the cues to delete."
+
+msgid "Delete cues"
+msgstr "Delete cues"
+
+#, python-brace-format
+msgid "{n} cues start before an earlier cue ends (cue {numbers}). A build delays their start, or fails if a cue lies entirely within an earlier one."
+msgstr "{n} cues start before an earlier cue ends (cue {numbers}). A build delays their start, or fails if a cue lies entirely within an earlier one."
+
+msgid "An SRT needs at least one cue."
+msgstr "An SRT needs at least one cue."
+
+msgid "Cue numbers will be renumbered from 1. Speech styles can no longer be copied to translated SRTs that keep the old numbers."
+msgstr "Cue numbers will be renumbered from 1. Speech styles can no longer be copied to translated SRTs that keep the old numbers."
+
+msgid "Cannot overwrite"
+msgstr "Cannot overwrite"
+
+msgid "The original SRT was not found. Use “Save SRT as…” instead."
+msgstr "The original SRT was not found. Use “Save SRT as…” instead."
+
+#, python-brace-format
+msgid "This overwrites the SRT and its speech settings.\n{path}"
+msgstr "This overwrites the SRT and its speech settings.\n{path}"
+
+msgid "Overwrite SRT"
+msgstr "Overwrite SRT"
+
+#, python-brace-format
+msgid "This file already exists and will be replaced.\n{path}"
+msgstr "This file already exists and will be replaced.\n{path}"
+
+msgid "Unsaved changes"
+msgstr "Unsaved changes"
+
+msgid "Save the changes before closing?"
+msgstr "Save the changes before closing?"
+
+#, python-brace-format
+msgid "Cue {number}: {detail}"
+msgstr "Cue {number}: {detail}"
+
+#, python-brace-format
+msgid "SRT editor / Grok speech — {name}"
+msgstr "SRT editor / Grok speech — {name}"
+
+#, python-brace-format
+msgid "Cue {number} of {total}"
+msgstr "Cue {number} of {total}"
+
+#, python-brace-format
+msgid "Applied the style to {n} cues."
+msgstr "Applied the style to {n} cues."
+
+msgid "Cannot add a cue"
+msgstr "Cannot add a cue"
+
+#, python-brace-format
+msgid "the start time is not valid ({detail})"
+msgstr "the start time is not valid ({detail})"
+
+#, python-brace-format
+msgid "the end time is not valid ({detail})"
+msgstr "the end time is not valid ({detail})"
+
+msgid "the end time must be after the start time."
+msgstr "the end time must be after the start time."
+
+msgid "it starts before the previous cue starts."
+msgstr "it starts before the previous cue starts."
+
+msgid "it lies entirely within an earlier cue."
+msgstr "it lies entirely within an earlier cue."
+
+msgid "the subtitle text is empty."
+msgstr "the subtitle text is empty."
+
+msgid "the subtitle text cannot contain a blank line."
+msgstr "the subtitle text cannot contain a blank line."
+
+msgid "Cannot save the SRT"
+msgstr "Cannot save the SRT"
+
+msgid "Continue?"
+msgstr "Continue?"
+
+msgid "SRT save error"
+msgstr "SRT save error"
+
+#, python-brace-format
+msgid "Saved: {path}"
+msgstr "Saved: {path}"
+
+msgid "Save SRT as"
+msgstr "Save SRT as"
+
+msgid "(no text)"
+msgstr "(no text)"
+
+#, python-brace-format
+msgid "Added cue {number}, but there is no free time before the next cue. Adjust the times."
+msgstr "Added cue {number}, but there is no free time before the next cue. Adjust the times."
+
+#, python-brace-format
+msgid "Delete the {n} selected cues?"
+msgstr "Delete the {n} selected cues?"
+
+#, python-brace-format
+msgid "The character encoding changes from {encoding} to UTF-8."
+msgstr "The character encoding changes from {encoding} to UTF-8."
+
+msgid "SRT editor"
+msgstr "SRT editor"
+
+msgid "Change / Override"
+msgstr "Change / Override"
+
+msgid "Type an API key to override the current key"
+msgstr "Type an API key to override the current key"
+
+msgid "API key ready — use Change / Override to replace"
+msgstr "API key ready — use Change / Override to replace"
+
+msgid "Select the SRT file to edit first."
+msgstr "Select the SRT file to edit first."
+
+msgid "This SRT was changed after its speech settings were saved.\n\nYes: keep the settings, matched by cue number\nNo: discard the settings\n\nIf cues were added or removed, check the settings after opening."
+msgstr "This SRT was changed after its speech settings were saved.\n\nYes: keep the settings, matched by cue number\nNo: discard the settings\n\nIf cues were added or removed, check the settings after opening."
+
+#, python-brace-format
+msgid "The speech settings cannot be read. Discard them and start over?\n\n{e}"
+msgstr "The speech settings cannot be read. Discard them and start over?\n\n{e}"

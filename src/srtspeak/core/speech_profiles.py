@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -16,6 +18,10 @@ from srtspeak.core.text_sanitize import tts_speak_text
 PROFILE_SCHEMA_VERSION = 1
 MIN_TTS_SPEED = 0.7
 MAX_TTS_SPEED = 1.5
+
+
+class SpeechProfileMismatchError(ValueError):
+    """The SRT changed after its speech profile was saved."""
 
 
 @dataclass(frozen=True)
@@ -71,8 +77,14 @@ def _profile_from_json(value: Any, *, cue_index: int) -> CueSpeechProfile:
     return profile
 
 
-def load_speech_profiles(srt_path: Path | str) -> dict[int, CueSpeechProfile]:
-    """Load companion TTS metadata; return an empty mapping when absent."""
+def load_speech_profiles(
+    srt_path: Path | str, *, require_match: bool = True
+) -> dict[int, CueSpeechProfile]:
+    """Load companion TTS metadata; return an empty mapping when absent.
+
+    Raises :class:`SpeechProfileMismatchError` when the SRT was changed after the
+    profile was saved, unless *require_match* is false.
+    """
     path = speech_profile_path(srt_path)
     if not path.is_file():
         return {}
@@ -87,8 +99,8 @@ def load_speech_profiles(srt_path: Path | str) -> dict[int, CueSpeechProfile]:
     if not isinstance(expected_hash, str) or not srt.is_file():
         raise ValueError(f"speech profile is not linked to an existing SRT: {path}")
     actual_hash = hashlib.sha256(srt.read_bytes()).hexdigest()
-    if actual_hash != expected_hash:
-        raise ValueError(f"speech profile does not match the current SRT: {path}")
+    if require_match and actual_hash != expected_hash:
+        raise SpeechProfileMismatchError(f"speech profile does not match the current SRT: {path}")
     cues = raw.get("cues")
     if not isinstance(cues, dict):
         raise ValueError(f"speech profile cues must be an object in {path}")
@@ -147,6 +159,41 @@ def save_speech_profiles(
     return path
 
 
+def _replace_bytes(path: Path, data: bytes) -> None:
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        tmp.write_bytes(data)
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def save_srt_with_profiles(
+    srt_path: Path | str,
+    srt_text: str,
+    profiles: dict[int, CueSpeechProfile],
+) -> None:
+    """Write an SRT (UTF-8, LF) and its speech profile; restore both on failure."""
+    target = Path(srt_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    before = {
+        path: path.read_bytes() if path.is_file() else None
+        for path in (target, speech_profile_path(target))
+    }
+    try:
+        _replace_bytes(target, srt_text.encode("utf-8"))
+        save_speech_profiles(target, profiles)
+    except BaseException:
+        for path, data in before.items():
+            # Keep the original error; restore as much as possible.
+            with contextlib.suppress(OSError):
+                if data is None:
+                    path.unlink(missing_ok=True)
+                elif not path.is_file() or path.read_bytes() != data:
+                    _replace_bytes(path, data)
+        raise
+
+
 def copy_speech_styles(source_srt: Path | str, target_srt: Path | str) -> int:
     """Copy style/speed by cue index and timing, preserving target TTS text.
 
@@ -203,6 +250,12 @@ def copy_speech_styles(source_srt: Path | str, target_srt: Path | str) -> int:
     return len(source_style_profiles)
 
 
+def _is_wrapped_in(text: str, tag: str) -> bool:
+    """Return True when one ``<tag>`` pair already encloses the whole text."""
+    pattern = rf"<{tag}>(?:(?!</?{tag}>).)*</{tag}>"
+    return re.fullmatch(pattern, text.strip(), flags=re.DOTALL) is not None
+
+
 def prepare_tts_text(
     cue_text: str,
     profile: CueSpeechProfile | None,
@@ -215,7 +268,7 @@ def prepare_tts_text(
         if profile and profile.tts_text and profile.tts_text.strip()
         else cue_text
     )
-    if profile and profile.style:
+    if profile and profile.style and not _is_wrapped_in(text, profile.style):
         text = f"<{profile.style}>{text}</{profile.style}>"
     return tts_speak_text(text, enabled=strip_emoticons)
 

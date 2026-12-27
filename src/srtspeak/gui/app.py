@@ -69,6 +69,7 @@ def main() -> int:
     )
     from srtspeak.core.srt_parser import SrtEncodingError, SrtParseError, parse_srt, read_srt_text
     from srtspeak.core.speech_profiles import (
+        SpeechProfileMismatchError,
         copy_speech_styles,
         load_speech_profiles,
     )
@@ -1385,37 +1386,65 @@ def main() -> int:
                 self._refresh_cue_count(self.srt_edit, self.cue_count_label)
 
         def _edit_srt(self) -> None:
-            raw_path = self.srt_edit.text().strip()
-            path = Path(raw_path) if raw_path else None
-            if path is None or not path.is_file():
+            title = _("SRT editor")
+            path = Path(self.srt_edit.text().strip())
+            if not path.is_file():
                 QMessageBox.warning(
-                    self, "SRT編集", "先に編集するSRTファイルを選択してください。"
+                    self, title, _("Select the SRT file to edit first.")
                 )
                 return
             try:
-                source_text, _encoding = read_srt_text(path)
-                cues = parse_srt(source_text)
+                source_text, encoding = read_srt_text(path)
+                # Show the timings as written; the editor reports overlaps.
+                cues = parse_srt(source_text, fix_overlap=False)
             except (SrtEncodingError, SrtParseError, OSError) as exc:
                 QMessageBox.warning(
-                    self, "SRT編集", f"SRTを読み込めませんでした:\n{exc}"
+                    self, title, _("Cannot read SRT: {e}").format(e=exc)
                 )
                 return
+            buttons = QMessageBox.StandardButton
             try:
                 profiles = load_speech_profiles(path)
+            except SpeechProfileMismatchError:
+                answer = QMessageBox.question(
+                    self,
+                    title,
+                    _(
+                        "This SRT was changed after its speech settings were saved.\n\n"
+                        "Yes: keep the settings, matched by cue number\n"
+                        "No: discard the settings\n\n"
+                        "If cues were added or removed, check the settings after opening."
+                    ),
+                    buttons.Yes | buttons.No | buttons.Cancel,
+                    buttons.Yes,
+                )
+                if answer == buttons.Yes:
+                    try:
+                        profiles = load_speech_profiles(path, require_match=False)
+                    except ValueError as exc:
+                        QMessageBox.warning(self, title, str(exc))
+                        return
+                elif answer == buttons.No:
+                    profiles = {}
+                else:
+                    return
             except ValueError as exc:
                 answer = QMessageBox.question(
                     self,
-                    "音声設定を再作成",
-                    "既存の音声設定を読み込めませんでした。古い字幕ごとの設定を破棄し、"
-                    f"編集画面で作り直しますか？\n\n{exc}",
-                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                    QMessageBox.StandardButton.No,
+                    title,
+                    _(
+                        "The speech settings cannot be read. Discard them and "
+                        "start over?\n\n{e}"
+                    ).format(e=exc),
+                    buttons.Yes | buttons.No,
+                    buttons.No,
                 )
-                if answer != QMessageBox.StandardButton.Yes:
+                if answer != buttons.Yes:
                     return
                 profiles = {}
-            dialog = SrtEditorDialog(path, cues, profiles, self)
-            if dialog.exec() == QDialog.DialogCode.Accepted and dialog.saved_path:
+            dialog = SrtEditorDialog(path, cues, profiles, self, encoding=encoding)
+            dialog.exec()
+            if dialog.saved_path:
                 self.srt_edit.setText(str(dialog.saved_path))
                 self._last_browse_dir = str(dialog.saved_path.parent)
                 self._refresh_cue_count(self.srt_edit, self.cue_count_label)
