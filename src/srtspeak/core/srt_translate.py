@@ -148,6 +148,22 @@ def quality_warnings(
     return warnings
 
 
+def length_warnings(out: Sequence[Cue], target: str) -> list[str]:
+    """Report cues whose translation is too long for their display time."""
+    over = [
+        cue.index
+        for cue in out
+        if len((cue.text or "").strip()) > budget_chars(cue.window_ms, target)
+    ]
+    if not over:
+        return []
+    more = f" +{len(over) - 10} more" if len(over) > 10 else ""
+    return [
+        f"translation too long for its display time at {len(over)}/{len(out)} cues "
+        f"(index {over[:10]}{more})"
+    ]
+
+
 def merge_translated_cues(
     src: Sequence[Cue],
     translated: dict[int, str],
@@ -1020,6 +1036,8 @@ def _translate_one_target(
         src_cues, translated_map, on_empty=cfg.on_empty
     )
     warnings = quality_warnings(src_cues, out_cues)
+    if cfg.length_mode in ("enforce", "report-only"):
+        warnings += length_warnings(out_cues, target)
     wall_seconds = time.perf_counter() - stage_started
     log_perf(
         event="stage_summary",

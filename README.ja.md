@@ -154,10 +154,10 @@ TTS は **xAI Grok のみ**（`POST https://api.x.ai/v1/tts`）。
 | 変数 | **`XAI_API_KEY` のみ** |
 | CLI フラグ | `--api-key` なし（シェル履歴回避） |
 | 永続化 | `.env` なし。report/ログ/`gui_settings.json` に平文キーを書かない |
-| 解決順 | env → セッション → **OS keyring** → 旧 Windows DPAPI（移行） → CLI `getpass` / GUI マスク |
+| 解決順 | CLI: env → **OS keyring** → 旧 Windows DPAPI（移行） → `getpass`。GUI: 画面で入力したキー → env → **OS keyring** → 旧 Windows DPAPI |
 | dry-run | キー任意（テキストモデルへのAPIリクエストはスキップ） |
 | 実 TTS / 翻訳 / 用語集 | 解決チェーン。無ければ終了コード 2 |
-| GUI | キー準備済み時は入力欄をロックし、**Change / Override** でセッション上書き。**Save on this PC** はOS資格情報ストアへ保存、**Clear saved** は保存済みキーのみ削除（環境変数／セッションキーは対象外） |
+| GUI | キー準備済み時は入力欄をロックし、**Change / Override** で別のキーを入力すると、終了するまで環境変数や保存済みのキーより優先する。**Save on this PC** はOS資格情報ストアへ保存、**Clear saved** は保存済みキーのみ削除（環境変数／セッションキーは対象外） |
 
 Windows cmd（現在のウィンドウのみ）:
 
@@ -414,7 +414,7 @@ srtspeak translate ^
 | `--out` | 出力ルート | `out/srt_gen` |
 | `--work-dir` | 作業ルート | `out/work` |
 | `--glossary` | 用語集 JSON | なし |
-| `--length-mode` | `off` / `hint` / `enforce` / `report-only` | `hint` |
+| `--length-mode` | `off`: 長さを考慮しない / `hint`: 目安として伝える / `enforce`: 長すぎる訳を短くし直す / `report-only`: 長すぎる字幕を報告するだけ | `hint` |
 | `--on-empty` | `fail` / `keep-source` | `fail` |
 | `--batch-size` | Responses API 1 リクエストのキュー数 | `8` |
 | `--parallel-requests` | 同時に実行する翻訳APIリクエスト数（1〜4） | `2` |

@@ -563,6 +563,9 @@ def main() -> int:
             self._on_tab_changed(self.tabs.currentIndex())
 
         def _key_status_text(self) -> str:
+            # Same priority as _current_api_key: a typed key comes first.
+            if self._session_key:
+                return _("API key ready (this session)")
             st = api_key_status()
             if st == "set (env)":
                 return _("API key ready (from environment)")
@@ -570,8 +573,6 @@ def main() -> int:
                 return _("API key ready (from keyring)")
             if st == "set (dpapi)":
                 return _("API key ready (from DPAPI)")
-            if self._session_key:
-                return _("API key ready (this session)")
             return _("No API key yet — paste above")
 
         def _refresh_key_ui(self) -> None:
@@ -608,7 +609,7 @@ def main() -> int:
                 self.key_edit.setFocus()
 
         def _current_api_key(self) -> str:
-            """Resolve key for GUI actions: field > session > env/keyring/dpapi."""
+            """Resolve key for GUI actions: field > session > env > keyring/dpapi."""
             typed = normalize_api_key(self.key_edit.text())
             if self._key_override_enabled and not typed:
                 return ""
@@ -617,7 +618,12 @@ def main() -> int:
                 self._key_override_enabled = False
                 self.key_edit.clear()
                 self._refresh_key_ui()
-            return resolve_api_key(prompt=False, session_key=self._session_key) or ""
+            return (
+                resolve_api_key(
+                    prompt=False, session_key=self._session_key, prefer_session=True
+                )
+                or ""
+            )
 
         def _save_api_key_secure(self) -> None:
             if not secure_store_available():
@@ -650,7 +656,8 @@ def main() -> int:
                     _("Could not save key: ") + str(exc),
                 )
                 return
-            self._session_key = key
+            # Keep the session key only while another source would win without it.
+            self._session_key = None if resolve_api_key(prompt=False) == key else key
             self._key_override_enabled = False
             # Do not leave plaintext lingering in the field after save.
             self.key_edit.clear()

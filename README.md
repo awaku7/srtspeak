@@ -157,7 +157,7 @@ Official docs:
 | Resolve order | env → session → **OS keyring** → legacy Windows DPAPI (migrate) → CLI `getpass` / GUI mask |
 | dry-run | Key optional (text-model requests are skipped if missing) |
 | Real TTS / translate / glossary | resolve chain; missing → exit code 2 |
-| GUI | Key-ready state locks the field; **Change / Override** enables a session override. **Save on this PC** writes to OS storage; **Clear saved** removes only the stored key, not environment/session keys. |
+| GUI | Key-ready state locks the field; **Change / Override** lets you enter another key, which takes priority over the environment and the stored key until the app closes. **Save on this PC** writes to OS storage; **Clear saved** removes only the stored key, not environment/session keys. |
 
 Windows cmd (current window only):
 
@@ -412,7 +412,7 @@ srtspeak translate ^
 | `--out` | Output root | `out/srt_gen` |
 | `--work-dir` | Work root | `out/work` |
 | `--glossary` | Glossary JSON path | none |
-| `--length-mode` | `off` / `hint` / `enforce` / `report-only` | `hint` |
+| `--length-mode` | `off`: ignore length / `hint`: pass it as a guide / `enforce`: shorten translations that are too long / `report-only`: only report cues that are too long | `hint` |
 | `--on-empty` | `fail` / `keep-source` | `fail` |
 | `--batch-size` | Cues per Responses request | `8` |
 | `--model` | Grok model id | `grok-4.7` |

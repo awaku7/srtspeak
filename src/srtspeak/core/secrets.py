@@ -341,8 +341,12 @@ def resolve_api_key(
     use_dpapi: bool | None = None,
     dpapi_path: Path | None = None,
     unprotect_fn: Callable[[bytes], bytes] | None = None,
+    prefer_session: bool = False,
 ) -> str | None:
     """Resolve API key: env > session > secure store > optional prompt.
+
+    *prefer_session* puts the session key first; the GUI uses it because a key
+    typed there is an explicit override.
 
     Does not read .env files. Does not write anywhere (except via explicit save_*).
     """
@@ -350,9 +354,11 @@ def resolve_api_key(
         use_secure_store = use_dpapi
 
     env_val = normalize_api_key(os.environ.get(env_name))
+    session_val = normalize_api_key(session_key)
+    if prefer_session and session_val:
+        return session_val
     if env_val:
         return env_val
-    session_val = normalize_api_key(session_key)
     if session_val:
         return session_val
     if use_secure_store:

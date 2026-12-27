@@ -269,7 +269,7 @@ budget_chars ≈ floor(window_ms / 1000 * chars_per_sec[lang] * safety)
 | `off` | 予算を渡さない（意味優先） |
 | `hint`（既定案） | prompt に max_chars を渡すのみ |
 | `enforce` | 超過キューを **第二パス圧縮翻訳**（同一 index、指示を「短縮」に変更） |
-| `report-only` | 翻訳後に超過フラグだけ report |
+| `report-only` | 予算を渡さず、翻訳後に超過した件数と index を warning として report |
 
 第二パスも structured JSON。結果は同一 out キャッシュの index エントリへ上書き。
 

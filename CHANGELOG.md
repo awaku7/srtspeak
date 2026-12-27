@@ -14,6 +14,8 @@ All notable changes to this project are documented in this file.
 - Show each voice's gender in the GUI voice list, and add the gender of the 10 voices that had none so the gender filter and `voices --voice-filter` find them.
 
 ### Fixed
+- An API key typed in the GUI now takes priority over the environment variable.
+- The translation length mode `report-only` reports cues that are too long for their display time (it behaved like `off`). `enforce` also reports cues that remain too long.
 - Convert TTS-only text with the Japanese reading pass instead of the unused subtitle text (kanji was sent as is), and include TTS-only text and speech tags in dry-run character counts and costs.
 - SRT editor: announce before saving that formatting tags and positions are removed, and ask to save when closing after speech settings were kept or discarded.
 - SRT editor: ask before discarding unsaved changes, delete every selected cue, add cues after the current one, and stop Enter in a time field from pressing a button.
