@@ -9,7 +9,9 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import re
+import tempfile
 import urllib.parse
 import urllib.request
 import wave
@@ -384,10 +386,17 @@ def fetch_sample(url: str, *, directory: Path = SAMPLE_DIR) -> Path:
         if not 0 < len(data) <= _MAX_SAMPLE_BYTES:
             raise OSError(f"{len(data)} bytes")
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_name(path.name + ".tmp")
+        # A stopped download may still be running for the same voice.
+        handle, tmp_name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+        os.close(handle)
+        tmp = Path(tmp_name)
         try:
             tmp.write_bytes(data)
-            tmp.replace(path)
+            try:
+                tmp.replace(path)
+            except PermissionError:
+                if not path.is_file():  # else Windows is playing the other one
+                    raise
         finally:
             tmp.unlink(missing_ok=True)
     except TRANSPORT_ERRORS as exc:

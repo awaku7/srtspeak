@@ -5,9 +5,11 @@ from __future__ import annotations
 import io
 import json
 import os
+import threading
 import time
 import urllib.error
 import wave
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -634,3 +636,39 @@ def test_found_voices_enter_the_list(dialog) -> None:
     assert dialog._add_found(voice) is True
     assert dialog._add_found(voice) is False
     assert dialog.voices() == [VoiceOption(MINE, "me", "", ("male",))]
+
+
+def test_same_sample_twice_at_once(tmp_path: Path, monkeypatch) -> None:
+    both = threading.Barrier(2, timeout=5)
+
+    class Response(io.BytesIO):
+        def read(self, *_: Any) -> bytes:
+            both.wait()  # both downloads are under way
+            return b"mp3"
+
+    replace = Path.replace
+
+    def slow_replace(self: Path, target: Path) -> Path:
+        both.wait()  # both files are written
+        return replace(self, target)
+
+    monkeypatch.setattr(tts_xai, "_urlopen", lambda *_a, **_k: Response())
+    monkeypatch.setattr(Path, "replace", slow_replace)
+    with ThreadPoolExecutor(2) as pool:
+        jobs = [
+            pool.submit(fetch_sample, "https://files.example/1.mp3", directory=tmp_path)
+            for _ in range(2)
+        ]
+        paths = {job.result() for job in jobs}
+    assert [path.read_bytes() for path in paths] == [b"mp3"]
+    assert list(tmp_path.iterdir()) == list(paths)
+
+
+def test_sample_in_use_is_kept(server: FakeServer, tmp_path: Path, monkeypatch) -> None:
+    def locked(_self: Path, target: Path) -> Path:
+        Path(target).write_bytes(b"other")
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(Path, "replace", locked)
+    path = fetch_sample("https://files.example/1.mp3", directory=tmp_path)
+    assert path.read_bytes() == b"other"
