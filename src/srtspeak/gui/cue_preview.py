@@ -23,6 +23,7 @@ class CuePreviewButton(QPushButton):
     """
 
     message = Signal(str)
+    made = Signal()  # the speech of the cue is in the cache now
 
     def __init__(
         self,
@@ -91,6 +92,7 @@ class CuePreviewButton(QPushButton):
             self._set_state("idle")
             self.message.emit(str(result) or type(result).__name__)
             return
+        self.made.emit()
         self.message.emit(describe(result))
         if result.silent or self._player is None:
             self._set_state("idle")

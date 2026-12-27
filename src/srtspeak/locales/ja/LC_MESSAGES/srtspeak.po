@@ -2365,3 +2365,22 @@ msgstr "聴く字幕を選んでください。"
 
 msgid "Wait until the running job has finished."
 msgstr "実行中の処理が終わるまで待ってください。"
+
+msgid "An estimate from the text. After listening or a build it is the real length of the speech."
+msgstr "文から見積もった目安です。一度聴くか音声を作ったあとは、実際の音声の長さになります。"
+
+#, python-brace-format
+msgid "Speech {speech} s / cue {window} s"
+msgstr "音声 {speech} 秒 / 字幕 {window} 秒"
+
+#, python-brace-format
+msgid "Speech about {speech} s / cue {window} s"
+msgstr "音声 約{speech} 秒 / 字幕 {window} 秒"
+
+#, python-brace-format
+msgid "{text} — too fast ({ratio}×)"
+msgstr "{text} — 早口（{ratio} 倍）"
+
+#, python-brace-format
+msgid "Likely too fast ({n})"
+msgstr "早口になりそうな字幕（{n}）"

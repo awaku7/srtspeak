@@ -229,6 +229,15 @@ def _load_readings(cache_path, cues):
     }
 
 
+def cached_ja_yomi(cues, work_dir):
+    """Return the text to speak by cue number, or None where it is not known yet."""
+    readings = _load_readings(os.path.join(str(work_dir), "ja_yomi_cache.json"), cues)
+    return {
+        cue.index: readings.get(cue.text, None if _has_kanji(cue.text) else cue.text)
+        for cue in cues
+    }
+
+
 def _save_readings(cache_path, readings):
     data = {
         "_model": _GROK_MODEL,

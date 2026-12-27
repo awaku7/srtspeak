@@ -6,6 +6,7 @@ import json
 import os
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +14,12 @@ import pytest
 
 from srtspeak.core import cue_preview, ja_yomi, pipeline, tts_xai
 from srtspeak.core.cancel import BuildCancelled, CancellationToken
-from srtspeak.core.cue_preview import CuePreview, make_cue_preview
+from srtspeak.core.cue_preview import (
+    CuePreview,
+    SpeechEstimate,
+    estimate_speech,
+    make_cue_preview,
+)
 from srtspeak.core.models import BuildConfig
 from srtspeak.core.speech_profiles import CueSpeechProfile, save_speech_profiles
 from srtspeak.core.srt_parser import Cue, format_srt
@@ -270,3 +276,123 @@ def test_build_waits_for_a_pending_preview(tmp_path: Path, monkeypatch) -> None:
     preview.join()
     assert report["status"] == "ok"
     assert len(slow.requests) == 1
+
+
+# ----- pace -------------------------------------------------------------------
+
+
+def test_estimate_from_the_text(server: FakeServer, tmp_path: Path) -> None:
+    config = _config(tmp_path, [Cue(1, 0, 1000, "あ")], lang="en", language_code="en")
+    text = "sixteen letters!" * 3  # three seconds
+    cue = Cue(1, 0, 2000, text)
+    plain, slower, spoken, tags = estimate_speech(
+        config,
+        [
+            (cue, CueSpeechProfile()),
+            (cue, CueSpeechProfile(speed=0.75)),
+            (cue, CueSpeechProfile(tts_text="ok")),
+            (replace(cue, text="[pause]ok (^_^)"), CueSpeechProfile(style="loud")),
+        ],
+    )
+    assert plain.seconds == pytest.approx(3.0)
+    assert plain.ratio == pytest.approx(1.5)
+    assert plain.too_fast and not plain.measured
+    assert slower.seconds == pytest.approx(4.0)
+    assert spoken.seconds == pytest.approx(2 / 16)
+    assert tags.seconds == pytest.approx(2 / 16)
+    assert not spoken.too_fast
+    assert server.requests == []
+
+
+def test_estimate_uses_speech_that_exists(
+    server: FakeServer, tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr(
+        ja_yomi,
+        "convert_cues_batch",
+        lambda cues, _key: [replace(cue, text="うみ") for cue in cues],
+    )
+    server.answers["https://api.x.ai/v1/tts"] = _wav(1.5, streamed=True)
+    config = _config(tmp_path, [Cue(1, 0, 1000, "海")])
+    items = [
+        (Cue(7, 0, 1000, "海"), CueSpeechProfile()),
+        (Cue(7, 0, 1000, "海"), CueSpeechProfile(voice_id=MINE)),
+        (Cue(7, 0, 1000, "山"), CueSpeechProfile()),
+    ]
+    assert not any(e.measured for e in estimate_speech(config, items))
+    for cue, profile in items[:2]:
+        _make(config, cue, profile)
+    asked = len(server.requests)
+    grok, fish, unknown = estimate_speech(config, items)
+    assert grok.measured and fish.measured and not unknown.measured
+    assert grok.seconds == pytest.approx(1.5, abs=0.01)
+    assert grok.too_fast
+    assert fish.seconds == pytest.approx(0.5, abs=0.01)
+    assert len(server.requests) == asked
+
+
+@pytest.fixture
+def paced(tmp_path: Path):  # type: ignore[no-untyped-def]
+    pytest.importorskip("PySide6.QtWidgets")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    from srtspeak.gui.srt_editor import SrtEditorDialog
+
+    app = QApplication.instance() or QApplication([])
+    path = tmp_path / "a.srt"
+    cues = [Cue(n + 1, n * 1000, n * 1000 + 1000, "a" * (n + 1)) for n in range(3)]
+    path.write_text(format_srt(cues), encoding="utf-8")
+
+    def estimate(items: Any) -> list[SpeechEstimate]:
+        # One letter takes one second.
+        return [SpeechEstimate(len(c.text), c.window_ms, False) for c, _p in items]
+
+    window = SrtEditorDialog(path, cues, {}, estimate=estimate)
+    window.app = app
+    yield window
+    window._saved_rows = window._snapshot()
+    window.close()
+
+
+def _marks(window: Any) -> list[bool]:
+    return ["⚠" in window.cue_list.item(n).text() for n in range(window.cue_list.count())]
+
+
+def test_editor_marks_fast_cues(paced) -> None:
+    assert _marks(paced) == [False, True, True]
+    assert "about 1.0 s / cue 1.0 s" in paced.pace_label.text()
+    assert not paced._has_unsaved_changes()
+    texts = [text for text, _match in paced._match_choices]
+    assert texts[1] == "Likely too fast (2)"
+    paced._select_matching(1)
+    assert paced._selected_rows() == [1, 2]
+    assert "too fast (2.0×)" in paced.pace_label.text()
+
+
+def test_editor_updates_marks_while_typing(paced) -> None:
+    paced.caption_edit.setPlainText("aaaa")
+    end = time.monotonic() + 5
+    while not _marks(paced)[0]:
+        assert time.monotonic() < end
+        paced.app.processEvents()
+        time.sleep(0.005)
+    # A later end leaves the next cue less time, because a build shifts it.
+    paced.caption_edit.setPlainText("a")
+    paced.end_edit.setText("00:00:01,500")
+    paced._store_current()
+    assert "⚠4.0×" in paced.cue_list.item(1).text()
+    # Unfinished input has no mark and does not disturb the others.
+    paced.end_edit.setText("00:")
+    paced._store_current()
+    assert _marks(paced) == [False, True, True]
+    assert paced.pace_label.text() == ""
+
+
+def test_marks_follow_added_and_deleted_cues(paced) -> None:
+    paced._add_cue()
+    assert _marks(paced) == [False, False, True, True]
+    paced._delete_cues()
+    paced.cue_list.setCurrentRow(1)
+    paced._delete_cues()
+    assert _marks(paced) == [False, True]

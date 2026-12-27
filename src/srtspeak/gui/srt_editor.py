@@ -8,7 +8,8 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtGui import QAction, QTextCursor
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QAction, QBrush, QColor, QTextCursor
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -46,12 +47,14 @@ from srtspeak.core.srt_parser import (
     parse_srt,
     parse_timestamp_ms,
 )
+from srtspeak.core.cue_preview import SpeechEstimate
 from srtspeak.core.fish_audio import registered_voices, voice_name
 from srtspeak.core.voices import list_builtin_voices, voice_label
 from srtspeak.gui.cue_preview import CuePreviewButton, PreviewJob
 from srtspeak.i18n import _
 
 NEW_CUE_MS = 2_000
+FAST_COLOR = QColor(200, 90, 0)  # readable on light and dark backgrounds
 KEEP = "__keep__"  # bulk choice: leave the setting of each cue as it is
 _UTF8_NAMES = {"utf-8", "utf-8-sig"}
 _BLANK_LINE_RE = re.compile(r"\n[ \t\u3000]*\n")
@@ -132,9 +135,14 @@ class SrtEditorDialog(QDialog):
         formatting_dropped: bool = False,
         profiles_unsaved: bool = False,
         make_preview: Callable[[Cue, CueSpeechProfile], PreviewJob] | None = None,
+        estimate: Callable[
+            [list[tuple[Cue, CueSpeechProfile]]], list[SpeechEstimate]
+        ]
+        | None = None,
     ) -> None:
         """
         *make_preview*: returns the job that speaks one cue, or raises ValueError.
+        *estimate*: returns how long cues take to speak, without any request.
         *formatting_dropped*: the file has tags or positions that *cues* lack.
         *profiles_unsaved*: *profiles* do not match the stored ones, so a build
         fails until the SRT is saved here.
@@ -147,6 +155,8 @@ class SrtEditorDialog(QDialog):
         self._formatting_dropped = formatting_dropped
         self._profiles_unsaved = profiles_unsaved
         self._make_preview = make_preview
+        self._estimate = estimate
+        self._estimates: list[SpeechEstimate | None] = []
         self._rows: list[dict[str, object]] = []
         for cue in sorted(cues, key=lambda c: (c.start_ms, c.index)):
             profile = profiles.get(cue.index, CueSpeechProfile())
@@ -252,7 +262,35 @@ class SrtEditorDialog(QDialog):
 
         self.listen_btn = CuePreviewButton(self._preview_job, self)
         self.listen_btn.setVisible(make_preview is not None)
-        form.addRow("", self.listen_btn)
+        self.listen_btn.made.connect(self._store_current)
+        self.pace_label = QLabel("")
+        self.pace_label.setToolTip(
+            _(
+                "An estimate from the text. After listening or a build it is the real "
+                "length of the speech."
+            )
+        )
+        listen_row = QHBoxLayout()
+        listen_row.setContentsMargins(0, 0, 0, 0)
+        listen_row.addWidget(self.listen_btn, 1)
+        listen_row.addWidget(self.pace_label, 1)
+        listen_widget = QWidget()
+        listen_widget.setLayout(listen_row)
+        form.addRow("", listen_widget)
+        # Update the pace shortly after typing stops.
+        self._typing_timer = QTimer(self)
+        self._typing_timer.setSingleShot(True)
+        self._typing_timer.setInterval(400)
+        self._typing_timer.timeout.connect(self._store_current)
+        for changed in (
+            self.start_edit.textEdited,
+            self.end_edit.textEdited,
+            self.caption_edit.textChanged,
+            self.tts_text_edit.textChanged,
+            self.speed_override.toggled,
+            self.speed_spin.valueChanged,
+        ):
+            changed.connect(lambda *_args: self._typing_timer.start())
 
         body.addLayout(form, 1)
         root.addLayout(body, 1)
@@ -391,6 +429,7 @@ class SrtEditorDialog(QDialog):
             # The spin box shows two decimals; do not round an untouched value.
             if round(float(previous), 2) == round(speed, 2):
                 speed = previous
+        times = (data["start"], data["end"])
         data.update(
             start=self.start_edit.text().strip(),
             end=self.end_edit.text().strip(),
@@ -400,7 +439,11 @@ class SrtEditorDialog(QDialog):
             speed=speed,
             voice_id=str(self.voice_combo.currentData() or ""),
         )
-        self._update_list_item(row)
+        if times != (data["start"], data["end"]):
+            self._refresh_estimates()  # it may overlap the cues after it
+        else:
+            self._refresh_estimates([row])
+        self._show_pace()
         self._refresh_match_combo()
 
     def _select_row(self, row: int) -> None:
@@ -412,7 +455,9 @@ class SrtEditorDialog(QDialog):
             return
         self._active_row = row
         self._load_fields(row)
+        self._typing_timer.stop()  # loading is not typing
         self._set_fields_enabled(True)
+        self._show_pace()
         self.status_label.setText(
             _("Cue {number} of {total}").format(number=row + 1, total=len(self._rows))
         )
@@ -442,9 +487,9 @@ class SrtEditorDialog(QDialog):
         self._active_row = None
         self.cue_list.blockSignals(True)
         self.cue_list.clear()
-        for row in range(len(self._rows)):
+        for _row in range(len(self._rows)):
             self.cue_list.addItem(QListWidgetItem(""))
-            self._update_list_item(row)
+        self._refresh_estimates()
         self.cue_list.blockSignals(False)
         self._refresh_match_combo()
         if self._rows:
@@ -466,9 +511,72 @@ class SrtEditorDialog(QDialog):
         voice_id = str(data["voice_id"])
         name = self._voice_names.get(voice_id, voice_id)
         voice = f"[{name}] " if name else ""
-        self.cue_list.item(row).setText(
-            f"{row + 1:04d}  {data['start']}  {voice}{preview or _('(no text)')}"
+        estimate = self._estimates[row] if row < len(self._estimates) else None
+        fast = estimate is not None and estimate.too_fast
+        pace = f"⚠{estimate.ratio:.1f}× " if fast else ""
+        item = self.cue_list.item(row)
+        item.setText(
+            f"{row + 1:04d}  {data['start']}  {pace}{voice}{preview or _('(no text)')}"
         )
+        item.setData(
+            Qt.ItemDataRole.ForegroundRole, QBrush(FAST_COLOR) if fast else None
+        )
+
+    # ----- pace of the speech -----------------------------------------------
+
+    def _refresh_estimates(self, rows: list[int] | None = None) -> None:
+        """Estimate all or some rows again and update them in the list."""
+        if rows is None or len(self._estimates) != len(self._rows):
+            rows = list(range(len(self._rows)))
+            self._estimates = [None] * len(rows)
+        items: list[tuple[Cue, CueSpeechProfile]] = []
+        valid: list[int] = []
+        all_rows = len(rows) == len(self._rows)
+        free_from = 0
+        for row in rows:
+            self._estimates[row] = None
+            if self._estimate is None:
+                continue
+            if not all_rows:
+                free_from = self._free_from(row)
+            try:
+                cue, profile = self._cue_as_built(row, free_from)
+            except ValueError:
+                continue  # unfinished input; explained when saving
+            free_from = max(free_from, cue.end_ms)
+            items.append((cue, profile))
+            valid.append(row)
+        if items and self._estimate is not None:
+            for row, estimate in zip(valid, self._estimate(items)):
+                self._estimates[row] = estimate
+        for row in rows:
+            self._update_list_item(row)
+
+    def _show_pace(self) -> None:
+        row = self._active_row
+        estimate = (
+            self._estimates[row]
+            if row is not None and row < len(self._estimates)
+            else None
+        )
+        text = ""
+        if estimate is not None:
+            values = {
+                "speech": f"{estimate.seconds:.1f}",
+                "window": f"{estimate.window_ms / 1000:.1f}",
+            }
+            if estimate.measured:
+                text = _("Speech {speech} s / cue {window} s").format(**values)
+            else:
+                text = _("Speech about {speech} s / cue {window} s").format(**values)
+            if estimate.too_fast:
+                text = "⚠ " + _("{text} — too fast ({ratio}×)").format(
+                    text=text, ratio=f"{estimate.ratio:.1f}"
+                )
+        self.pace_label.setText(text)
+
+    def _fast_rows(self) -> list[int]:
+        return [row for row, e in enumerate(self._estimates) if e and e.too_fast]
 
     def _selected_rows(self) -> list[int]:
         return sorted(self.cue_list.row(item) for item in self.cue_list.selectedItems())
@@ -478,6 +586,9 @@ class SrtEditorDialog(QDialog):
         choices: list[tuple[str, tuple[str, str] | None]] = [
             (_("Select cues by voice or style…"), None)
         ]
+        fast = len(self._fast_rows())
+        if fast:
+            choices.append((_("Likely too fast ({n})").format(n=fast), ("fast", "")))
         voices = Counter(str(data["voice_id"]) for data in self._rows)
         for voice_id, count in sorted(voices.items()):
             name = self._voice_names.get(voice_id, voice_id) or _(
@@ -511,7 +622,10 @@ class SrtEditorDialog(QDialog):
             return
         field, value = match
         self._store_current()
-        rows = [row for row, data in enumerate(self._rows) if data[field] == value]
+        if field == "fast":
+            rows = self._fast_rows()
+        else:
+            rows = [row for row, data in enumerate(self._rows) if data[field] == value]
         if not rows:
             return
         self.cue_list.setCurrentRow(rows[0])
@@ -546,9 +660,10 @@ class SrtEditorDialog(QDialog):
         self._store_current()
         for row in selected_rows:
             self._rows[row].update(changes)
-            self._update_list_item(row)
+        self._refresh_estimates(selected_rows)
         if self._active_row is not None:
             self._load_fields(self._active_row)
+        self._show_pace()
         self._refresh_match_combo()
         self.status_label.setText(
             _("Changed {n} cues.").format(n=len(selected_rows))
@@ -685,24 +800,31 @@ class SrtEditorDialog(QDialog):
             raise CueInputError(row, str(exc)) from exc
         return Cue(index=row + 1, start_ms=start_ms, end_ms=end_ms, text=text), profile
 
+    def _free_from(self, row: int) -> int:
+        """Return when the cues before *row* have ended."""
+        try:
+            return max(
+                (self._time_ms(earlier, "end") for earlier in range(row)), default=0
+            )
+        except CueInputError:
+            return 0  # that row is reported when saving
+
+    def _cue_as_built(self, row: int, free_from: int) -> tuple[Cue, CueSpeechProfile]:
+        """Return one row as a build of the saved file would use it."""
+        cue, profile = self._checked_row(row)
+        # The text as a build reads it back from the saved file.
+        cue = parse_srt(format_srt([cue]), fix_overlap=False)[0]
+        # A build delays the start until the earlier cues have ended.
+        if cue.start_ms < free_from < cue.end_ms:
+            cue = replace(cue, start_ms=free_from)
+        return cue, profile
+
     def _preview_job(self) -> PreviewJob:
         self._store_current()
         row = self._active_row
         if row is None or self._make_preview is None:
             raise ValueError(_("Select a cue to listen to."))
-        cue, profile = self._checked_row(row)
-        # The text as a build reads it back from the saved file.
-        cue = parse_srt(format_srt([cue]), fix_overlap=False)[0]
-        try:
-            # A build delays the start until the earlier cues have ended.
-            free_from = max(
-                (self._time_ms(earlier, "end") for earlier in range(row)), default=0
-            )
-        except CueInputError:
-            free_from = 0  # that row is reported when saving
-        if cue.start_ms < free_from < cue.end_ms:
-            cue = replace(cue, start_ms=free_from)
-        return self._make_preview(cue, profile)
+        return self._make_preview(*self._cue_as_built(row, self._free_from(row)))
 
     def _collect(self) -> tuple[list[Cue], dict[int, CueSpeechProfile]]:
         self._store_current()
