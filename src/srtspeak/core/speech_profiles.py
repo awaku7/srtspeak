@@ -7,17 +7,19 @@ import hashlib
 import json
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 from srtspeak.core.speech_tags import SPEECH_STYLES
 from srtspeak.core.srt_parser import parse_srt, read_srt_text
 from srtspeak.core.text_sanitize import tts_speak_text
+from srtspeak.core.voices import normalize_voice_id
 
 PROFILE_SCHEMA_VERSION = 1
 MIN_TTS_SPEED = 0.7
 MAX_TTS_SPEED = 1.5
+_VOICE_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
 class SpeechProfileMismatchError(ValueError):
@@ -31,6 +33,7 @@ class CueSpeechProfile:
     tts_text: str | None = None
     style: str | None = None
     speed: float | None = None
+    voice_id: str | None = None
 
     def validate(self) -> None:
         if self.tts_text is not None:
@@ -48,9 +51,21 @@ class CueSpeechProfile:
                     f"speed must be between {MIN_TTS_SPEED} and {MAX_TTS_SPEED}"
                 )
 
+        # Custom voices are allowed, so check only the form of the ID.
+        if self.voice_id not in (None, "") and (
+            not isinstance(self.voice_id, str)
+            or not _VOICE_ID_RE.fullmatch(self.voice_id)
+        ):
+            raise ValueError(f"invalid voice_id: {self.voice_id!r}")
+
+    @property
+    def has_delivery(self) -> bool:
+        """True when a language-independent setting (not the text) is present."""
+        return bool(self.style or self.voice_id) or self.speed is not None
+
     @property
     def is_empty(self) -> bool:
-        return not (self.tts_text and self.tts_text.strip()) and not self.style and self.speed is None
+        return not (self.tts_text and self.tts_text.strip()) and not self.has_delivery
 
 
 def speech_profile_path(srt_path: Path | str) -> Path:
@@ -62,7 +77,7 @@ def speech_profile_path(srt_path: Path | str) -> Path:
 def _profile_from_json(value: Any, *, cue_index: int) -> CueSpeechProfile:
     if not isinstance(value, dict):
         raise ValueError(f"speech profile for cue {cue_index} must be an object")
-    allowed = {"tts_text", "style", "speed"}
+    allowed = {"tts_text", "style", "speed", "voice_id"}
     extra = set(value) - allowed
     if extra:
         raise ValueError(f"unsupported speech profile fields for cue {cue_index}: {sorted(extra)}")
@@ -70,10 +85,11 @@ def _profile_from_json(value: Any, *, cue_index: int) -> CueSpeechProfile:
         tts_text=value.get("tts_text"),
         style=value.get("style"),
         speed=value.get("speed"),
+        voice_id=value.get("voice_id"),
     )
     profile.validate()
     if profile.tts_text is not None and not profile.tts_text.strip():
-        profile = CueSpeechProfile(style=profile.style or None, speed=profile.speed)
+        profile = replace(profile, tts_text=None)
     return profile
 
 
@@ -138,6 +154,8 @@ def save_speech_profiles(
             item["style"] = profile.style
         if profile.speed is not None:
             item["speed"] = float(profile.speed)
+        if profile.voice_id:
+            item["voice_id"] = normalize_voice_id(profile.voice_id)
         serialized[str(index)] = item
 
     if not serialized:
@@ -195,11 +213,11 @@ def save_srt_with_profiles(
 
 
 def copy_speech_styles(source_srt: Path | str, target_srt: Path | str) -> int:
-    """Copy style/speed by cue index and timing, preserving target TTS text.
+    """Copy style, speed and voice by cue index and timing, preserving target TTS text.
 
     Source and target SRTs must have identical cue indices and time windows. The
-    translated text may differ. Only language-independent style and speed fields
-    are copied; TTS text overrides remain specific to each language.
+    translated text may differ. Only the language-independent fields are
+    copied; TTS text overrides remain specific to each language.
     """
     source = Path(source_srt).expanduser().resolve()
     target = Path(target_srt).expanduser().resolve()
@@ -225,14 +243,10 @@ def copy_speech_styles(source_srt: Path | str, target_srt: Path | str) -> int:
     source_style_profiles = {
         cue.index: source_profiles[cue.index]
         for cue in source_cues
-        if cue.index in source_profiles
-        and (
-            source_profiles[cue.index].style
-            or source_profiles[cue.index].speed is not None
-        )
+        if cue.index in source_profiles and source_profiles[cue.index].has_delivery
     }
     if not source_style_profiles:
-        raise ValueError(f"no per-cue styles or speeds are saved for {source}")
+        raise ValueError(f"no per-cue styles, speeds or voices are saved for {source}")
     target_profiles = load_speech_profiles(target)
 
     copied: dict[int, CueSpeechProfile] = {}
@@ -243,6 +257,7 @@ def copy_speech_styles(source_srt: Path | str, target_srt: Path | str) -> int:
             tts_text=target_profile.tts_text,
             style=source_profile.style,
             speed=source_profile.speed,
+            voice_id=source_profile.voice_id,
         )
         if not profile.is_empty:
             copied[cue.index] = profile
@@ -282,3 +297,10 @@ def effective_tts_speed(
         return float(default_speed)
     profile.validate()
     return float(profile.speed)
+
+
+def effective_voice_id(profile: CueSpeechProfile | None, default_voice_id: str) -> str:
+    """Return the per-cue voice or the build-wide default."""
+    if profile is None or not profile.voice_id:
+        return default_voice_id
+    return normalize_voice_id(profile.voice_id)

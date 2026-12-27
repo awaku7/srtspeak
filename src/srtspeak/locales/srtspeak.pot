@@ -1521,9 +1521,6 @@ msgstr ""
 msgid "Save edited SRT"
 msgstr ""
 
-msgid "Set style for selected cues"
-msgstr ""
-
 msgid "Add cue after current"
 msgstr ""
 
@@ -1534,9 +1531,6 @@ msgid "Save SRT as…"
 msgstr ""
 
 msgid "Close"
-msgstr ""
-
-msgid "Select the cues to apply the style to."
 msgstr ""
 
 msgid "Select the cues to delete."
@@ -1588,10 +1582,6 @@ msgstr ""
 
 #, python-brace-format
 msgid "Cue {number} of {total}"
-msgstr ""
-
-#, python-brace-format
-msgid "Applied the style to {n} cues."
 msgstr ""
 
 msgid "Cannot add a cue"
@@ -1702,4 +1692,32 @@ msgid "Formatting tags such as <i> and positions written after the times will be
 msgstr ""
 
 msgid "The speech settings do not match this SRT yet. Builds fail until you save here."
+msgstr ""
+
+msgid "No change"
+msgstr ""
+
+msgid "Voice chosen for the build"
+msgstr ""
+
+msgid "Change selected cues together"
+msgstr ""
+
+msgid "Style"
+msgstr ""
+
+msgid "Overall speed"
+msgstr ""
+
+msgid "Set to"
+msgstr ""
+
+msgid "Select the cues to change."
+msgstr ""
+
+msgid "Choose a style, voice or speed to apply."
+msgstr ""
+
+#, python-brace-format
+msgid "Changed {n} cues."
 msgstr ""

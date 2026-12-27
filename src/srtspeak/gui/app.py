@@ -717,7 +717,7 @@ def main() -> int:
             copy_styles_btn = QPushButton("音声スタイルを他言語SRTへコピー")
             copy_styles_btn.setToolTip(
                 "現在のSRTの字幕番号・タイミングを照合し、複数の翻訳SRTへ"
-                "抑揚と字幕別話速を一括反映します。"
+                "抑揚・字幕別話速・字幕別の声を一括反映します。"
             )
             copy_styles_btn.clicked.connect(self._copy_speech_styles)
             form.addRow("", copy_styles_btn)
@@ -1511,11 +1511,11 @@ def main() -> int:
             except ValueError as exc:
                 QMessageBox.warning(self, "音声スタイル", str(exc))
                 return
-            if not any(p.style or p.speed is not None for p in profiles.values()):
+            if not any(p.has_delivery for p in profiles.values()):
                 QMessageBox.information(
                     self,
                     "音声スタイル",
-                    "元のSRTに保存済みの抑揚または字幕別話速がありません。"
+                    "元のSRTに保存済みの抑揚・字幕別話速・字幕別の声がありません。"
                     "先に「SRT編集 / 音声表現」で設定して保存してください。",
                 )
                 return
@@ -1537,7 +1537,7 @@ def main() -> int:
                 self,
                 "音声スタイルをコピー",
                 f"{len(targets)} 個の翻訳SRTへ、字幕番号と時間が一致する字幕の"
-                "抑揚・字幕別話速を反映します。TTS専用本文は翻訳先の設定を保持します。"
+                "抑揚・字幕別話速・字幕別の声を反映します。TTS専用本文は翻訳先の設定を保持します。"
                 "\n\n続行しますか？",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,

@@ -118,7 +118,7 @@ def test_editor_applies_style_to_multiple_selected_cues(qapp, tmp_path: Path) ->
         dialog.bulk_style_combo.findData("whisper")
     )
 
-    dialog._apply_bulk_style()
+    dialog._apply_bulk()
     _cues, profiles = dialog._collect()
 
     assert {index: profile.style for index, profile in profiles.items()} == {
@@ -409,3 +409,59 @@ def test_unsaved_profiles_are_offered_for_saving_on_close(
     boxes.questions.clear()
     dialog.close()
     assert boxes.questions == []
+
+
+def _choose(combo, data: str) -> None:  # type: ignore[no-untyped-def]
+    index = combo.findData(data)
+    assert index >= 0
+    combo.setCurrentIndex(index)
+
+
+def test_bulk_changes_only_chosen_settings_of_scattered_cues(
+    boxes, tmp_path: Path
+) -> None:
+    before = {1: CueSpeechProfile(style="soft", speed=0.8), 2: CueSpeechProfile(speed=1.1)}
+    dialog = _editor(tmp_path / "a.srt", _cues(5), before)
+    dialog.cue_list.setCurrentRow(0)
+    for row in (2, 4):
+        dialog.cue_list.item(row).setSelected(True)
+
+    dialog._apply_bulk()  # everything is "No change"
+    assert dialog._collect()[1] == before
+
+    _choose(dialog.bulk_voice_combo, "eve")
+    dialog._apply_bulk()
+    assert dialog.voice_combo.currentData() == "eve"
+    assert "[eve]" in dialog.cue_list.item(4).text()
+    assert "[eve]" not in dialog.cue_list.item(3).text()
+    assert dialog._collect()[1] == {
+        1: CueSpeechProfile(style="soft", speed=0.8, voice_id="eve"),
+        2: CueSpeechProfile(speed=1.1),
+        3: CueSpeechProfile(voice_id="eve"),
+        5: CueSpeechProfile(voice_id="eve"),
+    }
+
+    _choose(dialog.bulk_voice_combo, "")
+    _choose(dialog.bulk_speed_combo, "set")
+    assert dialog.bulk_speed_spin.isEnabled()
+    dialog.bulk_speed_spin.setValue(1.2)
+    dialog._apply_bulk()
+    assert dialog._collect()[1][5] == CueSpeechProfile(speed=1.2)
+
+    _choose(dialog.bulk_speed_combo, "default")
+    dialog._apply_bulk()
+    assert dialog._collect()[1] == {
+        1: CueSpeechProfile(style="soft"),
+        2: CueSpeechProfile(speed=1.1),
+    }
+
+
+def test_custom_voice_is_kept_when_viewed(boxes, tmp_path: Path) -> None:
+    profiles = {1: CueSpeechProfile(voice_id="nlbqfwie")}
+    dialog = _editor(tmp_path / "a.srt", _cues(2), profiles)
+    dialog.cue_list.setCurrentRow(1)
+    assert dialog.voice_combo.currentData() == ""
+    dialog.cue_list.setCurrentRow(0)
+    assert dialog.voice_combo.currentData() == "nlbqfwie"
+    assert not dialog._has_unsaved_changes()
+    assert dialog._collect()[1] == profiles

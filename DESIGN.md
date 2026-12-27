@@ -251,9 +251,10 @@ GUI は **BCP-47 を1つ選ぶ** UI。内部 `lang` は `internal_lang_from_code
 ## 6-B. SRT 編集と音声表現
 
 - GUI Build の **SRT編集 / 音声表現** から字幕本文・タイミングを編集し、字幕の追加・削除を行える。元SRTへの上書き（確認あり）と別名保存を選べ、音声設定は sidecar に分けて保存する。SRT本文にも音声タグを書けるが、プレーヤーによっては字幕に表示されるため、編集画面での設定を推奨する。
-- エディターでは Ctrl/Shift による複数選択と、選択字幕へのスタイル一括適用に対応する。
-- Build タブから、保存済みの基準 SRT プロファイルのスタイル/字幕別話速を複数の翻訳 SRT にコピーできる。cue index と start/end が完全一致することを検証し、target の TTS 本文設定は保持する。
-- 音声専用の本文、ラップ型スタイル、字幕ごとの話速は隣接する `<stem>.srtspeak.json` に保存する。SRT の SHA-256 を照合し、SRTが外部変更された古い設定を誤適用しない。
+- エディターでは Ctrl/Shift による複数選択と、選択字幕への抑揚・声・話速の一括適用に対応する。「変更しない」にした項目は各字幕の設定を保つ。
+- 字幕ごとの `voice_id` は `--voice-id` / GUI の声より優先する。形式だけを検証し、builtin にない ID はレポートの `warnings` に記録して API に送る。
+- Build タブから、保存済みの基準 SRT プロファイルのスタイル/字幕別の話速・声を複数の翻訳 SRT にコピーできる。cue index と start/end が完全一致することを検証し、target の TTS 本文設定は保持する。
+- 音声専用の本文、ラップ型スタイル、字幕ごとの話速・声は隣接する `<stem>.srtspeak.json` に保存する。SRT の SHA-256 を照合し、SRTが外部変更された古い設定を誤適用しない。
 - 対応スタイルは xAI TTS の `soft`、`whisper`、`loud`、`build-intensity`、`decrease-intensity`、`higher-pitch`、`lower-pitch`、`slow`、`fast`、`sing-song`、`singing`、`emphasis`。TTS本文では `[pause]` / `[laugh]` 等のインラインタグも入力可能。
 - GUI は全体の話速、編集画面は字幕単位の話速を指定できる。API許容範囲は `0.7`〜`1.5`。API話速は初期音声に作用し、完成音声は従来どおり ffmpeg で字幕時間へ強制フィットする。
 - CLI: `--tts-speed`（既定 `1.0`）。キャッシュキーには実際の話速と、音声タグ込みのTTS本文が含まれる。
