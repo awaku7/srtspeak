@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- Preview the selected voice in the GUI with a short sample in the current language and speed. Each combination is synthesized once (paid) and then played from the cache.
+
 ### Changed
 - SRT editor: stay open after saving, support the English locale, and announce cue renumbering and encoding changes before saving.
 - SRT editor: after an SRT was changed elsewhere, its speech settings can be kept, matched by cue number.
