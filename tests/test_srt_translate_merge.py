@@ -193,7 +193,11 @@ def test_run_translate_does_not_trust_an_output_without_cache(tmp_path: Path) ->
     )
     assert calls["n"] == 1
     assert report["targets"]["en"]["cache_hits"] == 0
-    assert "T1" in (en_dir / "src_en.srt").read_text(encoding="utf-8")
+    # Nothing tells that this file may be replaced, so the result is saved beside it.
+    written = Path(report["targets"]["en"]["path"])
+    assert written.name == "src_new_en.srt"
+    assert "T1" in written.read_text(encoding="utf-8")
+    assert (en_dir / "src_en.srt").read_text(encoding="utf-8") == format_srt(out_cues)
 
 
 def test_run_translate_cache_by_out_name_file(tmp_path: Path) -> None:

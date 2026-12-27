@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 
-def main() -> int:
+def main(locale: str | None = None) -> int:
     os.environ.setdefault("PYTHONUTF8", "1")
     os.environ.setdefault("PYTHONIOENCODING", "utf-8")
     try:
@@ -103,7 +103,7 @@ def main() -> int:
     from srtspeak.i18n import _, setup_i18n
     from srtspeak.progress_i18n import format_gui_progress_label, localize_message, localize_stage
 
-    setup_i18n(None)
+    setup_i18n(locale)
 
     _SETTINGS_FILE = Path("gui_settings.json")
 
@@ -426,8 +426,13 @@ def main() -> int:
                 from srtspeak.core.srt_parser import apply_limit, parse_srt, read_srt_text
 
                 self.token.check()
+                base: dict = {}
+                if self.merge_existing and self.out_path.is_file():
+                    base = load_glossary(self.out_path)  # before the paid request
                 cues = parse_srt(
-                    read_srt_text(self.srt_path)[0], keep_speech_tags=False
+                    read_srt_text(self.srt_path)[0],
+                    fix_overlap=False,
+                    keep_speech_tags=False,
                 )
                 cues = apply_limit(cues, self.limit)
                 suggested = suggest_glossary(
@@ -438,10 +443,8 @@ def main() -> int:
                     progress_cb=self._emit_progress,
                     cancel_token=self.token,
                 )
-                if self.merge_existing and self.out_path.is_file():
-                    base = load_glossary(self.out_path)
-                    if base:
-                        suggested = merge_glossary(base, suggested, prefer="base")
+                if base:
+                    suggested = merge_glossary(base, suggested, prefer="base")
                 save_glossary(self.out_path, suggested)
                 self.finished.emit(
                     {
@@ -1349,8 +1352,8 @@ def main() -> int:
             src = s.get("tr_source_lang", "")
             if src:
                 self._select_language_code(self.tr_source_combo, src)
-            targets = s.get("tr_targets") or []
-            if isinstance(targets, list) and targets:
+            targets = s.get("tr_targets")
+            if isinstance(targets, list):  # may be empty: nothing was checked
                 self._tr_clear_targets()
                 for t in targets:
                     self._set_target_checked(str(t), True)
@@ -1800,7 +1803,8 @@ def main() -> int:
                 return
             try:
                 text, _enc = read_srt_text(path)
-                cues = parse_srt(text)
+                # Overlaps stop only a build; translation keeps the times as they are.
+                cues = parse_srt(text, fix_overlap=edit is not self.tr_srt_edit)
             except SrtEncodingError as exc:
                 label.setText(
                     _("Cues: encoding error ({detail})").format(detail=str(exc))

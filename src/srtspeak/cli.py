@@ -259,7 +259,7 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_gui(_args: argparse.Namespace) -> int:
+def cmd_gui(args: argparse.Namespace) -> int:
     try:
         from srtspeak.gui.app import main as gui_main
     except Exception as exc:
@@ -270,7 +270,16 @@ def cmd_gui(_args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
-    return int(gui_main() or 0)
+    return int(gui_main(locale=args.locale) or 0)
+
+
+class _BuildFailed(SystemExit):
+    """One language failed; the reason was already printed."""
+
+    def __init__(self, code: int, reason: str, *, affects_all: bool = False) -> None:
+        super().__init__(code)
+        self.reason = reason
+        self.affects_all = affects_all
 
 
 def _build_one(
@@ -338,20 +347,22 @@ def _build_one(
     except BuildCancelled:
         _finish_progress_line()
         print(_("cancelled"), file=sys.stderr)
-        raise SystemExit(130) from None
+        raise _BuildFailed(130, "cancelled", affects_all=True) from None
     except TtsError as exc:
         _finish_progress_line()
         print(_("TTS error: {exc}").format(exc=exc), file=sys.stderr)
-        raise SystemExit(1) from None
+        raise _BuildFailed(1, str(exc)) from None
     except JaYomiError as exc:  # API failure, not wrong usage
         _finish_progress_line()
         print(_("error: {exc}").format(exc=exc), file=sys.stderr)
-        raise SystemExit(1) from None
+        raise _BuildFailed(1, str(exc)) from None
     except (ValueError, FFmpegNotFoundError, RuntimeError, OSError) as exc:
         _finish_progress_line()
         print(_("error: {exc}").format(exc=exc), file=sys.stderr)
         code = 2 if isinstance(exc, (ValueError, FFmpegNotFoundError)) else 1
-        raise SystemExit(code) from None
+        raise _BuildFailed(
+            code, str(exc), affects_all=isinstance(exc, FFmpegNotFoundError)
+        ) from None
     _finish_progress_line()
     for notice in report.get("notices") or []:
         print(_("warning: {text}").format(text=notice), file=sys.stderr)
@@ -455,21 +466,33 @@ def cmd_build_all(args: argparse.Namespace) -> int:
     # summary.json stays at out root; per-lang artifacts under {root}/{lang}/
     reports: dict[str, str] = {}
     langs: list[str] = []
+    errors: dict[str, str] = {}
+    exit_code = 0
     overall_status = "ok"
 
     for lang, srt in mapping.items():
         language_code = language_codes[lang]
         voice_id = _voice_for_lang(voice_spec, lang)
         out_dir = resolve_out_dir(out_root, lang)
-        report = _build_one(
-            srt_path=srt,
-            lang=lang,
-            language_code=language_code,
-            out_dir=out_dir,
-            voice_id=voice_id,
-            args=args,
-            api_key=api_key,
-        )
+        try:
+            report = _build_one(
+                srt_path=srt,
+                lang=lang,
+                language_code=language_code,
+                out_dir=out_dir,
+                voice_id=voice_id,
+                args=args,
+                api_key=api_key,
+            )
+        except _BuildFailed as exc:
+            if exc.code == 130:
+                overall_status = "cancelled"
+                break
+            errors[lang] = exc.reason
+            exit_code = exit_code or int(exc.code)
+            if exc.affects_all:
+                break
+            continue  # the other languages can still succeed
         langs.append(lang)
         reports[lang] = str(out_dir / "report.json")
         if report.get("status") == "cancelled":
@@ -478,10 +501,13 @@ def cmd_build_all(args: argparse.Namespace) -> int:
         if report.get("status") not in ("ok", "dry_run"):
             overall_status = str(report.get("status"))
 
+    if errors and overall_status != "cancelled":
+        overall_status = "partial" if langs else "error"
     summary = {
         "status": overall_status,
         "languages": langs,
         "reports": reports,
+        "errors": errors,
     }
     write_json(out_root / "summary.json", summary)
     print(
@@ -490,9 +516,11 @@ def cmd_build_all(args: argparse.Namespace) -> int:
             languages=langs,
         )
     )
+    for lang, reason in errors.items():
+        print(_("error [{tgt}]: {msg}").format(tgt=lang, msg=reason), file=sys.stderr)
     if overall_status == "cancelled":
         return 130
-    return 0
+    return exit_code
 
 
 def cmd_dry_run(args: argparse.Namespace) -> int:
@@ -692,15 +720,16 @@ def cmd_glossary_suggest(args: argparse.Namespace) -> int:
         seen_t.add(code)
         targets.append(code)
 
-    if getattr(args, "merge", None) and not Path(args.merge).is_file():
-        # Before the paid request.
-        print(
-            _("error: {exc}").format(exc=f"glossary file not found: {args.merge}"),
-            file=sys.stderr,
-        )
-        return 2
-
     out_path = Path(args.out) if args.out else Path("glossary.json")
+    base: dict = {}
+    try:  # before the paid request
+        if getattr(args, "merge", None):
+            base = load_glossary(Path(args.merge))
+        elif out_path.is_file() and not bool(getattr(args, "force", False)):
+            base = load_glossary(out_path)  # default: merge into the existing file
+    except GlossaryError as exc:
+        print(_("error: {exc}").format(exc=exc), file=sys.stderr)
+        return 2
     api_key = _resolve_api_key()
     if not api_key:
         print(_("XAI_API_KEY is not set"), file=sys.stderr)
@@ -709,7 +738,10 @@ def cmd_glossary_suggest(args: argparse.Namespace) -> int:
     limit = args.limit if getattr(args, "limit", None) not in (None, 0) else None
 
     try:
-        cues = parse_srt(read_srt_text(srt)[0], keep_speech_tags=False)
+        # Like translation, which does not need the timing to be free of overlaps.
+        cues = parse_srt(
+            read_srt_text(srt)[0], fix_overlap=False, keep_speech_tags=False
+        )
         cues = apply_limit(cues, limit)
         suggested = suggest_glossary(
             cues,
@@ -721,14 +753,8 @@ def cmd_glossary_suggest(args: argparse.Namespace) -> int:
             progress_cb=_progress_printer,
             cancel_token=_CANCEL,
         )
-        if getattr(args, "merge", None):
-            base = load_glossary(Path(args.merge))
+        if base:
             suggested = merge_glossary(base, suggested, prefer="base")
-        elif out_path.is_file() and not bool(getattr(args, "force", False)):
-            # default: merge into existing out if present
-            base = load_glossary(out_path)
-            if base:
-                suggested = merge_glossary(base, suggested, prefer="base")
         save_glossary(out_path, suggested)
     except BuildCancelled:
         _finish_progress_line()

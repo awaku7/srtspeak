@@ -27,6 +27,7 @@ from srtspeak.core.models import TranslateConfig
 from srtspeak.core.perf import log_perf
 from srtspeak.core.progress import ProgressEvent
 from srtspeak.core.report import write_json
+from srtspeak.core.speech_profiles import speech_profile_path
 from srtspeak.core.speech_tags import strip_tags
 from srtspeak.core.srt_parser import (
     Cue,
@@ -359,6 +360,86 @@ def _belongs_to_other_source(cache_path: Path, source: Path) -> bool:
         return other.is_file() and not other.samefile(source)
     except (OSError, ValueError, KeyError, TypeError):
         return False
+
+
+class _OutputFiles:
+    """Choose where to write, so that no work of the user is overwritten.
+
+    A translation may be replaced only while it is exactly what this app wrote and
+    has no speech settings, which would no longer match the new text.
+    """
+
+    def __init__(self, folder: Path, cache_path: Path) -> None:
+        self._folder = folder
+        self._cache_path = cache_path
+        self._record = cache_path.with_name(cache_path.stem + ".written.json")
+        try:
+            data = json.loads(self._record.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            data = {}
+        self._written: dict[str, str] = data if isinstance(data, dict) else {}
+
+    @staticmethod
+    def _read(path: Path) -> str | None:
+        """Return the text with LF, or None when it is not readable text."""
+        try:
+            return path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            return None
+
+    @staticmethod
+    def _digest(text: str) -> str:
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    def adopt(self, name: str, source: Sequence[Cue]) -> None:
+        """Recognize a file of an older version, which kept no record.
+
+        Call this before translating: the file must be exactly the cached
+        translation with the times of *source*, or it may have been edited.
+        """
+        text = self._read(self._folder / name)
+        if text is None or name in self._written:
+            return
+        cache = _load_out_cache(self._cache_path)
+        try:
+            cues = parse_srt(text, fix_overlap=False)
+            validate_structure_lock(source, cues)
+            if format_srt(cues) != text:  # e.g. <i>, which parsing drops
+                return
+        except ValueError:
+            return
+        for cue in cues:
+            entry = cache.get(str(cue.index))
+            if entry is None or cue.text not in (
+                _clean_translation(entry["tgt"]),
+                entry["src"],  # kept because the translation was empty
+            ):
+                return
+        self._written[name] = self._digest(text)
+
+    def write(self, base: str, token: str, suffix: str, text: str) -> tuple[Path, bool]:
+        """Write ``{base}_{token}{suffix}.srt``; return the path used and whether
+        another file was left alone for it."""
+        number = 0
+        while True:
+            extra = "" if number == 0 else "_new" if number == 1 else f"_new{number}"
+            path = self._folder / f"{base}{extra}_{token}{suffix}.srt"
+            current = self._read(path)
+            if current == text:
+                break
+            replaceable = not path.exists() or (
+                current is not None
+                and self._written.get(path.name) == self._digest(current)
+            )
+            if replaceable and not speech_profile_path(path).exists():
+                path.write_text(text, encoding="utf-8", newline="\n")
+                break
+            number += 1
+        self._written[path.name] = self._digest(text)
+        # Without the record the file is only kept once too often.
+        with contextlib.suppress(OSError):
+            write_json(self._record, self._written)
+        return path, number > 0
 
 
 def _load_glossary(path: Path | None) -> dict[str, Any]:
@@ -810,7 +891,6 @@ def _translate_one_target(
     glossary: dict[str, Any],
     gloss_hash: str,
     out_name: str,
-    out_path: Path,
     work_root: Path,
     progress_cb: ProgressCb,
     cancel_token: CancellationToken | None,
@@ -1365,7 +1445,11 @@ def run_translate(
                     ).format(taken=taken, name=out_name)
                 )
             # The cache is shared with a run over all cues.
-            out_path = tgt_dir / _with_suffix(out_name, limit_suffix)
+            first_choice = _with_suffix(out_name, limit_suffix)
+            outputs = _OutputFiles(
+                tgt_dir, work_root / _cache_file_token(tgt, out_name)
+            )
+            outputs.adopt(first_choice, src_cues)
             one = _translate_one_target(
                 src_cues=src_cues,
                 cfg=config,
@@ -1375,7 +1459,6 @@ def run_translate(
                 glossary=glossary,
                 gloss_hash=gloss_hash,
                 out_name=out_name,
-                out_path=out_path,
                 work_root=work_root,
                 progress_cb=shared_progress,
                 cancel_token=cancel_token,
@@ -1392,11 +1475,21 @@ def run_translate(
                 stage="translate_write",
                 current=sum(list(done.values())),
                 total=total_all,
-                message=f"write {out_path.name}",
+                message=f"write {first_choice}",
                 lang=tgt,
             )
             srt_text = format_srt(out_cues)
-            out_path.write_text(srt_text, encoding="utf-8")
+            token = _target_dir_name(tgt)
+            out_path, kept = outputs.write(
+                out_name.removesuffix(f"_{token}.srt"), token, limit_suffix, srt_text
+            )
+            if kept:
+                notes.append(
+                    _(
+                        "{taken} was edited or has speech settings, so it was kept. "
+                        "The new translation was saved as {name}"
+                    ).format(taken=first_choice, name=out_path.name)
+                )
             reparsed = parse_srt(out_path.read_text(encoding="utf-8"), fix_overlap=False)
             validate_structure_lock(src_cues, reparsed)
             result = {

@@ -272,7 +272,7 @@ out/work/{lang}/
 - `{output_stem}` is the input filename stem with a trailing `_{lang}` removed, if present.
 - `--out out/en` with `--lang en` → `out/en/` (no double nesting)
 - `--out artifacts` with `--lang pt` → `artifacts/pt/`
-- `build-all` writes `summary.json` at the out root
+- `build-all` writes `summary.json` at the out root. If one language fails, the others are still built; `errors` lists the failed languages and reasons, and the exit code is not 0
 
 ### Translate
 
@@ -619,6 +619,7 @@ Choose the source SRT, source language, one or more targets, and an output folde
 - "Spoken length" in the result is relative to the source. It is estimated from average speaking rates, not measured from audio
 - Translated cues come from the cache. To translate again after changing the length mode, model, glossary or thinking depth, use `--no-cache` (GUI: ignore existing translate caches)
 - Translating an SRT of the same name from another folder does not overwrite the earlier translation: it is saved as `{source_stem}_{id}_{lang}.srt` with a warning
+- Translations that you edited or that have speech settings (`.srtspeak.json`) are never overwritten. A different new translation is saved as `{source_stem}_new_{lang}.srt` with a warning
 - Model default `grok-4.7`; batch_size default 20
 
 ## Exit codes
