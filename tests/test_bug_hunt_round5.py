@@ -277,3 +277,26 @@ def test_gui_locale_targets_and_overlapping_cues(tmp_path: Path) -> None:
     assert first[0] == "翻訳 ['en', 'pt-BR']"
     assert first[1].endswith("2")
     assert start("en")[0] == "Translate []"
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("line x", "<i>line x</i>"),
+        ("00:00:01,900", "00:00:01,800"),
+        ("\n2\n00:00:02,000 --> 00:00:02,900\nline y\n", ""),
+    ],
+)
+def test_other_edits_of_an_older_translation_are_kept(
+    tmp_path: Path, old: str, new: str
+) -> None:
+    source = _write(tmp_path / "a_ja.srt", "x", "y")
+    path = Path(_translate(source)["path"])
+    for record in (tmp_path / "work").rglob("*.written.json"):
+        record.unlink()
+    text = path.read_text(encoding="utf-8")
+    assert old in text
+    edited = text.replace(old, new)
+    path.write_text(edited, encoding="utf-8")
+    assert Path(_translate(source)["path"]).name == "a_ja_new_en.srt"
+    assert path.read_text(encoding="utf-8") == edited

@@ -391,10 +391,11 @@ class _OutputFiles:
     def _digest(text: str) -> str:
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
-    def adopt(self, name: str) -> None:
+    def adopt(self, name: str, source: Sequence[Cue]) -> None:
         """Recognize a file of an older version, which kept no record.
 
-        Call this before translating: it compares the file with the cache.
+        Call this before translating: the file must be exactly the cached
+        translation with the times of *source*, or it may have been edited.
         """
         text = self._read(self._folder / name)
         if text is None or name in self._written:
@@ -402,6 +403,9 @@ class _OutputFiles:
         cache = _load_out_cache(self._cache_path)
         try:
             cues = parse_srt(text, fix_overlap=False)
+            validate_structure_lock(source, cues)
+            if format_srt(cues) != text:  # e.g. <i>, which parsing drops
+                return
         except ValueError:
             return
         for cue in cues:
@@ -1445,7 +1449,7 @@ def run_translate(
             outputs = _OutputFiles(
                 tgt_dir, work_root / _cache_file_token(tgt, out_name)
             )
-            outputs.adopt(first_choice)
+            outputs.adopt(first_choice, src_cues)
             one = _translate_one_target(
                 src_cues=src_cues,
                 cfg=config,
