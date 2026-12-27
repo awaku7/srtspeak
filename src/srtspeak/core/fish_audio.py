@@ -90,12 +90,27 @@ def find_voice_id(text: str) -> str | None:
 
 
 def _raw_voice_id(voice_id: str) -> str:
+    """Return the ID without its prefix; raise when its form is wrong."""
     raw = voice_id.strip().lower().removeprefix(FISH_PREFIX)
     if not _VOICE_ID_RE.fullmatch(raw):
         raise ValueError(
             _("This is not a Fish Audio voice ID: {voice_id}").format(voice_id=voice_id)
         )
     return raw
+
+
+def check_voice_id(voice_id: str) -> None:
+    """Raise when Fish Audio could not have a voice of this ID."""
+    _raw_voice_id(voice_id)
+
+
+def has_only_symbols(text: str) -> bool:
+    """Return True for text such as "♪" or "……".
+
+    Directions are left out: ``[laughing]`` alone makes a sound.
+    """
+    plain = _STYLE_TAG_RE.sub("", text)
+    return "[" not in plain and not any(char.isalnum() for char in plain)
 
 
 def check_model(model: str) -> str:
@@ -193,18 +208,36 @@ def _with_real_sizes(data: bytes) -> bytes:
     return data
 
 
-def _explain(exc: TtsError) -> TtsError:
+def _write_silence(path: Path) -> None:
+    with wave.open(str(path), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(SAMPLE_RATE)
+        out.writeframes(bytes(2 * SAMPLE_RATE // 5))  # 0.2 seconds
+
+
+def _explain(exc: TtsError, *, model: str = "") -> TtsError:
     """Add what to do to errors that the user can solve."""
+    not_found = _("This voice was not found on Fish Audio.")
     hints = {
         401: _("The Fish Audio API key is not accepted. Check FISH_API_KEY."),
         402: _(
-            "Fish Audio has no API credit for this model. Add credit on the Fish "
-            "Audio website, or choose the model s3-pro-free."
+            "Fish Audio refused the free model s3-pro-free. The free offer may have "
+            "ended, or the API key has reached its spending limit. Check your account "
+            "on the Fish Audio website."
+        )
+        if model == FREE_MODEL
+        else _(
+            "Fish Audio has no API credit for this model, or the API key has reached "
+            "its spending limit. Check your account on the Fish Audio website, or "
+            "choose the model s3-pro-free."
         ),
         403: _("This Fish Audio API key may not do this. Check its permissions."),
-        404: _("This voice was not found on Fish Audio."),
+        404: not_found,
     }
     hint = hints.get(exc.status or 0)
+    if exc.status == 400 and "reference not found" in str(exc).lower():
+        hint = not_found
     text = f"Fish Audio: {exc}"
     return TtsError(f"{hint}\n{text}" if hint else text, status=exc.status)
 
@@ -229,16 +262,19 @@ def synthesize_fish_to_file(
         tts_speed=effective_speed(model, tts_speed),
         text_normalization=text_normalization,
     )
+    path = Path(out_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
     try:
         data, status = _http_post_bytes(
             TTS_URL, api_key=api_key, body=body, extra_headers={"model": model}
         )
     except TtsError as exc:
-        raise _explain(exc) from exc
+        if exc.status == 400 and "no speakable content" in str(exc).lower():
+            _write_silence(path)  # the text is only symbols such as "♪"
+            return path
+        raise _explain(exc, model=model) from exc
     if not has_wav_audio(data):
         raise TtsError("Fish Audio returned no usable audio", status=status)
-    path = Path(out_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(_with_real_sizes(data))
     return path
 

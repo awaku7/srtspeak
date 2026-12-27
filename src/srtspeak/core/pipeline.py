@@ -19,8 +19,10 @@ from srtspeak.core.cancel import BuildCancelled, CancellationToken
 from srtspeak.core.ffmpeg_resolve import resolve_ffmpeg
 from srtspeak.core.fish_audio import (
     SAMPLE_RATE as FISH_SAMPLE_RATE,
+    check_voice_id,
     effective_speed,
     estimate_fish_cost_usd,
+    has_only_symbols,
     synthesize_fish_to_file,
     to_fish_text,
 )
@@ -193,12 +195,24 @@ def _synthesize_cue(
 def _split_by_service(
     cues: list[Cue], profiles: dict[int, CueSpeechProfile], voice_id: str
 ) -> tuple[list[Cue], list[Cue]]:
-    """Return the cues read by Grok and those read by Fish Audio."""
+    """Return the cues read by Grok and those read by Fish Audio.
+
+    Raises ValueError for an ID that Fish Audio cannot have.
+    """
     grok: list[Cue] = []
     fish: list[Cue] = []
     for cue in cues:
         voice = effective_voice_id(profiles.get(cue.index), voice_id)
-        (fish if is_fish_voice(voice) else grok).append(cue)
+        if not is_fish_voice(voice):
+            grok.append(cue)
+            continue
+        try:
+            check_voice_id(voice)
+        except ValueError as exc:
+            raise ValueError(
+                _("Cue {number}: {detail}").format(number=cue.index, detail=exc)
+            ) from exc
+        fish.append(cue)
     return grok, fish
 
 
@@ -214,14 +228,24 @@ def _fish_notices(
         effective_tts_speed(profiles.get(cue.index), config.tts_speed)
         for cue in fish_cues
     ]
+    notices = []
+    silent = [cue.index for cue in fish_cues if has_only_symbols(cue.text)]
+    if silent:
+        numbers = ", ".join(map(str, silent[:10])) + (", …" if len(silent) > 10 else "")
+        notices.append(
+            _(
+                "Fish Audio leaves {n} cues silent because they only have symbols "
+                "(cue {numbers})."
+            ).format(n=len(silent), numbers=numbers)
+        )
     if any(effective_speed(config.fish_model, speed) != speed for speed in speeds):
-        return [
+        notices.append(
             _(
                 "The speech speed was not used for Fish Audio voices: the model "
                 "{model} only speaks at the normal speed."
             ).format(model=config.fish_model)
-        ]
-    return []
+        )
+    return notices
 
 
 def required_api_keys(

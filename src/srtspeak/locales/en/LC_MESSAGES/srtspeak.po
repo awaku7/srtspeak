@@ -2149,7 +2149,7 @@ msgstr ""
 msgid "The Fish Audio API key is not accepted. Check FISH_API_KEY."
 msgstr ""
 
-msgid "Fish Audio has no API credit for this model. Add credit on the Fish Audio website, or choose the model s3-pro-free."
+msgid "Fish Audio has no API credit for this model, or the API key has reached its spending limit. Check your account on the Fish Audio website, or choose the model s3-pro-free."
 msgstr ""
 
 msgid "This Fish Audio API key may not do this. Check its permissions."
@@ -2319,4 +2319,11 @@ msgstr ""
 
 #, python-brace-format
 msgid "The sample cannot be downloaded: {error}"
+msgstr ""
+
+msgid "Fish Audio refused the free model s3-pro-free. The free offer may have ended, or the API key has reached its spending limit. Check your account on the Fish Audio website."
+msgstr ""
+
+#, python-brace-format
+msgid "Fish Audio leaves {n} cues silent because they only have symbols (cue {numbers})."
 msgstr ""

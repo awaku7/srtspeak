@@ -5,6 +5,9 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
+import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -36,6 +39,8 @@ from srtspeak.core.srt_parser import Cue, format_srt
 from srtspeak.core.tts_xai import TtsError
 from srtspeak.core.util import wav_duration_ms
 from srtspeak.core.voices import VoiceOption, voice_label
+
+_PYTHONPATH = os.pathsep.join(str(Path(p).resolve()) for p in sys.path if p)
 
 HEX = "802e3bc2b27e49c2995d23ef70e6ac89"
 MINE = f"fish:{HEX}"
@@ -672,3 +677,130 @@ def test_sample_in_use_is_kept(server: FakeServer, tmp_path: Path, monkeypatch) 
     monkeypatch.setattr(Path, "replace", locked)
     path = fetch_sample("https://files.example/1.mp3", directory=tmp_path)
     assert path.read_bytes() == b"other"
+
+
+# ----- found while hunting for bugs -------------------------------------------
+
+
+class StrictServer(FakeServer):
+    """Refuses text without words, as the documentation says."""
+
+    message = b'{"status":400,"message":"Text contains no speakable content."}'
+
+    def __call__(self, request: Any, *, timeout: float) -> Any:
+        text = json.loads(request.data)["text"]
+        if not any(char.isalnum() for char in re.sub("<[^>]*>", "", text)):
+            self.requests.append(request)
+            raise urllib.error.HTTPError(
+                request.full_url, 400, "", {}, io.BytesIO(self.message)
+            )
+        return super().__call__(request, timeout=timeout)
+
+
+@pytest.mark.parametrize("parallel", [1, 2])
+@pytest.mark.parametrize("short_mode", ["pad", "stretch"])
+def test_cues_of_symbols_are_silent(
+    tmp_path: Path, monkeypatch, parallel: int, short_mode: str
+) -> None:
+    server = StrictServer()
+    monkeypatch.setattr(tts_xai, "_urlopen", server)
+    config = _config(tmp_path, parallel_requests=parallel, short_mode=short_mode)
+    cues = [Cue(1, 0, 1000, "はい"), Cue(2, 1000, 2000, "♪"), Cue(3, 2000, 3000, "……")]
+    config.srt_path.write_text(format_srt(cues), encoding="utf-8")
+    save_speech_profiles(config.srt_path, {2: CueSpeechProfile(style="soft")})
+    report = pipeline.run_build(config, api_key="", fish_api_key="k")
+    assert report["status"] == "ok"
+    assert report["processed_count"] == 3
+    assert "2 cues silent" in report["notices"][0]
+    assert "(cue 2, 3)" in report["notices"][0]
+    with wave.open(report["track_path"]) as track:
+        track.readframes(track.getframerate())
+        assert not any(track.readframes(track.getnframes()))
+    # The result is known, so it is not asked for again.
+    asked = len(server.requests)
+    pipeline.run_build(config, api_key="", fish_api_key="k")
+    assert len(server.requests) == asked
+
+
+def test_other_refusals_still_stop(server: FakeServer, tmp_path: Path) -> None:
+    server.status = 400
+    with pytest.raises(TtsError):
+        _speak(tmp_path / "a.wav")
+    assert not (tmp_path / "a.wav").exists()
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("♪", True), ("<soft>……</soft>", True), ("[laughing]", False), ("ー", False), ("5", False)],
+)
+def test_only_symbols(text: str, expected: bool) -> None:
+    assert fish_audio.has_only_symbols(text) is expected
+
+
+def test_wrong_voice_id_stops_before_paid_requests(
+    server: FakeServer, tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.setattr(pipeline, "apply_ja_yomi", lambda *_a, **_k: pytest.fail("paid"))
+    config = _config(tmp_path, voice_id="leo")
+    save_speech_profiles(config.srt_path, {2: CueSpeechProfile(voice_id="fish:abc")})
+    with pytest.raises(ValueError, match="Cue 2: .*fish:abc"):
+        pipeline.run_build(config, api_key="k", fish_api_key="k")
+    with pytest.raises(ValueError, match="Cue 2"):
+        pipeline.dry_run_build(config)
+    assert server.requests == []
+
+
+def test_messages_fit_the_situation(server: FakeServer, tmp_path: Path, monkeypatch) -> None:
+    server.status = 402
+    with pytest.raises(TtsError, match="refused the free model"):
+        _speak(tmp_path / "a.wav", model="s3-pro-free")
+    monkeypatch.setattr(StrictServer, "message", b'{"message":"Reference not found"}')
+    monkeypatch.setattr(tts_xai, "_urlopen", StrictServer())
+    with pytest.raises(TtsError, match="voice was not found"):
+        _speak(tmp_path / "a.wav", text="♪")
+
+
+def test_public_text_is_not_markup(search) -> None:
+    item = {**_public(1), "description": "<b>soft</b>"}
+    search._append(fish_audio._found_voice(item))
+    assert search.table.item(0, 0).toolTip() == "<p>&lt;b&gt;soft&lt;/b&gt;</p>"
+
+
+def test_a_lost_voice_never_becomes_another_fish_voice(tmp_path: Path) -> None:
+    pytest.importorskip("PySide6.QtWidgets")
+    script = """
+import json, os, sys
+from pathlib import Path
+from PySide6.QtWidgets import QApplication, QMainWindow
+import srtspeak.gui.app as app_module
+ids = ["1" * 32, "2" * 32]
+def write(*names):
+    voices = [{"id": i, "name": "v"} for i in names]
+    Path("fish_voices.json").write_text(json.dumps({"voices": voices}))
+write(*ids)
+def run():
+    app = QApplication.instance()
+    w = next(x for x in app.topLevelWidgets() if isinstance(x, QMainWindow))
+    seen = []
+    w.voice_gender_combo.setCurrentIndex(2)
+    seen.append(w.voice_combo.currentData())
+    w.voice_gender_combo.setCurrentIndex(0)
+    w.voice_combo.setCurrentIndex(w.voice_combo.findData("fish:" + ids[1]))
+    write(ids[0])
+    w._refresh_voice_options()
+    seen.append(w.voice_combo.currentData())
+    print(json.dumps(seen))
+    sys.stdout.flush()
+    os._exit(0)
+QApplication.exec = staticmethod(run)
+app_module.main()
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        cwd=tmp_path,
+        env={**os.environ, "QT_QPA_PLATFORM": "offscreen", "PYTHONPATH": _PYTHONPATH},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert json.loads(result.stdout.splitlines()[-1]) == ["eve", "leo"], result.stderr
