@@ -1440,3 +1440,235 @@ msgstr ""
 msgid "Operation was cancelled."
 msgstr ""
 
+msgid "Normal"
+msgstr ""
+
+msgid "Soft <soft>"
+msgstr ""
+
+msgid "Whisper <whisper>"
+msgstr ""
+
+msgid "Loud <loud>"
+msgstr ""
+
+msgid "Build intensity <build-intensity>"
+msgstr ""
+
+msgid "Decrease intensity <decrease-intensity>"
+msgstr ""
+
+msgid "Higher pitch <higher-pitch>"
+msgstr ""
+
+msgid "Lower pitch <lower-pitch>"
+msgstr ""
+
+msgid "Slow <slow>"
+msgstr ""
+
+msgid "Fast <fast>"
+msgstr ""
+
+msgid "Sing-song <sing-song>"
+msgstr ""
+
+msgid "Singing <singing>"
+msgstr ""
+
+msgid "Emphasis <emphasis>"
+msgstr ""
+
+msgid "Edit subtitle text and timing. The settings below for Grok speech are not shown in subtitles; they are saved in a .srtspeak.json file next to the SRT.\nTTS text accepts tags such as [pause] and [laugh]."
+msgstr ""
+
+msgid "Use Ctrl / Shift to select several cues."
+msgstr ""
+
+msgid "Start time"
+msgstr ""
+
+msgid "End time"
+msgstr ""
+
+msgid "Text shown as the subtitle"
+msgstr ""
+
+msgid "Subtitle text"
+msgstr ""
+
+msgid "Leave empty to use the subtitle text. Example: <whisper>It is a secret.</whisper> [pause]"
+msgstr ""
+
+msgid "TTS text (optional)"
+msgstr ""
+
+msgid "Delivery style"
+msgstr ""
+
+msgid "Override speed for this cue only"
+msgstr ""
+
+msgid "Speed"
+msgstr ""
+
+msgid "Apply to selected cues"
+msgstr ""
+
+msgid "Delete selected cues"
+msgstr ""
+
+msgid "Save edited SRT"
+msgstr ""
+
+msgid "Set style for selected cues"
+msgstr ""
+
+msgid "Add cue after current"
+msgstr ""
+
+msgid "Overwrite"
+msgstr ""
+
+msgid "Save SRT as…"
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "Select the cues to apply the style to."
+msgstr ""
+
+msgid "Select the cues to delete."
+msgstr ""
+
+msgid "Delete cues"
+msgstr ""
+
+#, python-brace-format
+msgid "{n} cues start before an earlier cue ends (cue {numbers}). A build delays their start, or fails if a cue lies entirely within an earlier one."
+msgstr ""
+
+msgid "An SRT needs at least one cue."
+msgstr ""
+
+msgid "Cue numbers will be renumbered from 1. Speech styles can no longer be copied to translated SRTs that keep the old numbers."
+msgstr ""
+
+msgid "Cannot overwrite"
+msgstr ""
+
+msgid "The original SRT was not found. Use “Save SRT as…” instead."
+msgstr ""
+
+#, python-brace-format
+msgid "This overwrites the SRT and its speech settings.\n{path}"
+msgstr ""
+
+msgid "Overwrite SRT"
+msgstr ""
+
+#, python-brace-format
+msgid "This file already exists and will be replaced.\n{path}"
+msgstr ""
+
+msgid "Unsaved changes"
+msgstr ""
+
+msgid "Save the changes before closing?"
+msgstr ""
+
+#, python-brace-format
+msgid "Cue {number}: {detail}"
+msgstr ""
+
+#, python-brace-format
+msgid "SRT editor / Grok speech — {name}"
+msgstr ""
+
+#, python-brace-format
+msgid "Cue {number} of {total}"
+msgstr ""
+
+#, python-brace-format
+msgid "Applied the style to {n} cues."
+msgstr ""
+
+msgid "Cannot add a cue"
+msgstr ""
+
+#, python-brace-format
+msgid "the start time is not valid ({detail})"
+msgstr ""
+
+#, python-brace-format
+msgid "the end time is not valid ({detail})"
+msgstr ""
+
+msgid "the end time must be after the start time."
+msgstr ""
+
+msgid "it starts before the previous cue starts."
+msgstr ""
+
+msgid "it lies entirely within an earlier cue."
+msgstr ""
+
+msgid "the subtitle text is empty."
+msgstr ""
+
+msgid "the subtitle text cannot contain a blank line."
+msgstr ""
+
+msgid "Cannot save the SRT"
+msgstr ""
+
+msgid "Continue?"
+msgstr ""
+
+msgid "SRT save error"
+msgstr ""
+
+#, python-brace-format
+msgid "Saved: {path}"
+msgstr ""
+
+msgid "Save SRT as"
+msgstr ""
+
+msgid "(no text)"
+msgstr ""
+
+#, python-brace-format
+msgid "Added cue {number}, but there is no free time before the next cue. Adjust the times."
+msgstr ""
+
+#, python-brace-format
+msgid "Delete the {n} selected cues?"
+msgstr ""
+
+#, python-brace-format
+msgid "The character encoding changes from {encoding} to UTF-8."
+msgstr ""
+
+msgid "SRT editor"
+msgstr ""
+
+msgid "Change / Override"
+msgstr ""
+
+msgid "Type an API key to override the current key"
+msgstr ""
+
+msgid "API key ready — use Change / Override to replace"
+msgstr ""
+
+msgid "Select the SRT file to edit first."
+msgstr ""
+
+msgid "This SRT was changed after its speech settings were saved.\n\nYes: keep the settings, matched by cue number\nNo: discard the settings\n\nIf cues were added or removed, check the settings after opening."
+msgstr ""
+
+#, python-brace-format
+msgid "The speech settings cannot be read. Discard them and start over?\n\n{e}"
+msgstr ""

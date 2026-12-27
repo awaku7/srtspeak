@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from PySide6.QtWidgets import (
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
+    QListWidgetItem,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
@@ -26,8 +28,9 @@ from srtspeak.core.speech_profiles import (
     MAX_TTS_SPEED,
     MIN_TTS_SPEED,
     CueSpeechProfile,
-    save_speech_profiles,
+    save_srt_with_profiles,
 )
+from srtspeak.core.speech_tags import strip_tags
 from srtspeak.core.srt_parser import (
     Cue,
     SrtParseError,
@@ -36,22 +39,43 @@ from srtspeak.core.srt_parser import (
     parse_srt,
     parse_timestamp_ms,
 )
+from srtspeak.i18n import _
+
+NEW_CUE_MS = 2_000
+_UTF8_NAMES = {"utf-8", "utf-8-sig"}
+_BLANK_LINE_RE = re.compile(r"\n[ \t\u3000]*\n")
+
+
+def N_(message: str) -> str:
+    """Mark message for gettext extraction (no runtime translation)."""
+    return message
+
 
 STYLE_OPTIONS = (
-    ("通常", ""),
-    ("柔らかく <soft>", "soft"),
-    ("ささやく <whisper>", "whisper"),
-    ("大きく <loud>", "loud"),
-    ("強さを増す <build-intensity>", "build-intensity"),
-    ("強さを抑える <decrease-intensity>", "decrease-intensity"),
-    ("高い声 <higher-pitch>", "higher-pitch"),
-    ("低い声 <lower-pitch>", "lower-pitch"),
-    ("ゆっくり <slow>", "slow"),
-    ("速く <fast>", "fast"),
-    ("歌うように <sing-song>", "sing-song"),
-    ("歌う <singing>", "singing"),
-    ("強調 <emphasis>", "emphasis"),
+    (N_("Normal"), ""),
+    (N_("Soft <soft>"), "soft"),
+    (N_("Whisper <whisper>"), "whisper"),
+    (N_("Loud <loud>"), "loud"),
+    (N_("Build intensity <build-intensity>"), "build-intensity"),
+    (N_("Decrease intensity <decrease-intensity>"), "decrease-intensity"),
+    (N_("Higher pitch <higher-pitch>"), "higher-pitch"),
+    (N_("Lower pitch <lower-pitch>"), "lower-pitch"),
+    (N_("Slow <slow>"), "slow"),
+    (N_("Fast <fast>"), "fast"),
+    (N_("Sing-song <sing-song>"), "sing-song"),
+    (N_("Singing <singing>"), "singing"),
+    (N_("Emphasis <emphasis>"), "emphasis"),
 )
+
+
+class CueInputError(ValueError):
+    """Invalid input in one row; ``row`` lets the editor jump to it."""
+
+    def __init__(self, row: int, detail: str) -> None:
+        super().__init__(
+            _("Cue {number}: {detail}").format(number=row + 1, detail=detail)
+        )
+        self.row = row
 
 
 class SrtEditorDialog(QDialog):
@@ -63,31 +87,39 @@ class SrtEditorDialog(QDialog):
         cues: list[Cue],
         profiles: dict[int, CueSpeechProfile],
         parent: QWidget | None = None,
+        *,
+        encoding: str = "utf-8",
     ) -> None:
         super().__init__(parent)
         self.srt_path = Path(srt_path)
         self.saved_path: Path | None = None
-        self._rows: list[dict[str, object]] = [
-            {
-                "start": format_timestamp_ms(cue.start_ms),
-                "end": format_timestamp_ms(cue.end_ms),
-                "text": cue.text,
-                "tts_text": profiles.get(cue.index, CueSpeechProfile()).tts_text or "",
-                "style": profiles.get(cue.index, CueSpeechProfile()).style or "",
-                "speed": profiles.get(cue.index, CueSpeechProfile()).speed,
-            }
-            for cue in cues
-        ]
+        self._encoding = encoding
+        self._rows: list[dict[str, object]] = []
+        for cue in sorted(cues, key=lambda c: (c.start_ms, c.index)):
+            profile = profiles.get(cue.index, CueSpeechProfile())
+            self._rows.append(
+                {
+                    "index": cue.index,
+                    "start": format_timestamp_ms(cue.start_ms),
+                    "end": format_timestamp_ms(cue.end_ms),
+                    "text": cue.text,
+                    "tts_text": (profile.tts_text or "").strip(),
+                    "style": profile.style or "",
+                    "speed": profile.speed,
+                }
+            )
+        self._saved_rows = self._snapshot()
         self._active_row: int | None = None
-        self.setWindowTitle("SRT編集・Grok音声表現")
+        self._refresh_title()
         self.setMinimumSize(820, 600)
 
         root = QVBoxLayout(self)
         help_label = QLabel(
-            "字幕本文と時間を編集できます。Grok向けの音声指示は字幕に表示されず、"
-            "同名の .srtspeak.json に保存されます。\n"
-            "TTS本文には [pause] / [laugh]、スタイルには soft・whisper・"
-            "higher-pitch・lower-pitch などを指定できます。"
+            _(
+                "Edit subtitle text and timing. The settings below for Grok speech are "
+                "not shown in subtitles; they are saved in a .srtspeak.json file next "
+                "to the SRT.\nTTS text accepts tags such as [pause] and [laugh]."
+            )
         )
         help_label.setWordWrap(True)
         root.addWidget(help_label)
@@ -96,7 +128,7 @@ class SrtEditorDialog(QDialog):
         self.cue_list = QListWidget()
         self.cue_list.setMinimumWidth(250)
         self.cue_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
-        self.cue_list.setToolTip("Ctrl / Shift を使って複数の字幕を選択できます。")
+        self.cue_list.setToolTip(_("Use Ctrl / Shift to select several cues."))
         self.cue_list.currentRowChanged.connect(self._select_row)
         body.addWidget(self.cue_list)
 
@@ -105,28 +137,29 @@ class SrtEditorDialog(QDialog):
         self.start_edit.setPlaceholderText("HH:MM:SS,mmm")
         self.end_edit = QLineEdit()
         self.end_edit.setPlaceholderText("HH:MM:SS,mmm")
-        form.addRow("開始時刻", self.start_edit)
-        form.addRow("終了時刻", self.end_edit)
+        form.addRow(_("Start time"), self.start_edit)
+        form.addRow(_("End time"), self.end_edit)
 
         self.caption_edit = QPlainTextEdit()
-        self.caption_edit.setPlaceholderText("字幕として表示する本文")
+        self.caption_edit.setPlaceholderText(_("Text shown as the subtitle"))
         self.caption_edit.setMinimumHeight(110)
-        form.addRow("字幕本文", self.caption_edit)
+        form.addRow(_("Subtitle text"), self.caption_edit)
 
         self.tts_text_edit = QPlainTextEdit()
         self.tts_text_edit.setPlaceholderText(
-            "空欄なら字幕本文を使用。例: <whisper>内緒だよ。</whisper> [pause]"
+            _(
+                "Leave empty to use the subtitle text. "
+                "Example: <whisper>It is a secret.</whisper> [pause]"
+            )
         )
         self.tts_text_edit.setMinimumHeight(100)
-        form.addRow("TTS本文（任意）", self.tts_text_edit)
+        form.addRow(_("TTS text (optional)"), self.tts_text_edit)
 
-        self.style_combo = QComboBox()
-        for label, tag in STYLE_OPTIONS:
-            self.style_combo.addItem(label, tag)
-        form.addRow("抑揚・スタイル", self.style_combo)
+        self.style_combo = self._create_style_combo()
+        form.addRow(_("Delivery style"), self.style_combo)
 
         speed_row = QHBoxLayout()
-        self.speed_override = QCheckBox("この字幕だけ話速を上書き")
+        self.speed_override = QCheckBox(_("Override speed for this cue only"))
         self.speed_spin = QDoubleSpinBox()
         self.speed_spin.setRange(MIN_TTS_SPEED, MAX_TTS_SPEED)
         self.speed_spin.setDecimals(2)
@@ -140,18 +173,17 @@ class SrtEditorDialog(QDialog):
         speed_row.addStretch(1)
         speed_widget = QWidget()
         speed_widget.setLayout(speed_row)
-        form.addRow("話速", speed_widget)
+        form.addRow(_("Speed"), speed_widget)
 
         body.addLayout(form, 1)
         root.addLayout(body, 1)
 
         bulk_row = QHBoxLayout()
-        bulk_row.addWidget(QLabel("選択字幕に一括設定"))
-        self.bulk_style_combo = QComboBox()
-        for label, tag in STYLE_OPTIONS:
-            self.bulk_style_combo.addItem(label, tag)
-        self.bulk_style_btn = QPushButton("選択字幕へ適用")
-        self.bulk_style_btn.clicked.connect(self._apply_bulk_style)
+        bulk_row.addWidget(QLabel(_("Set style for selected cues")))
+        self.bulk_style_combo = self._create_style_combo()
+        self.bulk_style_btn = self._create_button(
+            _("Apply to selected cues"), self._apply_bulk_style
+        )
         bulk_row.addWidget(self.bulk_style_combo, 1)
         bulk_row.addWidget(self.bulk_style_btn)
         root.addLayout(bulk_row)
@@ -161,29 +193,43 @@ class SrtEditorDialog(QDialog):
         root.addWidget(self.status_label)
 
         actions = QHBoxLayout()
-        add_btn = QPushButton("字幕を追加")
-        add_btn.clicked.connect(self._add_cue)
-        self.delete_btn = QPushButton("選択字幕を削除")
-        self.delete_btn.clicked.connect(self._delete_cue)
-        save_btn = QPushButton("別名でSRT保存")
-        save_btn.clicked.connect(self._save_as)
-        close_btn = QPushButton("閉じる")
-        close_btn.clicked.connect(self.reject)
-        actions.addWidget(add_btn)
+        actions.addWidget(
+            self._create_button(_("Add cue after current"), self._add_cue)
+        )
+        self.delete_btn = self._create_button(
+            _("Delete selected cues"), self._delete_cues
+        )
         actions.addWidget(self.delete_btn)
         actions.addStretch(1)
-        overwrite_btn = QPushButton("上書き保存")
-        overwrite_btn.clicked.connect(self._overwrite)
-        actions.addWidget(overwrite_btn)
-        actions.addWidget(save_btn)
-        actions.addWidget(close_btn)
+        actions.addWidget(self._create_button(_("Overwrite"), self._overwrite))
+        actions.addWidget(self._create_button(_("Save SRT as…"), self._save_as))
+        actions.addWidget(self._create_button(_("Close"), self.reject))
         root.addLayout(actions)
 
-        self._refresh_cue_list()
-        if self._rows:
-            self.cue_list.setCurrentRow(0)
-        else:
-            self._set_fields_enabled(False)
+        self._refresh_cue_list(0)
+        overlaps = self._overlapping_rows()
+        if overlaps:
+            self.status_label.setText(self._overlap_message(overlaps))
+
+    # ----- widget helpers ---------------------------------------------------
+
+    def _create_button(self, text: str, handler) -> QPushButton:
+        button = QPushButton(text)
+        # Otherwise Enter in a time field clicks the first button of the dialog.
+        button.setAutoDefault(False)
+        button.clicked.connect(lambda *_args: handler())
+        return button
+
+    def _create_style_combo(self) -> QComboBox:
+        combo = QComboBox()
+        for label, tag in STYLE_OPTIONS:
+            combo.addItem(_(label), tag)
+        return combo
+
+    def _refresh_title(self) -> None:
+        self.setWindowTitle(
+            _("SRT editor / Grok speech — {name}").format(name=self.srt_path.name)
+        )
 
     def _set_fields_enabled(self, enabled: bool) -> None:
         for widget in (
@@ -198,23 +244,38 @@ class SrtEditorDialog(QDialog):
             widget.setEnabled(enabled)
         self.speed_spin.setEnabled(enabled and self.speed_override.isChecked())
 
+    # ----- row state --------------------------------------------------------
+
+    def _snapshot(self) -> list[dict[str, object]]:
+        return [dict(row) for row in self._rows]
+
+    def _has_unsaved_changes(self) -> bool:
+        self._store_current()
+        return self._rows != self._saved_rows
+
     def _store_current(self) -> None:
         row = self._active_row
         if row is None or not 0 <= row < len(self._rows):
             return
-        self._rows[row] = {
-            "start": self.start_edit.text().strip(),
-            "end": self.end_edit.text().strip(),
-            "text": self.caption_edit.toPlainText().strip(),
-            "tts_text": self.tts_text_edit.toPlainText().strip(),
-            "style": str(self.style_combo.currentData() or ""),
-            "speed": self.speed_spin.value() if self.speed_override.isChecked() else None,
-        }
+        data = self._rows[row]
+        speed = self.speed_spin.value() if self.speed_override.isChecked() else None
+        previous = data["speed"]
+        if speed is not None and previous is not None:
+            # The spin box shows two decimals; do not round an untouched value.
+            if round(float(previous), 2) == round(speed, 2):
+                speed = previous
+        data.update(
+            start=self.start_edit.text().strip(),
+            end=self.end_edit.text().strip(),
+            text=self.caption_edit.toPlainText().strip(),
+            tts_text=self.tts_text_edit.toPlainText().strip(),
+            style=str(self.style_combo.currentData() or ""),
+            speed=speed,
+        )
         self._update_list_item(row)
 
     def _select_row(self, row: int) -> None:
-        if self._active_row is not None:
-            self._store_current()
+        self._store_current()
         if row < 0 or row >= len(self._rows):
             self._active_row = None
             self._set_fields_enabled(False)
@@ -231,23 +292,30 @@ class SrtEditorDialog(QDialog):
         self.speed_override.setChecked(speed is not None)
         self.speed_spin.setValue(float(speed) if speed is not None else 1.0)
         self._set_fields_enabled(True)
-        self.status_label.setText(f"字幕 {row + 1} / {len(self._rows)}")
+        self.status_label.setText(
+            _("Cue {number} of {total}").format(number=row + 1, total=len(self._rows))
+        )
 
-    def _refresh_cue_list(self) -> None:
-        current = self.cue_list.currentRow()
+    def _refresh_cue_list(self, select: int) -> None:
+        """Rebuild the list from ``_rows`` and select one row.
+
+        Callers store the fields first: ``_active_row`` is stale after a change.
+        """
+        self._active_row = None
         self.cue_list.blockSignals(True)
         self.cue_list.clear()
         for row in range(len(self._rows)):
-            from PySide6.QtWidgets import QListWidgetItem
-
             self.cue_list.addItem(QListWidgetItem(""))
             self._update_list_item(row)
         self.cue_list.blockSignals(False)
         if self._rows:
-            self.cue_list.setCurrentRow(min(max(current, 0), len(self._rows) - 1))
-        else:
-            self._active_row = None
-            self._set_fields_enabled(False)
+            self.cue_list.setCurrentRow(min(max(select, 0), len(self._rows) - 1))
+            return
+        for edit in (self.start_edit, self.end_edit):
+            edit.setText("")
+        for edit in (self.caption_edit, self.tts_text_edit):
+            edit.setPlainText("")
+        self._set_fields_enabled(False)
 
     def _update_list_item(self, row: int) -> None:
         if not 0 <= row < self.cue_list.count() or row >= len(self._rows):
@@ -257,93 +325,222 @@ class SrtEditorDialog(QDialog):
         if len(preview) > 42:
             preview = preview[:39] + "..."
         self.cue_list.item(row).setText(
-            f"{row + 1:04d}  {data['start']}  {preview or '(本文なし)'}"
+            f"{row + 1:04d}  {data['start']}  {preview or _('(no text)')}"
         )
 
+    def _selected_rows(self) -> list[int]:
+        return sorted(self.cue_list.row(item) for item in self.cue_list.selectedItems())
+
+    # ----- editing actions --------------------------------------------------
+
     def _apply_bulk_style(self) -> None:
-        selected_rows = sorted(
-            self.cue_list.row(item) for item in self.cue_list.selectedItems()
-        )
+        selected_rows = self._selected_rows()
         if not selected_rows:
-            self.status_label.setText("スタイルを適用する字幕を選択してください。")
+            self.status_label.setText(_("Select the cues to apply the style to."))
             return
         self._store_current()
         style = str(self.bulk_style_combo.currentData() or "")
         for row in selected_rows:
             self._rows[row]["style"] = style
-            self._update_list_item(row)
         if self._active_row in selected_rows:
             style_index = self.style_combo.findData(style)
             self.style_combo.setCurrentIndex(max(style_index, 0))
-        self.status_label.setText(f"{len(selected_rows)} 件の字幕にスタイルを適用しました。")
+        self.status_label.setText(
+            _("Applied the style to {n} cues.").format(n=len(selected_rows))
+        )
 
     def _add_cue(self) -> None:
+        """Insert after the current cue, using the free time before the next one."""
         self._store_current()
+        row = self._active_row
+        position = len(self._rows) if row is None else row + 1
         start_ms = 0
-        if self._rows:
-            try:
-                start_ms = parse_timestamp_ms(str(self._rows[-1]["end"]))
-            except ValueError:
-                start_ms = 0
-        self._rows.append(
+        next_start_ms: int | None = None
+        try:
+            if position > 0:
+                start_ms = self._time_ms(position - 1, "end")
+            if position < len(self._rows):
+                next_start_ms = self._time_ms(position, "start")
+        except CueInputError as exc:
+            self._show_input_error(_("Cannot add a cue"), exc)
+            return
+        end_ms = start_ms + NEW_CUE_MS
+        has_room = next_start_ms is None or next_start_ms > start_ms
+        if next_start_ms is not None and has_room:
+            end_ms = min(end_ms, next_start_ms)
+        self._rows.insert(
+            position,
             {
+                "index": None,
                 "start": format_timestamp_ms(start_ms),
-                "end": format_timestamp_ms(start_ms + 2_000),
+                "end": format_timestamp_ms(end_ms),
                 "text": "",
                 "tts_text": "",
                 "style": "",
                 "speed": None,
-            }
+            },
         )
-        self._active_row = None
-        self._refresh_cue_list()
-        self.cue_list.setCurrentRow(len(self._rows) - 1)
+        self._refresh_cue_list(position)
         self.caption_edit.setFocus()
+        if not has_room:
+            self.status_label.setText(
+                _(
+                    "Added cue {number}, but there is no free time before the next "
+                    "cue. Adjust the times."
+                ).format(number=position + 1)
+            )
 
-    def _delete_cue(self) -> None:
-        row = self.cue_list.currentRow()
-        if row < 0:
+    def _delete_cues(self) -> None:
+        selected_rows = self._selected_rows()
+        if not selected_rows:
+            self.status_label.setText(_("Select the cues to delete."))
             return
+        if len(selected_rows) > 1:
+            buttons = QMessageBox.StandardButton
+            answer = QMessageBox.question(
+                self,
+                _("Delete cues"),
+                _("Delete the {n} selected cues?").format(n=len(selected_rows)),
+                buttons.Yes | buttons.No,
+                buttons.No,
+            )
+            if answer != buttons.Yes:
+                return
         self._store_current()
-        del self._rows[row]
-        self._active_row = None
-        self._refresh_cue_list()
-        if self._rows:
-            self.cue_list.setCurrentRow(min(row, len(self._rows) - 1))
+        for row in reversed(selected_rows):
+            del self._rows[row]
+        self._refresh_cue_list(selected_rows[0])
+
+    # ----- validation -------------------------------------------------------
+
+    def _time_ms(self, row: int, field: str) -> int:
+        value = str(self._rows[row][field])
+        try:
+            return parse_timestamp_ms(value)
+        except SrtParseError as exc:
+            detail = (
+                _("the start time is not valid ({detail})")
+                if field == "start"
+                else _("the end time is not valid ({detail})")
+            )
+            raise CueInputError(row, detail.format(detail=exc.issues[0])) from exc
+
+    def _overlapping_rows(self) -> list[int]:
+        """Return rows that start before an earlier cue ends."""
+        overlaps: list[int] = []
+        latest_end = -1
+        for row in range(len(self._rows)):
+            if self._time_ms(row, "start") < latest_end:
+                overlaps.append(row)
+            latest_end = max(latest_end, self._time_ms(row, "end"))
+        return overlaps
+
+    def _overlap_message(self, rows: list[int]) -> str:
+        numbers = ", ".join(str(row + 1) for row in rows[:10])
+        if len(rows) > 10:
+            numbers += ", …"
+        return _(
+            "{n} cues start before an earlier cue ends (cue {numbers}). A build "
+            "delays their start, or fails if a cue lies entirely within an earlier one."
+        ).format(n=len(rows), numbers=numbers)
 
     def _collect(self) -> tuple[list[Cue], dict[int, CueSpeechProfile]]:
         self._store_current()
         if not self._rows:
-            raise ValueError("SRTに最低1件の字幕が必要です。")
+            raise ValueError(_("An SRT needs at least one cue."))
         cues: list[Cue] = []
         profiles: dict[int, CueSpeechProfile] = {}
-        previous_end = -1
-        for index, data in enumerate(self._rows, 1):
-            start_ms = parse_timestamp_ms(str(data["start"]))
-            end_ms = parse_timestamp_ms(str(data["end"]))
+        previous_start = -1
+        latest_end = -1
+        for row, data in enumerate(self._rows):
+            start_ms = self._time_ms(row, "start")
+            end_ms = self._time_ms(row, "end")
             text = str(data["text"]).strip()
             if end_ms <= start_ms:
-                raise ValueError(f"字幕 {index}: 終了時刻は開始時刻より後にしてください。")
-            if start_ms < previous_end:
-                raise ValueError(f"字幕 {index}: 前の字幕と時間が重なっています。")
-            if not text:
-                raise ValueError(f"字幕 {index}: 本文が空です。")
-            cue = Cue(index=index, start_ms=start_ms, end_ms=end_ms, text=text)
-            cues.append(cue)
-            previous_end = end_ms
+                raise CueInputError(row, _("the end time must be after the start time."))
+            if start_ms < previous_start:
+                raise CueInputError(row, _("it starts before the previous cue starts."))
+            if end_ms <= latest_end:
+                # A partial overlap can be shifted by the build; this one cannot.
+                raise CueInputError(row, _("it lies entirely within an earlier cue."))
+            if not strip_tags(text, keep_speech_tags=False).strip():
+                raise CueInputError(row, _("the subtitle text is empty."))
+            if _BLANK_LINE_RE.search(text):
+                raise CueInputError(
+                    row, _("the subtitle text cannot contain a blank line.")
+                )
+            previous_start = start_ms
+            latest_end = end_ms
+            index = row + 1
+            cues.append(Cue(index=index, start_ms=start_ms, end_ms=end_ms, text=text))
 
             profile = CueSpeechProfile(
                 tts_text=str(data["tts_text"]).strip() or None,
                 style=str(data["style"]) or None,
                 speed=float(data["speed"]) if data["speed"] is not None else None,
             )
-            profile.validate()
+            try:
+                profile.validate()
+            except ValueError as exc:
+                raise CueInputError(row, str(exc)) from exc
             if not profile.is_empty:
                 profiles[index] = profile
 
-        # Run the same syntax/text validation as normal builds without shifting edited timings.
+        # Run the same validation as normal builds without shifting edited timings.
         parse_srt(format_srt(cues), fix_overlap=False)
         return cues, profiles
+
+    # ----- saving -----------------------------------------------------------
+
+    def _show_input_error(self, title: str, exc: Exception) -> None:
+        row = getattr(exc, "row", None)
+        if row is not None:
+            self.cue_list.setCurrentRow(row)
+        self.status_label.setText(str(exc))
+        QMessageBox.warning(self, title, str(exc))
+
+    def _collect_or_warn(
+        self,
+    ) -> tuple[list[Cue], dict[int, CueSpeechProfile]] | None:
+        try:
+            return self._collect()
+        except ValueError as exc:
+            self._show_input_error(_("Cannot save the SRT"), exc)
+            return None
+
+    def _save_notes(self) -> list[str]:
+        """Side effects of saving that the user should know in advance."""
+        notes: list[str] = []
+        overlaps = self._overlapping_rows()
+        if overlaps:
+            notes.append(self._overlap_message(overlaps))
+        if any(
+            data["index"] not in (None, row + 1) for row, data in enumerate(self._rows)
+        ):
+            notes.append(
+                _(
+                    "Cue numbers will be renumbered from 1. Speech styles can no "
+                    "longer be copied to translated SRTs that keep the old numbers."
+                )
+            )
+        if self._encoding not in _UTF8_NAMES:
+            notes.append(
+                _("The character encoding changes from {encoding} to UTF-8.").format(
+                    encoding=self._encoding
+                )
+            )
+        return notes
+
+    def _confirm(self, title: str, parts: list[str]) -> bool:
+        buttons = QMessageBox.StandardButton
+        answer = QMessageBox.question(
+            self,
+            title,
+            "\n\n".join([*parts, _("Continue?")]),
+            buttons.Yes | buttons.No,
+            buttons.No,
+        )
+        return answer == buttons.Yes
 
     def _write_output(
         self,
@@ -351,62 +548,82 @@ class SrtEditorDialog(QDialog):
         cues: list[Cue],
         profiles: dict[int, CueSpeechProfile],
     ) -> bool:
-        serialized = format_srt(cues)
-        tmp = target.with_name(target.name + ".tmp")
         try:
-            target.parent.mkdir(parents=True, exist_ok=True)
-            tmp.write_text(serialized, encoding="utf-8", newline="\n")
-            tmp.replace(target)
-            save_speech_profiles(target, profiles)
+            save_srt_with_profiles(target, format_srt(cues), profiles)
         except (OSError, ValueError) as exc:
-            tmp.unlink(missing_ok=True)
-            QMessageBox.critical(self, "SRT保存エラー", str(exc))
+            QMessageBox.critical(self, _("SRT save error"), str(exc))
             return False
+        self.srt_path = target
         self.saved_path = target
-        self.accept()
+        self._encoding = "utf-8"
+        for row, data in enumerate(self._rows):
+            data["index"] = row + 1
+        self._saved_rows = self._snapshot()
+        self._refresh_title()
+        self.status_label.setText(_("Saved: {path}").format(path=target))
         return True
 
-    def _overwrite(self) -> None:
-        try:
-            cues, profiles = self._collect()
-        except (ValueError, SrtParseError) as exc:
-            QMessageBox.warning(self, "SRTを保存できません", str(exc))
-            return
+    def _overwrite(self) -> bool:
+        collected = self._collect_or_warn()
+        if collected is None:
+            return False
         if not self.srt_path.is_file():
             QMessageBox.warning(
                 self,
-                "上書き保存できません",
-                "元のSRTが見つかりません。『別名でSRT保存』を使ってください。",
+                _("Cannot overwrite"),
+                _("The original SRT was not found. Use “Save SRT as…” instead."),
             )
-            return
-        answer = QMessageBox.question(
-            self,
-            "SRTを上書き保存",
-            f"元のSRTと音声設定を上書きします。\n{self.srt_path}\n\n続行しますか？",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
+            return False
+        message = _("This overwrites the SRT and its speech settings.\n{path}").format(
+            path=self.srt_path
         )
-        if answer != QMessageBox.StandardButton.Yes:
-            return
-        self._write_output(self.srt_path, cues, profiles)
+        if not self._confirm(_("Overwrite SRT"), [message, *self._save_notes()]):
+            return False
+        return self._write_output(self.srt_path, *collected)
 
-    def _save_as(self) -> None:
-        try:
-            cues, profiles = self._collect()
-        except (ValueError, SrtParseError) as exc:
-            QMessageBox.warning(self, "SRTを保存できません", str(exc))
-            return
+    def _save_as(self) -> bool:
+        collected = self._collect_or_warn()
+        if collected is None:
+            return False
+        notes = self._save_notes()
+        if notes and not self._confirm(_("Save SRT as"), notes):
+            return False
 
         default_path = self.srt_path.with_name(f"{self.srt_path.stem}_edited.srt")
         output, _selected_filter = QFileDialog.getSaveFileName(
             self,
-            "編集したSRTを保存",
+            _("Save edited SRT"),
             str(default_path),
             "SRT files (*.srt)",
         )
         if not output:
-            return
+            return False
         target = Path(output).expanduser().resolve()
         if target.suffix.lower() != ".srt":
-            target = target.with_suffix(".srt")
-        self._write_output(target, cues, profiles)
+            # Append, so "movie.ja" does not become an existing "movie.srt".
+            target = target.with_name(target.name + ".srt")
+            if target.exists():
+                message = _("This file already exists and will be replaced.\n{path}")
+                if not self._confirm(
+                    _("Save SRT as"), [message.format(path=target)]
+                ):
+                    return False
+        return self._write_output(target, *collected)
+
+    def reject(self) -> None:
+        """Close, Esc and the window button all arrive here."""
+        if self._has_unsaved_changes():
+            buttons = QMessageBox.StandardButton
+            answer = QMessageBox.question(
+                self,
+                _("Unsaved changes"),
+                _("Save the changes before closing?"),
+                buttons.Save | buttons.Discard | buttons.Cancel,
+                buttons.Save,
+            )
+            if answer == buttons.Save:
+                if not self._overwrite():
+                    return
+            elif answer != buttons.Discard:
+                return
+        super().reject()
