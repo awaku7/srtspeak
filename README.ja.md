@@ -9,6 +9,8 @@ SRT 多言語 TTS。各キューの開始・終了時刻へ音声を強制フィ
 
 **言語:** [English](README.md) | [日本語](README.ja.md)
 
+**ユーザーマニュアル（Word）:** [日本語](https://github.com/awaku7/srtspeak/raw/master/docs/srtspeak_manual_ja.docx) | [English](https://github.com/awaku7/srtspeak/raw/master/docs/srtspeak_manual_en.docx)
+
 ## 必要環境
 
 | 項目 | 内容 |

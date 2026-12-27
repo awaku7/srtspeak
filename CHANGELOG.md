@@ -63,6 +63,7 @@ All notable changes to this project are documented in this file.
 - Retry temporary errors (429/500/502/503/504 and network failures) for translation, Japanese reading, and glossary requests as well as TTS; retry a read timeout once.
 
 ### Documentation
+- Add Word user manuals in English and Japanese to `docs`, covering the window and the commands.
 - Rewrite the GUI chapter of the README as step-by-step instructions, covering the SRT editor, voice preview, and volume tab.
 
 ## [0.1.10] - 2026-11-24

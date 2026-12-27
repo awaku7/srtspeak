@@ -9,6 +9,8 @@ Translate design: `docs/SRT_TRANSLATE_DESIGN.md`.
 
 **Languages:** [English](README.md) | [日本語](README.ja.md)
 
+**User manual (Word):** [English](https://github.com/awaku7/srtspeak/raw/master/docs/srtspeak_manual_en.docx) | [日本語](https://github.com/awaku7/srtspeak/raw/master/docs/srtspeak_manual_ja.docx)
+
 ## Requirements
 
 | Item | Detail |
