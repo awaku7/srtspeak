@@ -75,7 +75,7 @@ def main(locale: str | None = None) -> int:
         DEFAULT_READINGS_FILE,
         load_readings,
     )
-    from srtspeak.core.cue_preview import make_cue_preview
+    from srtspeak.core.cue_preview import SpeechEstimate, estimate_speech, make_cue_preview
     from srtspeak.core.srt_parser import (
         Cue,
         SrtEncodingError,
@@ -1617,6 +1617,7 @@ def main(locale: str | None = None) -> int:
                 formatting_dropped=has_dropped_formatting(source_text),
                 profiles_unsaved=profiles_unsaved,
                 make_preview=self._cue_preview_job,
+                estimate=self._estimate_cues,
             )
             dialog.exec()
             if dialog.saved_path:
@@ -2020,6 +2021,15 @@ def main(locale: str | None = None) -> int:
                 ),
                 work_dir=DEFAULT_WORK_DIR,
             )
+
+        def _estimate_cues(
+            self, items: list[tuple[Cue, CueSpeechProfile]]
+        ) -> list[SpeechEstimate]:
+            try:
+                config = self._build_config(Path(self.srt_edit.text().strip()))
+                return estimate_speech(config, items)
+            except (ValueError, OSError):
+                return []  # wrong settings or readings; a build explains them
 
         def _cue_preview_job(self, cue: Cue, profile: CueSpeechProfile) -> PreviewJob:
             """Return the job that speaks one cue of the editor."""

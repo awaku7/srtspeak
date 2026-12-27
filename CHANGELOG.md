@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 - "Listen to this cue" in the SRT editor plays a single cue as a build would speak it, also before saving. A build reuses the audio.
+- The SRT editor marks cues whose speech is likely to be too fast for their time, and can select them all.
 - Read subtitles with Fish Audio voices, including a copy of your own voice, mixed with Grok voices cue by cue ("Fish Audio voices…" in the GUI; `--voice-id fish:<ID>`, `--fish-model` and `voices --fish` in the CLI; environment variable `FISH_API_KEY`). Public voices can be found, listened to and added in the GUI.
 - Open the audio, translations, glossary, reports and their folders by clicking them in the result window.
 - Register the readings of names and other words per language. They apply to all cues, and the subtitles on screen stay the same ("Readings" on the Build tab, `--readings` in the CLI).

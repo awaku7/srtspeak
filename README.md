@@ -589,6 +589,10 @@ Plays the current cue as it is now, also before saving. Language, overall voice 
 - New text uses the paid API. A build reuses the audio, so the same content is not paid twice
 - With "ignore existing cache" on, listening again does not make new audio, but a build does
 
+**Marks for fast cues**
+
+Cues whose text is too long for their time, so that speech would be more than 1.25 times faster, have a mark such as `⚠1.6×` in the list. Choose **Likely too fast** in the menu above the list to select them all. The length is estimated from the text; if speech exists already, its real length is used. The marks never prevent saving or building.
+
 **Selecting cues**
 
 | Action | Selected cues |

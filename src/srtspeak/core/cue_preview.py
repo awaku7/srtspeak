@@ -1,10 +1,11 @@
-"""Make the audio of one cue exactly as a build would, for listening."""
+"""What a build would make of single cues: their audio and how fast it gets."""
 
 from __future__ import annotations
 
 import os
 import tempfile
-from dataclasses import dataclass
+import wave
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from srtspeak.core.cache import cache_path
@@ -12,7 +13,7 @@ from srtspeak.core.cancel import CancellationToken
 from srtspeak.core.ffmpeg_resolve import resolve_ffmpeg
 from srtspeak.core.fish_audio import is_silence
 from srtspeak.core.fit import force_fit_wav
-from srtspeak.core.ja_yomi import apply_ja_yomi
+from srtspeak.core.ja_yomi import apply_ja_yomi, cached_ja_yomi
 from srtspeak.core.models import BuildConfig
 from srtspeak.core.pipeline import (
     _apply_readings,
@@ -26,8 +27,10 @@ from srtspeak.core.pipeline import (
     _work_lang_dir,
     preview_lock,
 )
+from srtspeak.core.speech_length import LENGTH_TOLERANCE, spoken_seconds
 from srtspeak.core.speech_profiles import CueSpeechProfile
 from srtspeak.core.srt_parser import Cue
+from srtspeak.core.text_sanitize import tts_speak_text
 from srtspeak.core.util import is_audio_file, wav_duration_ms
 from srtspeak.core.voices import resolve_voice_id
 from srtspeak.i18n import _
@@ -47,6 +50,76 @@ class CuePreview:
         if self.duration_ms <= self.window_ms + FIT_TOLERANCE_MS:
             return 1.0
         return self.duration_ms / self.window_ms
+
+
+@dataclass(frozen=True)
+class SpeechEstimate:
+    """How long the speech of a cue takes, compared with the time it has."""
+
+    seconds: float
+    window_ms: int
+    measured: bool  # from speech that exists already, else from the text
+
+    @property
+    def ratio(self) -> float:
+        return self.seconds * 1000 / self.window_ms
+
+    @property
+    def too_fast(self) -> bool:
+        return self.ratio > LENGTH_TOLERANCE
+
+
+def _cached_seconds(path: Path) -> float | None:
+    """Return the length of cached speech, or None when there is none."""
+    if not is_audio_file(path):
+        return None
+    try:
+        with wave.open(str(path), "rb") as wav:
+            frames, rate = wav.getnframes(), wav.getframerate()
+            size = wav.getnchannels() * wav.getsampwidth()
+    except (OSError, EOFError, wave.Error):
+        return None
+    # The API may send a WAV whose header has no real length.
+    return min(frames, path.stat().st_size // size) / rate
+
+
+def estimate_speech(
+    config: BuildConfig, items: list[tuple[Cue, CueSpeechProfile]]
+) -> list[SpeechEstimate]:
+    """Estimate the speech of cues without any request."""
+    voice_id = resolve_voice_id(config.voice_id)
+    work_dir = _work_lang_dir(config)
+    # The numbers only connect cues and profiles here.
+    cues, profiles = _use_tts_text(
+        [replace(cue, index=n) for n, (cue, _profile) in enumerate(items)],
+        {n: profile for n, (_cue, profile) in enumerate(items)},
+    )
+    cues, _count = _apply_readings(cues, config)
+    grok = {cue.index for cue in _split_by_service(cues, profiles, voice_id)[0]}
+    yomi = (
+        cached_ja_yomi([cue for cue in cues if cue.index in grok], work_dir)
+        if config.ja_yomi and config.lang == "ja"
+        else {}
+    )
+    result = []
+    for cue in cues:
+        spoken = tts_speak_text(cue.text, enabled=config.strip_emoticons)
+        seconds = None
+        if cue.index not in yomi or yomi[cue.index] is not None:
+            as_sent = replace(cue, text=yomi.get(cue.index) or cue.text)
+            key = _tts_cache_key(
+                config,
+                *_cue_tts_settings(as_sent, config, profiles, voice_id=voice_id),
+            )
+            seconds = _cached_seconds(cache_path(work_dir, key))
+        measured = seconds is not None
+        if seconds is None:
+            _text, speed, _voice = _cue_tts_settings(
+                cue, config, profiles, voice_id=voice_id
+            )
+            seconds = spoken_seconds(spoken, config.language_code) / speed
+        result.append(SpeechEstimate(seconds, cue.window_ms, measured))
+    return result
 
 
 def make_cue_preview(
