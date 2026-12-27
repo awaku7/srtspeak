@@ -498,7 +498,7 @@ srtspeak gui
 - Track length: last cue end + `tail_pad_ms`, or base_wav length when `--base-wav` is set
 - Audio (no base): mono s16le 48 kHz WAV; with base: base native rate/channels preserved
 - Cost estimate (dry-run): $15 / 1M chars (TTS text; Chat yomi not included in that figure)
-- Voices: descriptions and use cases follow the xAI voice catalog; gender is not guessed when undocumented; default `leo`
+- Voices: descriptions and use cases follow the xAI voice catalog; the GUI list shows each gender; it is not guessed for voices outside the built-in list; default `leo`
 - `--no-cache`: skip reading TTS/ja_yomi caches; still write after success
 
 ### Translate

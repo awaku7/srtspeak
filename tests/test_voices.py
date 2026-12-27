@@ -7,11 +7,14 @@ import pytest
 from srtspeak.core.voices import (
     BUILTIN_VOICES,
     DEFAULT_VOICE_ID,
+    VoiceOption,
     list_builtin_voices,
     normalize_voice_id,
     resolve_voice_id,
     validate_voice_id,
+    voice_label,
 )
+from srtspeak.i18n import get_locale, set_locale
 
 
 def test_default_voice_is_leo() -> None:
@@ -41,37 +44,35 @@ def test_builtin_contains_documented_voice_ids() -> None:
     assert all(v.description != "Docs catalog voice" for v in BUILTIN_VOICES)
 
 
-def test_documented_voice_metadata_and_no_gender_guessing() -> None:
+def test_documented_voice_metadata() -> None:
     voices = {v.voice_id: v for v in BUILTIN_VOICES}
     expected = {
         "altair": (
             "Elegant, refined, and effortlessly premium",
-            ("advertising", "narration"),
+            ("male", "advertising", "narration"),
         ),
-        "zenith": ("Sharp, focused, and driven", ("sales", "advertising")),
+        "zenith": ("Sharp, focused, and driven", ("male", "sales", "advertising")),
         "helios": (
             "Upbeat, energetic, and endlessly versatile",
-            ("assistant", "wellness"),
+            ("male", "assistant", "wellness"),
         ),
-        "cosmo": ("Bright, curious, and easy to follow", ("education", "podcast")),
+        "cosmo": ("Bright, curious, and easy to follow", ("male", "education", "podcast")),
         "celeste": (
             "Compassionate, confident, and reassuring",
-            ("support", "assistant"),
+            ("female", "support", "assistant"),
         ),
-        "ursa": ("Friendly, warm, and steadfast", ("assistant", "podcast")),
+        "ursa": ("Friendly, warm, and steadfast", ("female", "assistant", "podcast")),
         "sirius": (
             "Quick-witted, clever, and playful",
-            ("commentary", "characters"),
+            ("male", "commentary", "characters"),
         ),
-        "lumen": ("Warm, articulate, and engaging", ("education", "advertising")),
-        "aurora": ("Serene, steady, and radiant", ("support", "assistant")),
-        "liora": ("Calm, grounded, and luminous", ("wellness", "assistant")),
+        "lumen": ("Warm, articulate, and engaging", ("male", "education", "advertising")),
+        "aurora": ("Serene, steady, and radiant", ("female", "support", "assistant")),
+        "liora": ("Calm, grounded, and luminous", ("female", "wellness", "assistant")),
     }
     for voice_id, (description, tags) in expected.items():
         assert voices[voice_id].description == description
         assert voices[voice_id].tags == tags
-    for voice_id in ("aurora", "liora"):
-        assert not {"male", "female"}.intersection(voices[voice_id].tags)
 
 
 def test_builtin_voices_can_be_filtered_by_documented_gender() -> None:
@@ -85,9 +86,27 @@ def test_builtin_voices_can_be_filtered_by_documented_gender() -> None:
     assert len(list_builtin_voices("all")) == len(BUILTIN_VOICES)
 
 
-def test_gender_filter_does_not_guess_for_undocumented_voices() -> None:
-    assert "aurora" not in {voice.voice_id for voice in list_builtin_voices("male")}
-    assert "aurora" not in {voice.voice_id for voice in list_builtin_voices("female")}
+def test_every_builtin_voice_has_exactly_one_gender() -> None:
+    for voice in BUILTIN_VOICES:
+        assert len({"male", "female"}.intersection(voice.tags)) == 1, voice.voice_id
+    assert {v.voice_id for v in list_builtin_voices("female")} == {
+        "ara", "aurora", "carina", "celeste", "eve", "iris", "liora", "luna", "ursa",
+    }
+
+
+def test_voice_label_shows_localized_gender() -> None:
+    voices = {v.voice_id: v for v in BUILTIN_VOICES}
+    previous = get_locale()
+    try:
+        set_locale("en")
+        assert voice_label(voices["leo"]) == "leo (Male) — Authoritative and strong"
+        set_locale("ja")
+        assert voice_label(voices["leo"]).startswith("leo (男性) — ")
+        assert voice_label(voices["aurora"]).startswith("aurora (女性) — ")
+    finally:
+        set_locale(previous)
+    # Unknown gender is not guessed.
+    assert voice_label(VoiceOption("custom", "Custom", "")) == "custom"
 
 
 def test_unknown_gender_filter_raises() -> None:

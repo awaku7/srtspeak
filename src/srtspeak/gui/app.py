@@ -82,7 +82,7 @@ def main() -> int:
         suggest_glossary,
     )
     from srtspeak.core.util import resolve_out_dir, DEFAULT_OUT_ROOT, DEFAULT_WORK_DIR, DEFAULT_SRT_GEN_DIR
-    from srtspeak.core.voices import DEFAULT_VOICE_ID, list_builtin_voices
+    from srtspeak.core.voices import DEFAULT_VOICE_ID, list_builtin_voices, voice_label
     from srtspeak.core.xai_responses import DEFAULT_GROK_MODEL, request_responses_text
     from srtspeak.i18n import _, setup_i18n
     from srtspeak.progress_i18n import format_gui_progress_label, localize_message, localize_stage
@@ -827,13 +827,7 @@ def main() -> int:
             voices = list_builtin_voices(None if gender == "all" else gender)
             self.voice_combo.clear()
             for voice in voices:
-                description = _(voice.description) if voice.description else ""
-                label = (
-                    f"{voice.voice_id} — {description}"
-                    if description
-                    else voice.name
-                )
-                self.voice_combo.addItem(label, voice.voice_id)
+                self.voice_combo.addItem(voice_label(voice), voice.voice_id)
             idx = self.voice_combo.findData(selected_voice)
             self.voice_combo.setCurrentIndex(idx if idx >= 0 else 0)
 

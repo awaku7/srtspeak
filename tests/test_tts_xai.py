@@ -202,3 +202,10 @@ def test_merge_voice_catalog_keeps_builtin_metadata_when_live_metadata_is_empty(
     assert merged[0].name == "Aurora"
     assert merged[0].description == "Serene and steady"
     assert merged[0].tags == ("support",)
+
+
+def test_merge_voice_catalog_keeps_known_gender_when_live_tags_omit_it() -> None:
+    builtin = [VoiceOption("leo", "Leo", "Strong", ("male", "narration"))]
+    live = [VoiceOption("leo", "Leo", "Strong", ("education",))]
+
+    assert merge_voice_catalog(builtin, live)[0].tags == ("male", "education")
