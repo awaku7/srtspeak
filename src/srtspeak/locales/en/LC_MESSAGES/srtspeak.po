@@ -2077,3 +2077,6 @@ msgstr "“do_not_translate” in the glossary must be a list: {path}"
 
 msgid "“terms” in the glossary must be a list of entries such as {{\"source\": \"…\", \"en\": \"…\"}}: {path}"
 msgstr "“terms” in the glossary must be a list of entries such as {{\"source\": \"…\", \"en\": \"…\"}}: {path}"
+
+msgid "Open folder"
+msgstr "Open folder"

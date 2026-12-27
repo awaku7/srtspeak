@@ -83,6 +83,7 @@ def main(locale: str | None = None) -> int:
     )
     from srtspeak.core.srt_translate import TranslateError, run_translate
     from srtspeak.gui.settings import load_settings, save_settings
+    from srtspeak.gui.result_links import set_linked_text
     from srtspeak.gui.srt_editor import SrtEditorDialog
     from srtspeak.gui.voice_preview import VoicePreviewButton
     from srtspeak.core.translate_glossary import (
@@ -2381,7 +2382,7 @@ def main(locale: str | None = None) -> int:
                     else QMessageBox.Icon.Information
                 )
                 box.setWindowTitle(title)
-                box.setText(body)
+                set_linked_text(box, body, payload)
                 box.setStandardButtons(QMessageBox.StandardButton.Ok)
                 box.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
                 box.setModal(False)

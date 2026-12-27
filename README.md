@@ -491,6 +491,8 @@ There are three tabs: **Build** (speech), **Translate**, and **Volume**. The API
 4. Check **Dry-run** and press **Start** to estimate characters and cost for free.
 5. Uncheck it and press **Start**. Audio is saved in `{lang}/` under the output folder.
 
+Click the audio or report in the result window to open it, or **Open folder** to see where it is.
+
 If you cancel, audio already received stays in the cache. Start again to continue from there.
 
 #### Voice preview
