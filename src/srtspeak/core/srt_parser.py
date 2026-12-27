@@ -63,24 +63,33 @@ SRT_TEXT_ENCODINGS: tuple[str, ...] = (
 
 _KANA_RE = re.compile(r"[\u3041-\u3096\u30a1-\u30fa]")
 _PRIVATE_USE_RE = re.compile(r"[\ue000-\uf8ff]")
+_KANJI_RUN_RE = re.compile(r"[\u3400-\u9fff]+")
 _MIXED_WORD_RE = re.compile(r"[A-Za-z][\u3400-\u9fff]|[\u3400-\u9fff][A-Za-z]")
-_LETTER_RE = re.compile(r"[\u3400-\u9fff\uff66-\uff9f]")  # kanji, half-width kana
+_HALF_KANA_RE = re.compile(r"[\uff66-\uff9f]")
+_HALF_KANA_WORD_RE = re.compile(r"[\uff66-\uff9f]{3}")
 
 
 def _looks_japanese(text: str, encoding: str) -> bool:
+    """Tell Japanese from other languages misread as *encoding*.
+
+    Real subtitles practically always contain kana. The rules after that are for
+    short files without any.
+    """
     if _PRIVATE_USE_RE.search(text):
         return False
     if _KANA_RE.search(text):
         return True
-    letters = _LETTER_RE.findall(text)
+    kanji = _KANJI_RUN_RE.findall(text)
     if encoding == "euc_jp":
-        return not letters
-    # Without kana, accept only everyday kanji (JIS level 1) apart from Latin
-    # letters. Accented Western letters turn into level 2 kanji or half-width kana,
-    # and curly quotes into a kanji inside a word.
-    if _MIXED_WORD_RE.search(text):
+        # Chinese (GBK) and Korean (EUC-KR) look the same without kana.
+        return not kanji and not _HALF_KANA_RE.search(text)
+    # Accented Western letters turn into rare (JIS level 2) kanji or single
+    # half-width kana, and curly quotes into one kanji inside a word.
+    if any(not 0x88 <= c.encode("cp932")[0] <= 0x97 for run in kanji for c in run):
         return False
-    return all(0x88 <= letter.encode("cp932")[0] <= 0x97 for letter in letters)
+    if _HALF_KANA_RE.search(text) and not _HALF_KANA_WORD_RE.search(text):
+        return False
+    return any(len(run) > 1 for run in kanji) or not _MIXED_WORD_RE.search(text)
 
 
 def read_srt_text(path: str | Path) -> tuple[str, str]:

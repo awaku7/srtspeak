@@ -39,6 +39,8 @@ def _srt(path: Path, text: str = "漢字") -> Path:
         ("pt", "pt"),
         ("pt-br", "pt-BR"),
         ("pt_PT", "pt-PT"),
+        ("ptpt", "pt-PT"),
+        ("ptbr", "pt"),
         ("Custom", "custom"),
     ],
 )
@@ -94,10 +96,11 @@ def test_japanese_legacy_encodings(tmp_path: Path, text: str, encoding: str) -> 
     assert parse_srt(read_srt_text(path)[0])[0].text == text
 
 
-def test_kanji_only_cp932(tmp_path: Path) -> None:
+@pytest.mark.parametrize("text", ["東京駅 1号 ♪", "AI技術", "ｺﾝﾆﾁﾊ", "♪～"])
+def test_cp932_without_kana(tmp_path: Path, text: str) -> None:
     path = tmp_path / "a.srt"
-    path.write_bytes(format_srt([Cue(1, 0, 1000, "東京駅 1号 ♪")]).encode("cp932"))
-    assert "東京駅" in read_srt_text(path)[0]
+    path.write_bytes(format_srt([Cue(1, 0, 1000, text)]).encode("cp932"))
+    assert parse_srt(read_srt_text(path)[0])[0].text == text
 
 
 def test_progress_texts_are_translated() -> None:

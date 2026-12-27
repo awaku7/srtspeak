@@ -251,8 +251,8 @@ def language_key(value: str) -> str:
         code = normalize_language_code(value)
     except ValueError:
         return value.strip().lower()
-    if "-" in code and re.search(r"[-_]", value.strip()):
-        return code
+    if code == "pt-PT" or ("-" in code and re.search(r"[-_]", value.strip())):
+        return code  # plain "pt" means pt-BR
     return internal_lang_from_code(code)
 
 
