@@ -18,9 +18,11 @@ from srtspeak.core.cache import cache_key_hex, cache_path
 from srtspeak.core.cancel import BuildCancelled, CancellationToken
 from srtspeak.core.ffmpeg_resolve import resolve_ffmpeg
 from srtspeak.core.fit import force_fit_wav
+from srtspeak.core.languages import normalize_language_code
 from srtspeak.core.models import BuildConfig
 from srtspeak.core.parallel import run_parallel_requests
 from srtspeak.core.progress import ProgressCallback, ProgressEvent, emit
+from srtspeak.core.readings import load_readings, reading_replacer
 from srtspeak.core.report import estimate_cost_usd, track_filename, write_json
 from srtspeak.core.ja_yomi import apply_ja_yomi, init_ja_yomi_log
 from srtspeak.core.speech_profiles import (
@@ -74,6 +76,21 @@ def _use_tts_text(
         [replace(c, text=spoken[c.index]) if c.index in spoken else c for c in cues],
         {index: replace(p, tts_text=None) for index, p in profiles.items()},
     )
+
+
+def _apply_readings(cues: list[Cue], config: BuildConfig) -> tuple[list[Cue], int]:
+    """Put the registered readings into the text; also return how many cues changed.
+
+    This comes before the Japanese yomi pass, which would hide the kanji.
+    """
+    if config.readings_path is None:
+        return cues, 0
+    entries = load_readings(config.readings_path).get(
+        normalize_language_code(config.language_code), {}
+    )
+    replace_words = reading_replacer(entries)
+    result = [replace(cue, text=replace_words(cue.text)) for cue in cues]
+    return result, sum(old != new for old, new in zip(cues, result))
 
 
 def _base_wav_format(path: Path) -> tuple[int, int, int]:
@@ -530,6 +547,7 @@ def dry_run_build(
     cues, speech_profiles = _use_tts_text(
         apply_limit(parsed_cues, config.limit), speech_profiles
     )
+    cues, reading_cues = _apply_readings(cues, config)
     init_ja_yomi_log(_work_lang_dir(config))
     cues = apply_ja_yomi(
         cues,
@@ -590,6 +608,8 @@ def dry_run_build(
         "short_mode": config.short_mode,
         "ja_yomi": bool(config.ja_yomi and config.lang == "ja"),
         "strip_emoticons": bool(config.strip_emoticons),
+        "readings_path": str(config.readings_path) if config.readings_path else None,
+        "reading_cues": reading_cues,
         "fit": config.fit,
         "limit": config.limit,
         "track": track_filename(
@@ -800,6 +820,7 @@ def run_build(
     cues, speech_profiles = _use_tts_text(
         apply_limit(parsed_cues, config.limit), speech_profiles
     )
+    cues, reading_cues = _apply_readings(cues, config)
     track_suffix = _limit_suffix(config.limit, len(parsed_cues))
     notices = _base_wav_notices(config, cues)
     unknown_voices = {
@@ -1151,6 +1172,8 @@ def run_build(
         "short_mode": config.short_mode,
         "ja_yomi": bool(config.ja_yomi and config.lang == "ja"),
         "strip_emoticons": bool(config.strip_emoticons),
+        "readings_path": str(config.readings_path) if config.readings_path else None,
+        "reading_cues": reading_cues,
         "target_lufs": config.target_lufs,
         "loudness": loudness_report,
         "parallel_requests": config.parallel_requests,

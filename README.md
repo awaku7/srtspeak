@@ -337,6 +337,7 @@ Main options:
 | `--tail-pad-ms` | Silence after last cue end (no base_wav) | `0` |
 | `--base-wav` | Mix narration onto this WAV (keeps base rate/ch). Narration past its end is cut off, with a warning | none |
 | `--ja-yomi` / `--no-ja-yomi` | JA kanji→hiragana via Grok 4.7 Responses REST API | **on** |
+| `--readings` | JSON with the readings of words (see "Readings of words" below) | none |
 | `--strip-emoticons` / `--no-strip-emoticons` | Strip kaomoji for TTS only; emoji kept; SRT unchanged | **on** |
 | `--no-cache` | Ignore existing TTS/ja_yomi caches (still write after success) | off |
 | `--limit N` | First N cues only; saved under a separate name with `_firstN` | all |
@@ -492,6 +493,25 @@ There are three tabs: **Build** (speech), **Translate**, and **Volume**. The API
 5. Uncheck it and press **Start**. Audio is saved in `{lang}/` under the output folder.
 
 If you cancel, audio already received stays in the cache. Start again to continue from there.
+
+#### Readings of words
+
+Correct misread names and other words in all cues at once. On the Build tab, press **Register…** next to **Readings**, enter the word and its reading, and save. The subtitles on screen stay the same.
+
+- You edit the list of the language chosen in **Language**. Each language has its own readings.
+- They are saved in `readings.json` in the folder the app was started from, and GUI builds use them automatically. For the CLI, pass `--readings readings.json`.
+
+  ```json
+  {
+    "ja": {"高野山": "こうやさん"},
+    "en": {"nginx": "engine x"}
+  }
+  ```
+
+- They apply to subtitle text and TTS text, before the Japanese yomi pass. Speech tags are not changed.
+- The longest matching word wins. Upper and lower case are the same.
+- In languages with spaces, only whole words match (`Go` does not match `Google`). In Japanese and similar languages, a word also matches inside a longer one, so register the longer word too if it is read differently.
+- Changing a reading creates only the audio of the cues with that word again (paid). Characters and cost are counted after the replacement.
 
 #### Voice preview
 
