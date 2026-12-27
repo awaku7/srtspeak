@@ -1825,3 +1825,126 @@ msgstr "Spoken length: about {ratio}x the source (estimate)"
 
 msgid "Glossary file not found:\n{path}"
 msgstr "Glossary file not found:\n{path}"
+
+msgid "Volume"
+msgstr "Volume"
+
+msgid "Copy speech settings to translated SRTs"
+msgstr "Copy speech settings to translated SRTs"
+
+msgid "Copy the style, speed and voice of each cue to translated SRTs with the same cue numbers and times."
+msgstr "Copy the style, speed and voice of each cue to translated SRTs with the same cue numbers and times."
+
+msgid "Audio file name: <SRT name>_<path ID>_<lang>.wav"
+msgstr "Audio file name: <SRT name>_<path ID>_<lang>.wav"
+
+msgid "The path ID is a 12-digit identifier made from the input file path"
+msgstr "The path ID is a 12-digit identifier made from the input file path"
+
+msgid "Concurrent API requests for Japanese yomi and TTS (up to 4)"
+msgstr "Concurrent API requests for Japanese yomi and TTS (up to 4)"
+
+msgid "Parallel API requests"
+msgstr "Parallel API requests"
+
+msgid "Grok speaking speed. Speech is fitted to the cue times separately."
+msgstr "Grok speaking speed. Speech is fitted to the cue times separately."
+
+msgid "Grok speed (0.7–1.5)"
+msgstr "Grok speed (0.7–1.5)"
+
+msgid "Add WAV files or drop them here. Selected files are measured or adjusted one by one. Adjusting keeps the original files."
+msgstr "Add WAV files or drop them here. Selected files are measured or adjusted one by one. Adjusting keeps the original files."
+
+msgid "Add audio"
+msgstr "Add audio"
+
+msgid "Remove selected"
+msgstr "Remove selected"
+
+msgid "Clear list"
+msgstr "Clear list"
+
+msgid "Clears the list only; audio files are not deleted"
+msgstr "Clears the list only; audio files are not deleted"
+
+msgid "Target loudness"
+msgstr "Target loudness"
+
+msgid "Measure selected"
+msgstr "Measure selected"
+
+msgid "Adjust selected"
+msgstr "Adjust selected"
+
+msgid "Select WAV files"
+msgstr "Select WAV files"
+
+msgid "Select the WAV files to process."
+msgstr "Select the WAV files to process."
+
+msgid "not measured"
+msgstr "not measured"
+
+msgid "Volume processing finished."
+msgstr "Volume processing finished."
+
+msgid "Volume measured"
+msgstr "Volume measured"
+
+msgid "Volume adjusted"
+msgstr "Volume adjusted"
+
+msgid "{title}: {ok}/{total} succeeded"
+msgstr "{title}: {ok}/{total} succeeded"
+
+msgid "Files: {total}  OK: {ok}  Errors: {errors}"
+msgstr "Files: {total}  OK: {ok}  Errors: {errors}"
+
+msgid "File names: stem → <SRT name>_<lang>.srt / gran_tenku → GRAN_TENKU_<lang>.srt"
+msgstr "File names: stem → <SRT name>_<lang>.srt / gran_tenku → GRAN_TENKU_<lang>.srt"
+
+msgid "Speech settings"
+msgstr "Speech settings"
+
+msgid "Select the SRT to copy the speech settings from."
+msgstr "Select the SRT to copy the speech settings from."
+
+msgid "The source SRT has no saved style, speed or voice for its cues. Set and save them in the SRT editor first."
+msgstr "The source SRT has no saved style, speed or voice for its cues. Set and save them in the SRT editor first."
+
+msgid "Select the translated SRTs to change (one or more)"
+msgstr "Select the translated SRTs to change (one or more)"
+
+msgid "Copy speech settings"
+msgstr "Copy speech settings"
+
+msgid "Copy the style, speed and voice of cues with the same number and time to {count} translated SRTs. Their TTS-only text is kept.\n\nContinue?"
+msgstr "Copy the style, speed and voice of cues with the same number and time to {count} translated SRTs. Their TTS-only text is kept.\n\nContinue?"
+
+msgid "{name}: {count} cues"
+msgstr "{name}: {count} cues"
+
+msgid "Result of copying speech settings"
+msgstr "Result of copying speech settings"
+
+msgid "OK: {ok}  Failed: {failed}"
+msgstr "OK: {ok}  Failed: {failed}"
+
+msgid "Changed {count} SRTs."
+msgstr "Changed {count} SRTs."
+
+msgid "stem = <input stem>_<lang>.srt; gran_tenku = GRAN_TENKU_<lang>.srt"
+msgstr "stem = <input stem>_<lang>.srt; gran_tenku = GRAN_TENKU_<lang>.srt"
+
+msgid "output root (lang appended; WAV: <SRT stem>_<source ID>_<lang>.wav; default: out)"
+msgstr "output root (lang appended; WAV: <SRT stem>_<source ID>_<lang>.wav; default: out)"
+
+msgid "normalize final audio to integrated loudness (e.g. -16 LUFS; off by default)"
+msgstr "normalize final audio to integrated loudness (e.g. -16 LUFS; off by default)"
+
+msgid "Grok speech speed multiplier (0.7–1.5; default: 1.0)"
+msgstr "Grok speech speed multiplier (0.7–1.5; default: 1.0)"
+
+msgid "maximum concurrent API requests for TTS and Japanese yomi (default: 2)"
+msgstr "maximum concurrent API requests for TTS and Japanese yomi (default: 2)"

@@ -1057,7 +1057,7 @@ def _enable_utf8_stdio_defaults() -> None:
 
 def main(argv: Sequence[str] | None = None) -> int:
     _enable_utf8_stdio_defaults()
-    argv_list = list(argv) if argv is not None else None
+    argv_list = list(sys.argv[1:] if argv is None else argv)
     setup_i18n(_peek_locale(argv_list))
     parser = build_parser()
     args = parser.parse_args(argv_list)
