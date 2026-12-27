@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import re
 
-from srtspeak.core.speech_tags import INLINE_SPEECH_TAG_RE
+from srtspeak.core.speech_tags import INLINE_SPEECH_TAG_RE, strip_tags
 
 # Characters per second of ordinary narration. Japanese counts morae instead.
 CHARS_PER_SEC: dict[str, float] = {
@@ -42,9 +42,14 @@ def chars_per_second(language_code: str) -> float:
     return CHARS_PER_SEC.get(_primary(language_code), CHARS_PER_SEC["default"])
 
 
+def without_tags(text: str) -> str:
+    """Return the words of *text*: tags are not read aloud."""
+    return INLINE_SPEECH_TAG_RE.sub("", strip_tags(text, keep_speech_tags=False)).strip()
+
+
 def spoken_seconds(text: str, language_code: str) -> float:
     """Estimate how long *text* takes to say at an ordinary pace."""
-    text = INLINE_SPEECH_TAG_RE.sub("", text)
+    text = without_tags(text)
     if _primary(language_code) != "ja":
         return len(" ".join(text.split())) / chars_per_second(language_code)
     spoken = _SILENT_RE.sub("", text)

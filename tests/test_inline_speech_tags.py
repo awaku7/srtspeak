@@ -47,3 +47,31 @@ def test_translation_is_asked_to_keep_tags() -> None:
             [], target_lang="en", source_lang="ja", api_key="k", model="m"
         )
     assert "[sigh]" in request.call_args.kwargs["input"][0]["content"]
+
+
+def test_tags_do_not_count_against_the_translation_length(tmp_path) -> None:
+    source = tmp_path / "a.srt"
+    source.write_text(
+        format_srt([Cue(1, 0, 1000, "Hello[pause]"), Cue(2, 1000, 1600, "Hi")]),
+        encoding="utf-8",
+    )
+    calls = []
+
+    def chat(items, **_kwargs):
+        calls.append([item["index"] for item in items])
+        texts = {1: "<whisper>Bonjour</whisper>[long-pause]", 2: "Salut[sigh]"}
+        return {"cues": [{"index": i, "text": texts[i]} for i in calls[-1]]}
+
+    config = srt_translate.TranslateConfig(
+        srt_path=source,
+        source_lang="en",
+        targets=["fr"],
+        out_dir=tmp_path / "out",
+        work_dir=tmp_path / "work",
+        length_mode="enforce",
+    )
+    report = srt_translate.run_translate(
+        config, api_key="k", progress_cb=lambda _e: None, chat_fn=chat
+    )
+    assert calls == [[1, 2]]  # nothing was sent again to be shortened
+    assert report["targets"]["fr"]["warnings"] == []

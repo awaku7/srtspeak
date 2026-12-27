@@ -40,6 +40,7 @@ from srtspeak.core.speech_length import (
     matching_chars,
     max_matching_chars,
     spoken_seconds,
+    without_tags,
 )
 from srtspeak.core.util import DEFAULT_WORK_DIR
 from srtspeak.core.xai_responses import (
@@ -238,7 +239,7 @@ def length_warnings(out: Sequence[Cue], target: str) -> list[str]:
     over = [
         cue.index
         for cue in out
-        if len((cue.text or "").strip()) > budget_chars(cue.window_ms, target)
+        if len(without_tags(cue.text or "")) > budget_chars(cue.window_ms, target)
     ]
     if not over:
         return []
@@ -425,7 +426,7 @@ def default_chat_fn(
             "7. The translation is read aloud in the time of the original. "
             "target_chars is the length that takes as long to say as the source: "
             "stay close to it by choosing shorter or fuller wording. "
-            "Never exceed max_chars. Do not drop key facts or add new ones.\n"
+            "Never exceed max_chars. Speech tags do not count. Do not drop key facts or add new ones.\n"
         )
     system = (
         f"You translate subtitle cues from {source_lang} to {target_lang}.\n"
@@ -960,7 +961,7 @@ def _translate_one_target(
         if cfg.length_mode == "enforce":
             for cue in batch:
                 goal, max_c = _length_goal(cue, source_lang, target)
-                if len(index_map[cue.index].strip()) > max_c:
+                if len(without_tags(index_map[cue.index])) > max_c:
                     too_long.append(
                         {
                             "index": cue.index,
@@ -1265,7 +1266,7 @@ def run_translate(
                 chars += len(c.text)
                 b = budget_chars(c.window_ms, tgt)
                 # rough: assume translation ~ same length * 1.1 for en from ja
-                if int(len(c.text) * 1.1) > b:
+                if int(len(without_tags(c.text)) * 1.1) > b:
                     over += 1
             target_results[tgt] = {
                 "ok": True,
