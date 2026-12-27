@@ -1910,3 +1910,24 @@ msgstr ""
 
 msgid "warning: {text}"
 msgstr ""
+
+msgid "the language {code} is not supported"
+msgstr ""
+
+msgid "--map has more than one SRT for {lang}"
+msgstr ""
+
+msgid "The file was changed by another app after it was opened here. Those changes will be lost."
+msgstr ""
+
+msgid "The character encoding of the SRT is not supported. Save the file as UTF-8 and try again: {path}"
+msgstr ""
+
+msgid "{target} batches up to {current}/{total} waiting for API response... {seconds}s"
+msgstr ""
+
+msgid "measured {name}"
+msgstr ""
+
+msgid "adjusted {name}"
+msgstr ""

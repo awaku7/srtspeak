@@ -20,7 +20,7 @@ from srtspeak.core.ffmpeg_resolve import resolve_ffmpeg
 from srtspeak.core.fit import force_fit_wav
 from srtspeak.core.models import BuildConfig
 from srtspeak.core.parallel import run_parallel_requests
-from srtspeak.core.progress import ProgressCallback, emit
+from srtspeak.core.progress import ProgressCallback, ProgressEvent, emit
 from srtspeak.core.report import estimate_cost_usd, track_filename, write_json
 from srtspeak.core.ja_yomi import apply_ja_yomi, init_ja_yomi_log
 from srtspeak.core.speech_profiles import (
@@ -167,6 +167,27 @@ _MP3_RATES = frozenset(
 def _limit_suffix(limit: int | None, total: int) -> str:
     """Name a trial of the first cues apart from the complete result."""
     return f"_first{limit}" if limit is not None and limit < total else ""
+
+
+_YOMI_SHARE = 0.15  # of the overall progress when readings are requested
+
+
+class _YomiProgress:
+    """Show the reading pass as the first part of one overall progress."""
+
+    def __init__(self, progress_cb: ProgressCallback) -> None:
+        self._progress_cb = progress_cb
+        self._used = False
+
+    def yomi(self, event: ProgressEvent) -> None:
+        self._used = True
+        self._progress_cb(replace(event, percent=event.percent * _YOMI_SHARE))
+
+    def rest(self, event: ProgressEvent) -> None:
+        if self._used:
+            percent = 100 * _YOMI_SHARE + event.percent * (1 - _YOMI_SHARE)
+            event = replace(event, percent=percent)
+        self._progress_cb(event)
 
 
 def _base_wav_notices(config: BuildConfig, cues: list[Cue]) -> list[str]:
@@ -767,6 +788,10 @@ def run_build(
             f"cue voice_id {unknown!r} not in builtin catalog; relying on API"
         )
     init_ja_yomi_log(_work_lang_dir(config))
+    yomi_progress_cb = None
+    if progress_cb is not None:
+        overall = _YomiProgress(progress_cb)
+        yomi_progress_cb, progress_cb = overall.yomi, overall.rest
     cues = apply_ja_yomi(
         cues,
         enabled=config.ja_yomi,
@@ -774,7 +799,7 @@ def run_build(
         api_key=api_key,
         work_dir=_work_lang_dir(config),
         cancel_token=token,
-        progress_cb=progress_cb,
+        progress_cb=yomi_progress_cb,
         no_cache=bool(config.no_cache),
         parallel_requests=config.parallel_requests,
     )

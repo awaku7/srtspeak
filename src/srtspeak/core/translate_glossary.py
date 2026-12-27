@@ -95,7 +95,7 @@ def load_glossary(path: Path | None) -> dict[str, Any]:
     if not path.is_file():
         raise GlossaryError(f"glossary file not found: {path}")
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:
         raise GlossaryError(f"glossary load failed: {exc}") from exc
     if not isinstance(data, dict):

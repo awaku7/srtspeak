@@ -1954,3 +1954,24 @@ msgstr "The base WAV is shorter than the SRT. The narration of {n} cues is cut o
 
 msgid "warning: {text}"
 msgstr "warning: {text}"
+
+msgid "the language {code} is not supported"
+msgstr "the language {code} is not supported"
+
+msgid "--map has more than one SRT for {lang}"
+msgstr "--map has more than one SRT for {lang}"
+
+msgid "The file was changed by another app after it was opened here. Those changes will be lost."
+msgstr "The file was changed by another app after it was opened here. Those changes will be lost."
+
+msgid "The character encoding of the SRT is not supported. Save the file as UTF-8 and try again: {path}"
+msgstr "The character encoding of the SRT is not supported. Save the file as UTF-8 and try again: {path}"
+
+msgid "{target} batches up to {current}/{total} waiting for API response... {seconds}s"
+msgstr "{target} batches up to {current}/{total} waiting for API response... {seconds}s"
+
+msgid "measured {name}"
+msgstr "measured {name}"
+
+msgid "adjusted {name}"
+msgstr "adjusted {name}"

@@ -511,3 +511,13 @@ def test_cues_can_be_selected_by_voice_or_style(boxes, tmp_path: Path) -> None:
     _pick_match(dialog, "Voice: ara (3)")
     dialog._delete_cues()
     assert _texts(dialog) == ["cue3", "typed"]
+
+
+def test_overwrite_announces_changes_by_another_app(boxes, tmp_path: Path) -> None:
+    path = tmp_path / "a.srt"
+    dialog = _editor(path, _cues(2))
+    path.write_text(format_srt(_cues(1)), encoding="utf-8")
+    assert dialog._overwrite() is True
+    assert "changed by another app" in boxes.questions[0]
+    assert dialog._overwrite() is True
+    assert "changed by another app" not in boxes.questions[1]

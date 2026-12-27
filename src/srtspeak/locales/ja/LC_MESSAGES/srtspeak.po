@@ -1966,3 +1966,24 @@ msgstr "ベースWAVがSRTより短いため、{n}件の字幕の音声が途中
 
 msgid "warning: {text}"
 msgstr "警告: {text}"
+
+msgid "the language {code} is not supported"
+msgstr "言語 {code} には対応していません"
+
+msgid "--map has more than one SRT for {lang}"
+msgstr "--map で {lang} のSRTが2つ以上指定されています"
+
+msgid "The file was changed by another app after it was opened here. Those changes will be lost."
+msgstr "ここで開いたあとに、別のアプリがファイルを変更しました。その変更は失われます。"
+
+msgid "The character encoding of the SRT is not supported. Save the file as UTF-8 and try again: {path}"
+msgstr "SRTの文字コードに対応していません。ファイルをUTF-8で保存し直してください: {path}"
+
+msgid "{target} batches up to {current}/{total} waiting for API response... {seconds}s"
+msgstr "{target} バッチ {current}/{total} まで API の応答を待っています... {seconds}秒"
+
+msgid "measured {name}"
+msgstr "測定済み {name}"
+
+msgid "adjusted {name}"
+msgstr "調整済み {name}"

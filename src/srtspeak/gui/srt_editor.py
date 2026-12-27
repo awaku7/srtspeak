@@ -31,6 +31,7 @@ from srtspeak.core.speech_profiles import (
     MIN_TTS_SPEED,
     CueSpeechProfile,
     save_srt_with_profiles,
+    speech_profile_path,
 )
 from srtspeak.core.speech_tags import strip_tags
 from srtspeak.core.srt_parser import (
@@ -72,6 +73,17 @@ STYLE_OPTIONS = (
 )
 
 
+def _read_file_state(srt_path: Path) -> list[bytes | None]:
+    """Return the SRT and its speech settings, to notice changes by other apps."""
+    state: list[bytes | None] = []
+    for path in (srt_path, speech_profile_path(srt_path)):
+        try:
+            state.append(path.read_bytes())
+        except OSError:
+            state.append(None)
+    return state
+
+
 class CueInputError(ValueError):
     """Invalid input in one row; ``row`` lets the editor jump to it."""
 
@@ -104,6 +116,7 @@ class SrtEditorDialog(QDialog):
         super().__init__(parent)
         self.srt_path = Path(srt_path)
         self.saved_path: Path | None = None
+        self._file_state = _read_file_state(self.srt_path)
         self._encoding = encoding
         self._formatting_dropped = formatting_dropped
         self._profiles_unsaved = profiles_unsaved
@@ -705,6 +718,7 @@ class SrtEditorDialog(QDialog):
             return False
         self.srt_path = target
         self.saved_path = target
+        self._file_state = _read_file_state(target)
         self._encoding = "utf-8"
         self._formatting_dropped = False
         self._profiles_unsaved = False
@@ -729,7 +743,16 @@ class SrtEditorDialog(QDialog):
         message = _("This overwrites the SRT and its speech settings.\n{path}").format(
             path=self.srt_path
         )
-        if not self._confirm(_("Overwrite SRT"), [message, *self._save_notes()]):
+        parts = [message, *self._save_notes()]
+        if _read_file_state(self.srt_path) != self._file_state:
+            parts.insert(
+                1,
+                _(
+                    "The file was changed by another app after it was opened here. "
+                    "Those changes will be lost."
+                ),
+            )
+        if not self._confirm(_("Overwrite SRT"), parts):
             return False
         return self._write_output(self.srt_path, *collected)
 

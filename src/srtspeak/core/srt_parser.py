@@ -61,11 +61,35 @@ SRT_TEXT_ENCODINGS: tuple[str, ...] = (
 )
 
 
+_KANA_RE = re.compile(r"[\u3041-\u3096\u30a1-\u30fa]")
+_PRIVATE_USE_RE = re.compile(r"[\ue000-\uf8ff]")
+_MIXED_WORD_RE = re.compile(r"[A-Za-z][\u3400-\u9fff]|[\u3400-\u9fff][A-Za-z]")
+_LETTER_RE = re.compile(r"[\u3400-\u9fff\uff66-\uff9f]")  # kanji, half-width kana
+
+
+def _looks_japanese(text: str, encoding: str) -> bool:
+    if _PRIVATE_USE_RE.search(text):
+        return False
+    if _KANA_RE.search(text):
+        return True
+    letters = _LETTER_RE.findall(text)
+    if encoding == "euc_jp":
+        return not letters
+    # Without kana, accept only everyday kanji (JIS level 1) apart from Latin
+    # letters. Accented Western letters turn into level 2 kanji or half-width kana,
+    # and curly quotes into a kanji inside a word.
+    if _MIXED_WORD_RE.search(text):
+        return False
+    return all(0x88 <= letter.encode("cp932")[0] <= 0x97 for letter in letters)
+
+
 def read_srt_text(path: str | Path) -> tuple[str, str]:
     """Read SRT file bytes and decode with encoding fallback.
 
     UTF-16 is recognized by its byte order mark. Otherwise the order is
     ``utf-8-sig`` → ``utf-8`` → ``cp932`` → ``shift_jis`` → ``euc_jp``.
+    Legacy results are accepted only when they look like Japanese, because these
+    encodings also "decode" most Western, Chinese and Korean files into garbage.
     Returns ``(text, encoding_name)``. Writers stay UTF-8.
 
     Raises:
@@ -83,23 +107,19 @@ def read_srt_text(path: str | Path) -> tuple[str, str]:
         except UnicodeDecodeError:
             pass  # reported below
 
-    errors: list[str] = []
     for enc in SRT_TEXT_ENCODINGS:
         try:
             text = data.decode(enc)
-        except UnicodeDecodeError as exc:
-            errors.append(f"{enc}: {exc}")
+        except UnicodeDecodeError:
             continue
-        return text, enc
+        if enc.startswith("utf-8") or _looks_japanese(text, enc):
+            return text, enc
 
-    detail = "; ".join(errors[:5])
     raise SrtEncodingError(
         _(
-            "cannot decode SRT as UTF-8/cp932/shift_jis/euc_jp: {path} ({detail})"
-        ).format(
-            path=str(p),
-            detail=detail or "unknown",
-        )
+            "The character encoding of the SRT is not supported. Save the file as "
+            "UTF-8 and try again: {path}"
+        ).format(path=str(p))
     )
 
 

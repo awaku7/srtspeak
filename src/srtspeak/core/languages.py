@@ -232,6 +232,30 @@ def normalize_language_code(value: str) -> str:
     raise ValueError(_("unknown language code: {value}").format(value=value))
 
 
+def closest_language_code(value: str) -> str | None:
+    """Return the supported code for *value*, ignoring an unknown region."""
+    for candidate in (value, re.split(r"[-_]", value.strip())[0]):
+        try:
+            return normalize_language_code(candidate)
+        except ValueError:
+            continue
+    return None
+
+
+def language_key(value: str) -> str:
+    """Return the key used for folders and maps, e.g. ``JA`` and ``jp`` -> ``ja``.
+
+    An explicit Portuguese region stays separate so that both can be built.
+    """
+    try:
+        code = normalize_language_code(value)
+    except ValueError:
+        return value.strip().lower()
+    if "-" in code and re.search(r"[-_]", value.strip()):
+        return code
+    return internal_lang_from_code(code)
+
+
 def resolve_language_code(*, lang: str, explicit: str | None) -> str:
     if explicit:
         return normalize_language_code(explicit)

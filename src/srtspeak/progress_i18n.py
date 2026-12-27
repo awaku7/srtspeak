@@ -69,6 +69,8 @@ def localize_stage(stage: str) -> str:
         return _("translate_write")
     if stage == "glossary":
         return _("glossary")
+    if stage == "volume":
+        return _("Volume")
     if stage == "ja_yomi":
         return _("ja_yomi")
     return stage
@@ -140,6 +142,25 @@ def localize_message(message: str) -> str:
             seconds=m.group(4),
         )
 
+    m = _RE_BATCHES_WAITING.match(message)
+    if m:
+        return _(
+            "{target} batches up to {current}/{total} waiting for API response... "
+            "{seconds}s"
+        ).format(
+            target=m.group(1),
+            current=m.group(2),
+            total=m.group(3),
+            seconds=m.group(4),
+        )
+
+    m = _RE_VOLUME.match(message)
+    if m:
+        text = (
+            _("measured {name}") if m.group(1) == "measure" else _("adjusted {name}")
+        )
+        return text.format(name=m.group(2))
+
     m = _RE_BATCH_DONE.match(message)
     if m:
         return _("{target} batch {current}/{total} done").format(
@@ -190,12 +211,16 @@ _RE_CACHE_HIT = re.compile(r"^cache hit (\d+)/(\d+)$")
 _RE_BATCH_WAITING = re.compile(
     rf"^{_TARGET} batch (\d+)/(\d+) waiting for API response\.\.\. (\d+)s$"
 )
+_RE_BATCHES_WAITING = re.compile(
+    rf"^{_TARGET} batches through (\d+)/(\d+) waiting for API response\.\.\. (\d+)s$"
+)
+_RE_VOLUME = re.compile(r"^(measure|normalize): (.+)$")
 _RE_BATCH_DONE = re.compile(rf"^{_TARGET} batch (\d+)/(\d+) done$")
 _RE_BATCH = re.compile(rf"^{_TARGET} batch (\d+)/(\d+)$")
-_RE_COMPRESS = re.compile(rf"^{_TARGET} compress index (\d+)$")
+_RE_COMPRESS = re.compile(rf"^{_TARGET} compress index ([\d, ]+)$")
 _RE_WAITING = re.compile(r"^waiting for API response\.\.\. (\d+)s$")
 _RE_CANDIDATES = re.compile(r"^candidates=(\d+)$")
 _RE_WRITE = re.compile(r"^write (.+)$")
 _RE_FINISHED = re.compile(rf"^{_TARGET} finished$")
 _RE_DRY_RUN = re.compile(rf"^{_TARGET} dry-run$")
-_RE_HIRAGANA = re.compile(r"^hiragana batch (\d+)/(\d+)$")
+_RE_HIRAGANA = re.compile(r"^hiragana batch (\d+)/(\d+)(?: done)?$")
