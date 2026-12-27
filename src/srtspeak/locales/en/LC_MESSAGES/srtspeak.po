@@ -2077,3 +2077,60 @@ msgstr "“do_not_translate” in the glossary must be a list: {path}"
 
 msgid "“terms” in the glossary must be a list of entries such as {{\"source\": \"…\", \"en\": \"…\"}}: {path}"
 msgstr "“terms” in the glossary must be a list of entries such as {{\"source\": \"…\", \"en\": \"…\"}}: {path}"
+
+msgid "The readings file must look like {{\"ja\": {{\"written\": \"spoken\"}}}}: {path}"
+msgstr "The readings file must look like {{\"ja\": {{\"written\": \"spoken\"}}}}: {path}"
+
+msgid "Enter both the word and its reading: {word}"
+msgstr "Enter both the word and its reading: {word}"
+
+msgid "The word is registered twice: {word}"
+msgstr "The word is registered twice: {word}"
+
+msgid "The readings file was not found: {path}"
+msgstr "The readings file was not found: {path}"
+
+msgid "The readings file cannot be read: {path} ({error})"
+msgstr "The readings file cannot be read: {path} ({error})"
+
+msgid "Readings — {language}"
+msgstr "Readings — {language}"
+
+msgid "These words are read aloud as you write here. Subtitles stay as they are.\nA short word can also match inside a longer one, so register the longer word too if it is read differently."
+msgstr "These words are read aloud as you write here. Subtitles stay as they are.\nA short word can also match inside a longer one, so register the longer word too if it is read differently."
+
+msgid "Word in the subtitles"
+msgstr "Word in the subtitles"
+
+msgid "Reading"
+msgstr "Reading"
+
+msgid "Add"
+msgstr "Add"
+
+msgid "Delete selected"
+msgstr "Delete selected"
+
+msgid "Save"
+msgstr "Save"
+
+msgid "Cannot save the readings"
+msgstr "Cannot save the readings"
+
+msgid "Readings were used in {n} cues"
+msgstr "Readings were used in {n} cues"
+
+msgid "JSON file with the readings of words"
+msgstr "JSON file with the readings of words"
+
+msgid "Register how names and other words are read aloud"
+msgstr "Register how names and other words are read aloud"
+
+msgid "Readings"
+msgstr "Readings"
+
+msgid "Register… (the file is not usable)"
+msgstr "Register… (the file is not usable)"
+
+msgid "Register… ({n} words)"
+msgstr "Register… ({n} words)"

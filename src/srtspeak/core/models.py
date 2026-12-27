@@ -40,6 +40,7 @@ class BuildConfig:
     parallel_requests: int = 2
     tail_pad_ms: int = 0
     base_wav: Path | None = None
+    readings_path: Path | None = None
     work_dir: Path | None = None
     no_cache: bool = False
 

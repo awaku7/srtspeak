@@ -2033,3 +2033,60 @@ msgstr ""
 
 msgid "“terms” in the glossary must be a list of entries such as {{\"source\": \"…\", \"en\": \"…\"}}: {path}"
 msgstr ""
+
+msgid "The readings file must look like {{\"ja\": {{\"written\": \"spoken\"}}}}: {path}"
+msgstr ""
+
+msgid "Enter both the word and its reading: {word}"
+msgstr ""
+
+msgid "The word is registered twice: {word}"
+msgstr ""
+
+msgid "The readings file was not found: {path}"
+msgstr ""
+
+msgid "The readings file cannot be read: {path} ({error})"
+msgstr ""
+
+msgid "Readings — {language}"
+msgstr ""
+
+msgid "These words are read aloud as you write here. Subtitles stay as they are.\nA short word can also match inside a longer one, so register the longer word too if it is read differently."
+msgstr ""
+
+msgid "Word in the subtitles"
+msgstr ""
+
+msgid "Reading"
+msgstr ""
+
+msgid "Add"
+msgstr ""
+
+msgid "Delete selected"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Cannot save the readings"
+msgstr ""
+
+msgid "Readings were used in {n} cues"
+msgstr ""
+
+msgid "JSON file with the readings of words"
+msgstr ""
+
+msgid "Register how names and other words are read aloud"
+msgstr ""
+
+msgid "Readings"
+msgstr ""
+
+msgid "Register… (the file is not usable)"
+msgstr ""
+
+msgid "Register… ({n} words)"
+msgstr ""
