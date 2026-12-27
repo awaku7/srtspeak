@@ -2182,10 +2182,6 @@ msgid "The file of Fish Audio voices has an unusable entry: {path}"
 msgstr "Fish Audioの声のファイルに、使えない項目があります: {path}"
 
 #, python-brace-format
-msgid "The speech speed was not used for Fish Audio voices: the model {model} only speaks at the normal speed."
-msgstr "Fish Audioの声には話速の設定を使いませんでした。モデル {model} は標準の速さでだけ話せます。"
-
-#, python-brace-format
 msgid "{name} is not set"
 msgstr "{name} が設定されていません"
 
@@ -2204,9 +2200,6 @@ msgstr "自分のFish Audioのアカウントにある声を一覧する（FISH_
 
 msgid "s3-pro — paid ($15 per 1M bytes, about 330,000 Japanese characters)"
 msgstr "s3-pro — 有料（日本語およそ33万文字で15ドル）"
-
-msgid "s3-pro-free — free, for trials (normal speed only)"
-msgstr "s3-pro-free — 無料、試作用（標準の速さのみ）"
 
 msgid "Fish Audio voices"
 msgstr "Fish Audioの声"
@@ -2430,3 +2423,6 @@ msgstr "未実行"
 #, python-brace-format
 msgid "{cues} cues, {chars} chars, ~${cost} USD"
 msgstr "字幕 {cues} 件、{chars} 文字、約 ${cost} USD"
+
+msgid "s3-pro-free — free, for trials"
+msgstr "s3-pro-free — 無料、試作用"

@@ -21,14 +21,14 @@ from srtspeak.core.ffmpeg_resolve import resolve_ffmpeg
 from srtspeak.core.fish_audio import (
     SAMPLE_RATE as FISH_SAMPLE_RATE,
     check_voice_id,
-    effective_speed,
     estimate_fish_cost_usd,
     has_only_symbols,
     is_silence,
+    split_speed,
     synthesize_fish_to_file,
     to_fish_text,
 )
-from srtspeak.core.fit import force_fit_wav
+from srtspeak.core.fit import atempo_chain, force_fit_wav
 from srtspeak.core.languages import normalize_language_code
 from srtspeak.core.models import BuildConfig
 from srtspeak.core.parallel import run_parallel_requests
@@ -151,8 +151,16 @@ def _cue_tts_settings(
     cue_voice = effective_voice_id(profile, voice_id)
     if is_fish_voice(cue_voice):
         text = to_fish_text(text)
-        speed = effective_speed(config.fish_model, speed)
     return text, speed, cue_voice
+
+
+def _split_speed(
+    config: BuildConfig, speed: float, voice_id: str
+) -> tuple[float, float]:
+    """Return the speed for the API and the tempo to apply to its audio."""
+    if is_fish_voice(voice_id):
+        return split_speed(config.fish_model, speed)
+    return speed, 1.0
 
 
 def _tts_cache_key(config: BuildConfig, text: str, speed: float, voice_id: str) -> str:
@@ -164,7 +172,7 @@ def _tts_cache_key(config: BuildConfig, text: str, speed: float, voice_id: str) 
         text=text,
         sample_rate=FISH_SAMPLE_RATE if fish else config.sample_rate,
         codec=config.codec,
-        tts_speed=speed,
+        tts_speed=_split_speed(config, speed, voice_id)[0],
         text_normalization=config.text_normalization,
     )
 
@@ -179,7 +187,10 @@ def _synthesize_cue(
     api_key: str,
     fish_api_key: str,
 ) -> None:
-    """Send one text to the service that has the voice."""
+    """Send one text to the service that has the voice.
+
+    The audio still needs the tempo of ``_split_speed``.
+    """
     if is_fish_voice(voice_id):
         synthesize_fish_to_file(
             text=text,
@@ -232,23 +243,6 @@ def _split_by_service(
 def _merge_cues(cues: list[Cue], changed: list[Cue]) -> list[Cue]:
     by_index = {cue.index: cue for cue in changed}
     return [by_index.get(cue.index, cue) for cue in cues]
-
-
-def _fish_notices(
-    config: BuildConfig, fish_cues: list[Cue], profiles: dict[int, CueSpeechProfile]
-) -> list[str]:
-    speeds = [
-        effective_tts_speed(profiles.get(cue.index), config.tts_speed)
-        for cue in fish_cues
-    ]
-    if any(effective_speed(config.fish_model, speed) != speed for speed in speeds):
-        return [
-            _(
-                "The speech speed was not used for Fish Audio voices: the model "
-                "{model} only speaks at the normal speed."
-            ).format(model=config.fish_model)
-        ]
-    return []
 
 
 def _silence_notices(silent: list[int]) -> list[str]:
@@ -310,8 +304,11 @@ def _normalize_wav(
     *,
     sample_rate: int,
     ffmpeg: str,
+    tempo: float = 1.0,
 ) -> None:
+    """Convert to mono 16-bit; *tempo* changes the speed but not the pitch."""
     dst.parent.mkdir(parents=True, exist_ok=True)
+    filters = ",".join(f"atempo={stage:.10g}" for stage in atempo_chain(tempo))
     args = [
         ffmpeg,
         "-y",
@@ -320,6 +317,7 @@ def _normalize_wav(
         "error",
         "-i",
         str(src),
+        *(["-filter:a", filters] if tempo != 1.0 else []),
         "-ac",
         "1",
         "-ar",
@@ -785,7 +783,6 @@ def dry_run_build(
         ),
         "notices": [
             *_base_wav_notices(config, cues),
-            *_fish_notices(config, fish_cues, speech_profiles),
             # An estimate from the text; a build reports what really happened.
             *_silence_notices([c.index for c in fish_cues if has_only_symbols(c.text)]),
         ],
@@ -991,7 +988,6 @@ def run_build(
         warnings.append("ja_yomi: kanji converted to hiragana via xAI Responses API")
     notices = [
         *_base_wav_notices(config, cues),
-        *_fish_notices(config, fish_cues, speech_profiles),
     ]
     unknown_voices = {
         effective_voice_id(speech_profiles.get(c.index), voice_id) for c in cues
@@ -1139,6 +1135,7 @@ def run_build(
                 cue_out,
                 sample_rate=effective_sr,
                 ffmpeg=tools.ffmpeg,
+                tempo=_split_speed(config, cue_speed, cue_voice)[1],
             )
             shutil.copyfile(cue_out, raw_path)
 

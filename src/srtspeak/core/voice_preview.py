@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import os
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from srtspeak.core.cache import cache_key_hex
+from srtspeak.core.ffmpeg_resolve import resolve_ffmpeg
 from srtspeak.core.fish_audio import (
     DEFAULT_FISH_MODEL,
     SAMPLE_RATE as FISH_SAMPLE_RATE,
-    effective_speed,
+    split_speed,
     synthesize_fish_to_file,
 )
+from srtspeak.core.pipeline import _normalize_wav
 from srtspeak.core.tts_xai import synthesize_to_file
 from srtspeak.core.util import DEFAULT_WORK_DIR, is_audio_file
 from srtspeak.core.voices import is_fish_voice
@@ -62,9 +64,10 @@ class PreviewRequest:
         return is_fish_voice(self.voice_id)
 
     @property
-    def speed(self) -> float:
+    def speeds(self) -> tuple[float, float]:
+        """The speed for the API and the tempo to apply to its audio."""
         speed = round(self.tts_speed, 2)
-        return effective_speed(self.fish_model, speed) if self.is_fish else speed
+        return split_speed(self.fish_model, speed) if self.is_fish else (speed, 1.0)
 
     @property
     def text(self) -> str:
@@ -81,10 +84,11 @@ def preview_path(request: PreviewRequest, *, directory: Path = PREVIEW_DIR) -> P
         text=request.text,
         sample_rate=FISH_SAMPLE_RATE if request.is_fish else PREVIEW_SAMPLE_RATE,
         codec="wav",
-        tts_speed=request.speed,
+        tts_speed=request.speeds[0],
         text_normalization=True,
     )
-    return Path(directory) / f"{key}.wav"
+    tempo = request.speeds[1]
+    return Path(directory) / (f"{key}.wav" if tempo == 1.0 else f"{key}_x{tempo:g}.wav")
 
 
 def cached_preview(
@@ -103,12 +107,25 @@ def ensure_preview(
     if cached is not None:
         return cached
     path = preview_path(request, directory=directory)
+    tempo = request.speeds[1]
+    normal: Path | None = None
+    if tempo != 1.0:
+        ffmpeg = resolve_ffmpeg().ffmpeg  # before the request
+        normal = ensure_preview(
+            replace(request, tts_speed=1.0), api_key=api_key, directory=directory
+        )
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, tmp_name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
     os.close(handle)
     tmp = Path(tmp_name)
     try:
-        if request.is_fish:
+        if normal is not None:
+            tmp.unlink()
+            tmp = tmp.with_suffix(".tmp.wav")  # ffmpeg goes by the suffix
+            _normalize_wav(
+                normal, tmp, sample_rate=FISH_SAMPLE_RATE, ffmpeg=ffmpeg, tempo=tempo
+            )
+        elif request.is_fish:
             synthesize_fish_to_file(
                 text=request.text,
                 voice_id=request.voice_id,
@@ -116,7 +133,7 @@ def ensure_preview(
                 api_key=api_key,
                 out_path=tmp,
                 model=request.fish_model,
-                tts_speed=request.speed,
+                tts_speed=request.speeds[0],
             )
         else:
             synthesize_to_file(
@@ -126,7 +143,7 @@ def ensure_preview(
                 api_key=api_key,
                 out_path=tmp,
                 sample_rate=PREVIEW_SAMPLE_RATE,
-                tts_speed=request.speed,
+                tts_speed=request.speeds[0],
             )
         tmp.replace(path)
     finally:

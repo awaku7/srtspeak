@@ -342,7 +342,17 @@ def test_only_fish_needs_no_xai_key(server: FakeServer, tmp_path: Path, monkeypa
     assert pipeline.required_api_keys(config.srt_path, MINE) == ["FISH_API_KEY"]
     report = pipeline.run_build(config, api_key="", fish_api_key="k")
     assert report["ja_yomi"] is False
-    assert "only speaks at the normal speed" in report["notices"][0]
+    assert report["notices"] == []
+    cue = report["cues"][0]
+    assert cue["tts_speed"] == 1.2
+    assert cue["raw_duration_ms"] == pytest.approx(500 / 1.2, abs=15)
+    # Another speed is made from the same audio.
+    used = len(server.requests)
+    assert not any("prosody" in server.body(n) for n in range(used))
+    slow = _config(tmp_path, fish_model="s3-pro-free", tts_speed=0.8)
+    report = pipeline.run_build(slow, api_key="", fish_api_key="k")
+    assert report["cues"][0]["raw_duration_ms"] == pytest.approx(500 / 0.8, abs=15)
+    assert len(server.requests) == used
     with pytest.raises(ValueError, match="FISH_API_KEY is not set"):
         pipeline.run_build(config, api_key="xai-key")
 
@@ -360,9 +370,14 @@ def test_preview(server: FakeServer, tmp_path: Path) -> None:
     request = voice_preview.PreviewRequest(MINE, "ja", 1.2, "s3-pro-free")
     path = voice_preview.ensure_preview(request, api_key="k", directory=tmp_path)
     assert "字幕" in server.body()["text"]
-    # The free model has one speed, so its sample is not made twice.
-    same = voice_preview.PreviewRequest(MINE, "ja", 0.8, "s3-pro-free")
-    assert voice_preview.cached_preview(same, directory=tmp_path) == path
+    assert wav_duration_ms(path) == pytest.approx(500 / 1.2, abs=15)
+    # Another speed is made from the same audio.
+    slow = voice_preview.PreviewRequest(MINE, "ja", 0.8, "s3-pro-free")
+    assert voice_preview.cached_preview(slow, directory=tmp_path) is None
+    slow_path = voice_preview.ensure_preview(slow, api_key="k", directory=tmp_path)
+    assert wav_duration_ms(slow_path) == pytest.approx(500 / 0.8, abs=15)
+    assert len(server.requests) == 1
+    assert len(list(tmp_path.iterdir())) == 3  # no temporary files
     paid = voice_preview.PreviewRequest(MINE, "ja", 1.2)
     assert voice_preview.cached_preview(paid, directory=tmp_path) is None
 

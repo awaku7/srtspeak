@@ -139,9 +139,12 @@ def to_fish_text(text: str) -> str:
     ).strip()
 
 
-def effective_speed(model: str, speed: float) -> float:
-    """The free model only accepts the normal speed."""
-    return 1.0 if model == FREE_MODEL else speed
+def split_speed(model: str, speed: float) -> tuple[float, float]:
+    """Return the speed to ask the API for and the tempo to apply to its audio.
+
+    The free model only accepts the normal speed, so ffmpeg changes it afterwards.
+    """
+    return (1.0, speed) if model == FREE_MODEL else (speed, 1.0)
 
 
 def estimate_fish_cost_usd(texts: Iterable[str], model: str) -> float:
@@ -270,7 +273,7 @@ def synthesize_fish_to_file(
         text=text,
         voice_id=voice_id,
         language_code=language_code,
-        tts_speed=effective_speed(model, tts_speed),
+        tts_speed=split_speed(model, tts_speed)[0],
         text_normalization=text_normalization,
     )
     path = Path(out_path)

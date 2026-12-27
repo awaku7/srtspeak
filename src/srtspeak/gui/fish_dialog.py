@@ -48,7 +48,7 @@ from srtspeak.i18n import N_, _
 
 MODEL_LABELS = {
     "s3-pro": N_("s3-pro — paid ($15 per 1M bytes, about 330,000 Japanese characters)"),
-    "s3-pro-free": N_("s3-pro-free — free, for trials (normal speed only)"),
+    "s3-pro-free": N_("s3-pro-free — free, for trials"),
 }
 
 
