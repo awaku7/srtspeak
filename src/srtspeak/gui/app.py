@@ -109,6 +109,7 @@ def main(locale: str | None = None) -> int:
     )
     from srtspeak.gui.readings_dialog import ReadingsDialog
     from srtspeak.gui.srt_editor import SrtEditorDialog
+    from srtspeak.gui.usage_notes import UsageNotesDialog
     from srtspeak.gui.voice_preview import VoicePreviewButton
     from srtspeak.core.translate_glossary import (
         GlossaryError,
@@ -572,6 +573,13 @@ def main(locale: str | None = None) -> int:
             self.tabs.addTab(self._build_tab, _("Build"))
             self.tabs.addTab(self._translate_tab, _("Translate"))
             self.tabs.addTab(self._volume_tab, _("Volume"))
+            notes_btn = QPushButton(_("Before you use the audio…"))
+            notes_btn.setFlat(True)
+            notes_btn.setToolTip(
+                _("Rights and terms to check before you publish or sell the audio")
+            )
+            notes_btn.clicked.connect(self._show_usage_notes)
+            self.tabs.setCornerWidget(notes_btn)
 
             self._init_build_tab()
             self._init_translate_tab()
@@ -609,6 +617,11 @@ def main(locale: str | None = None) -> int:
             self._on_tab_changed(self.tabs.currentIndex())
             screen = self.screen().availableGeometry()
             self.resize(min(880, screen.width()), min(760, screen.height() - 40))
+
+        def _show_usage_notes(self, *_args: object) -> None:
+            dialog = UsageNotesDialog(self)
+            dialog.exec()
+            dialog.deleteLater()
 
         def _key_status_text(self) -> str:
             # Same priority as _current_api_key: a typed key comes first.

@@ -587,6 +587,7 @@ srtspeak [--locale en|ja] [--verbose|--quiet] <command>
 - 共有: API キー（マスク。準備済みなら状態と「変更／上書き」だけ）・読み込み元ステータス/プレースホルダ・**このPCに保存** / **保存したキーを削除**（keyring / DPAPI）
 - キー解決: 入力欄 / セッション / env / keyring / DPAPI を `_current_api_key()` で統一（言語検出含む）
 - 完了通知: 非モーダル。メイン窓は閉じない。実在するファイルはリンクにし、クリックでファイルやフォルダーを開く（`gui/result_links.py`）
+- 利用上の注意（`gui/usage_notes.py`）: 公開、収益化の前に確かめる権利と、規約へのリンク。規約を確かめた時期を本文に書く。直すときは README とマニュアル 4.10 も合わせる
 - 読み方の登録（`gui/readings_dialog.py`）: 選択中の言語の一覧を編集する。読めないファイルは上書きしない
 - ジョブ中に閉じたときは中止を伝え、最大 5 秒待って窓を閉じる。受信中の音声は、キャッシュに保存してからプロセスを終える
 - Browse / パス確定: ファイル名から言語推定 → Build Language / Translate 元言語
@@ -616,6 +617,7 @@ src/srtspeak/
     background.py          # 画面に触れない作業用スレッド
     fish_dialog.py         # Fish Audio のキー・モデル・声の登録
     fish_search_dialog.py  # 公開されている声の検索
+    usage_notes.py         # 作った音声を使うときの注意
     readings_dialog.py     # 読み方の登録
     result_links.py        # 結果の画面のリンク
     voice_preview.py
