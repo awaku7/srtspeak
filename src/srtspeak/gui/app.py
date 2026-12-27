@@ -886,7 +886,11 @@ def main(locale: str | None = None) -> int:
                 QMessageBox.warning(self, _("Fish Audio voices"), str(exc))
                 return
             dialog = FishVoicesDialog(
-                voices, self._fish_model, self._fish_session_key, self
+                voices,
+                self._fish_model,
+                self._fish_session_key,
+                self,
+                language_code=self._current_code(self.lang_combo),
             )
             dialog.exec()
             self._fish_model = dialog.model

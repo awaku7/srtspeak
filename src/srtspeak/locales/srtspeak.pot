@@ -2202,3 +2202,76 @@ msgstr ""
 
 msgid "Name"
 msgstr ""
+
+msgid "Find Fish Audio voices"
+msgstr ""
+
+msgid "Find voices…"
+msgstr ""
+
+msgid "Recommended"
+msgstr ""
+
+msgid "Most used"
+msgstr ""
+
+msgid "Newest"
+msgstr ""
+
+msgid "Listening plays the public sample and is free of charge.\nSome voices imitate famous people or characters. Before you publish or earn money with a voice, check its terms and those of Fish Audio."
+msgstr ""
+
+msgid "Name or description (optional)"
+msgstr ""
+
+msgid "Search"
+msgstr ""
+
+msgid "All languages"
+msgstr ""
+
+msgid "Only voices licensed by Fish Audio"
+msgstr ""
+
+msgid "Voices whose rights Fish Audio obtained from the owner of the voice"
+msgstr ""
+
+msgid "Order"
+msgstr ""
+
+msgid "Features"
+msgstr ""
+
+msgid "Uses"
+msgstr ""
+
+msgid "Listen"
+msgstr ""
+
+msgid "Add this voice"
+msgstr ""
+
+msgid "Show more"
+msgstr ""
+
+msgid "Searching…"
+msgstr ""
+
+#, python-brace-format
+msgid "{n} voices are shown."
+msgstr ""
+
+msgid "No voices were found. Try fewer conditions."
+msgstr ""
+
+#, python-brace-format
+msgid "Added: {name}. Press Save in the previous window to keep it."
+msgstr ""
+
+#, python-brace-format
+msgid "Already in the list: {name}"
+msgstr ""
+
+#, python-brace-format
+msgid "The sample cannot be downloaded: {error}"
+msgstr ""

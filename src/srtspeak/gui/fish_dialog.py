@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-import queue
-import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -44,6 +42,8 @@ from srtspeak.core.secrets import (
     save_api_key_keyring,
 )
 from srtspeak.core.voices import FISH_PREFIX, VoiceOption, voice_gender
+from srtspeak.gui.background import BackgroundCall
+from srtspeak.gui.fish_search_dialog import FishSearchDialog
 from srtspeak.i18n import N_, _
 
 MODEL_LABELS = {
@@ -63,18 +63,14 @@ class FishVoicesDialog(QDialog):
         parent: QWidget | None = None,
         *,
         path: Path = DEFAULT_FISH_VOICES_FILE,
+        language_code: str = "",
     ) -> None:
         super().__init__(parent)
         self._path = path
         self.model = model
         self.session_key = session_key
-        # Results come through a queue: worker threads must not touch widgets.
-        self._results: queue.SimpleQueue[list[VoiceOption] | Exception] = (
-            queue.SimpleQueue()
-        )
-        self._timer = QTimer(self)
-        self._timer.setInterval(80)
-        self._timer.timeout.connect(self._poll)
+        self._language_code = language_code
+        self._call = BackgroundCall(self)
         self.setWindowTitle(_("Fish Audio voices"))
         self.resize(680, 520)
 
@@ -110,7 +106,9 @@ class FishVoicesDialog(QDialog):
         self.add_edit.setPlaceholderText(_("Address or ID of a voice page"))
         self.add_btn = self._button(_("Add"), self._add)
         self.load_btn = self._button(_("Load my voices"), self._load)
-        form.addRow(_("Add a voice"), _row(self.add_edit, self.add_btn, self.load_btn))
+        self.find_btn = self._button(_("Find voices…"), self._find)
+        form.addRow(_("Add a voice"), _row(self.add_edit, self.add_btn))
+        form.addRow("", _row(self.find_btn, self.load_btn))
         root.addLayout(form)
 
         self.table = QTableWidget(0, 3)
@@ -251,28 +249,25 @@ class FishVoicesDialog(QDialog):
             return
         self._set_busy(True)
         self.status_label.setText(_("Asking Fish Audio…"))
-        results = self._results
+        self._call.start(lambda: fetch(key), self._show)
 
-        def run() -> None:
-            try:
-                results.put(fetch(key))
-            except Exception as exc:  # noqa: BLE001 - shown to the user
-                results.put(exc)
+    def _find(self) -> None:
+        key = self._key()
+        if key:
+            FishSearchDialog(key, self._language_code, self._add_found, self).exec()
 
-        self._timer.start()
-        # Daemon: a pending request must not keep the app from exiting.
-        threading.Thread(target=run, name="fish-voices", daemon=True).start()
+    def _add_found(self, voice: VoiceOption) -> bool:
+        if any(known.voice_id == voice.voice_id for known in self.voices()):
+            return False
+        self._append(voice)
+        return True
 
     def _set_busy(self, busy: bool) -> None:
         self.add_btn.setEnabled(not busy)
         self.load_btn.setEnabled(not busy)
+        self.find_btn.setEnabled(not busy)
 
-    def _poll(self) -> None:
-        try:
-            result = self._results.get_nowait()
-        except queue.Empty:
-            return
-        self._timer.stop()
+    def _show(self, result: list[VoiceOption] | Exception) -> None:
         self._set_busy(False)
         if isinstance(result, Exception):
             self.status_label.setText(str(result) or type(result).__name__)
@@ -306,7 +301,7 @@ class FishVoicesDialog(QDialog):
         self._saved = state
         self.model = state[1]
         self._keep_typed_key()
-        self._timer.stop()
+        self._call.cancel()
         self.accept()
 
     def reject(self) -> None:
@@ -326,7 +321,7 @@ class FishVoicesDialog(QDialog):
             if answer != buttons.Discard:
                 return
         self._keep_typed_key()
-        self._timer.stop()
+        self._call.cancel()
         super().reject()
 
 

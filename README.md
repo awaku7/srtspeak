@@ -532,7 +532,7 @@ Voices of [Fish Audio](https://fish.audio/) can read the subtitles too, includin
 
 1. Prepare the voice and an API key on the Fish Audio website. Voices are made there, not in srtspeak.
 2. On the Build tab, press **Fish Audio voices…** and set the API key and the model.
-3. Press **Load my voices**, or paste the address or ID of a voice page and press **Add**. Then press **Save**.
+3. Press **Find voices…** to choose from the public voices, or **Load my voices**. You can also paste the address or ID of a voice page and press **Add**. Then press **Save**.
 4. Registered voices appear in the voice lists of the Build tab and the SRT editor.
 
 | Item | Detail |
@@ -542,6 +542,8 @@ Voices of [Fish Audio](https://fish.audio/) can read the subtitles too, includin
 | `s3-pro-free` | Free, for trials. It only speaks at the normal speed; speech is still fitted to the cue times |
 | Japanese yomi | Cues with Fish Audio voices are sent with their kanji. Correct misread words with **Readings** |
 | Styles and tags | Whisper, emphasis and a few others use the same tags; the rest become directions such as `[speaking loudly]`. Text in `[…]` is taken as a direction, not read aloud |
+
+**Find voices…** searches the public voices by words, language, gender and order. Listen to the sample and add the voice; samples are free of charge. **Only voices licensed by Fish Audio** limits the list to voices whose rights Fish Audio obtained from their owners. Samples are stored in `out/work/voice_preview/`.
 
 Registered voices are saved in `fish_voices.json` in the folder the app was started from. It never contains the key.
 

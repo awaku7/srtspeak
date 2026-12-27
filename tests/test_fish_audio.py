@@ -10,6 +10,7 @@ import urllib.error
 import wave
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -18,10 +19,12 @@ from srtspeak.core import fish_audio, ja_yomi, pipeline, tts_xai, voice_preview
 from srtspeak.core.fish_audio import (
     FishVoicesError,
     fetch_my_voices,
+    fetch_sample,
     fetch_voice,
     find_voice_id,
     load_fish_voices,
     save_fish_voices,
+    search_voices,
     synthesize_fish_to_file,
     to_fish_text,
 )
@@ -441,3 +444,193 @@ def test_dialog_shows_errors(dialog, server: FakeServer) -> None:
     assert "not accepted" in dialog.status_label.text()
     assert dialog.session_key == "typed"
     assert server.requests[0].get_header("Authorization") == "Bearer typed"
+
+
+# ----- searching public voices ------------------------------------------------
+
+
+def _public(number: int, **changes: Any) -> dict[str, Any]:
+    sample = {"audio": f"https://files.example/{number}.mp3?sig=1", "text": "a"}
+    return _model(
+        number,
+        tags=["female", "calm"],
+        languages=["ja"],
+        task_count=1234,
+        description="soft voice",
+        samples=[sample],
+        **changes,
+    )
+
+
+def test_search_request_and_result(monkeypatch) -> None:
+    asked: list[str] = []
+
+    def answer(url: str, *, api_key: str, **_: Any) -> Any:
+        asked.append(url)
+        items = [_public(1), _public(2, state="failed"), _model(3)]
+        return {"items": items, "has_more": True}
+
+    monkeypatch.setattr(fish_audio, "_http_get_json", answer)
+    voices, more = search_voices(
+        api_key="k", text="声 a&b", language="ja", gender="female", licensed=True, page=2
+    )
+    assert more is True
+    assert [found.voice.name for found in voices] == ["voice 1", "voice 3"]
+    assert (voices[0].uses, voices[0].languages) == (1234, ("ja",))
+    assert voices[1].sample_url == ""
+    assert parse_qs(urlsplit(asked[0]).query) == {
+        "page_size": ["30"],
+        "page_number": ["2"],
+        "sort_by": ["score"],
+        "title": ["声 a&b"],
+        "language": ["ja"],
+        "tag": ["female"],
+        "licensed": ["true"],
+    }
+    search_voices(api_key="k")
+    assert set(parse_qs(urlsplit(asked[1]).query)) == {
+        "page_size",
+        "page_number",
+        "sort_by",
+    }
+
+
+def test_sample_is_fetched_once_without_the_key(
+    server: FakeServer, tmp_path: Path
+) -> None:
+    server.answers["https://files.example/1.mp3?sig=1"] = b"mp3"
+    path = fetch_sample("https://files.example/1.mp3?sig=1", directory=tmp_path)
+    assert path.read_bytes() == b"mp3"
+    assert path.suffix == ".mp3"
+    assert server.requests[0].get_header("Authorization") is None
+    # The signature changes, the file does not.
+    assert fetch_sample("https://files.example/1.mp3?sig=2", directory=tmp_path) == path
+    assert len(server.requests) == 1
+
+
+def test_sample_errors(server: FakeServer, tmp_path: Path) -> None:
+    for url in ("http://files.example/1.mp3", "file:///etc/passwd"):
+        with pytest.raises(TtsError, match="cannot be downloaded"):
+            fetch_sample(url, directory=tmp_path)
+    assert server.requests == []
+    server.answers["https://files.example/2.mp3"] = b""
+    with pytest.raises(TtsError, match="cannot be downloaded"):
+        fetch_sample("https://files.example/2.mp3", directory=tmp_path)
+    server.status = 404
+    with pytest.raises(TtsError, match="cannot be downloaded"):
+        fetch_sample("https://files.example/3.mp3", directory=tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.fixture
+def search(tmp_path: Path, monkeypatch):  # type: ignore[no-untyped-def]
+    pytest.importorskip("PySide6.QtWidgets")
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QObject, Signal
+    from PySide6.QtWidgets import QApplication
+
+    from srtspeak.gui import fish_search_dialog as module
+
+    app = QApplication.instance() or QApplication([])
+
+    class Player(QObject):
+        stopped = Signal()
+        failed = Signal(str)
+
+        def __init__(self, parent: QObject) -> None:
+            super().__init__(parent)
+            self.played: list[Path] = []
+
+        def problem(self) -> str:
+            return ""
+
+        def play(self, path: Path) -> None:
+            self.played.append(path)
+
+        def stop(self) -> None:
+            self.stopped.emit()
+
+    calls: list[dict[str, Any]] = []
+
+    def fake_search(**query: Any) -> Any:
+        calls.append(query)
+        if query["text"] == "bad":
+            raise TtsError("no")
+        start = (query["page"] - 1) * 2
+        found = [fish_audio._found_voice(_public(start + n)) for n in (0, 1)]
+        return found, query["page"] < 2
+
+    monkeypatch.setattr(module, "search_voices", fake_search)
+    monkeypatch.setattr(module, "fetch_sample", lambda url: tmp_path / Path(url).name)
+    added: list[VoiceOption] = []
+
+    def add(voice: VoiceOption) -> bool:
+        if voice in added:
+            return False
+        added.append(voice)
+        return True
+
+    window = module.FishSearchDialog("k", "pt-BR", add, player_factory=Player)
+    window.calls, window.added = calls, added
+
+    def wait(condition: Any) -> None:
+        deadline = time.monotonic() + 5
+        while not condition():
+            assert time.monotonic() < deadline
+            app.processEvents()
+            time.sleep(0.005)
+
+    window.wait = wait
+    yield window
+    window.close()
+
+
+def test_search_dialog(search) -> None:
+    assert search.language_combo.currentData() == "pt"
+    assert not search.listen_btn.isEnabled()
+    search.search_btn.click()
+    search.wait(search.search_btn.isEnabled)
+    assert search.table.rowCount() == 2
+    # Conditions changed after the search do not mix into its next page.
+    search.text_edit.setText("bad")
+    search.more_btn.click()
+    search.wait(search.search_btn.isEnabled)
+    assert [call["page"] for call in search.calls] == [1, 2]
+    assert search.calls[1]["text"] == ""
+    assert search.table.rowCount() == 4
+    assert not search.more_btn.isEnabled()
+
+    search.table.selectRow(3)
+    search.add_btn.click()
+    search.add_btn.click()
+    assert [voice.name for voice in search.added] == ["voice 3"]
+    assert "Already" in search.status_label.text()
+
+    search.search_btn.click()
+    search.wait(search.search_btn.isEnabled)
+    assert search.status_label.text() == "no"
+    assert not search.add_btn.isEnabled()
+
+
+def test_search_dialog_plays_samples(search) -> None:
+    search.search_btn.click()
+    search.wait(search.search_btn.isEnabled)
+    search.table.selectRow(0)
+    search.listen_btn.click()
+    assert search.listen_btn.text() == "Stop"
+    search.wait(lambda: search._player.played)
+    search._player.stopped.emit()
+    assert search.listen_btn.text() == "Listen"
+    search.listen_btn.click()
+    search.table.selectRow(1)  # stops, also while the sample is still loading
+    assert search.listen_btn.text() == "Listen"
+    end = time.monotonic() + 0.3
+    search.wait(lambda: time.monotonic() > end)
+    assert len(search._player.played) == 1
+
+
+def test_found_voices_enter_the_list(dialog) -> None:
+    voice = VoiceOption(MINE, "me", "", ("male", "calm"))
+    assert dialog._add_found(voice) is True
+    assert dialog._add_found(voice) is False
+    assert dialog.voices() == [VoiceOption(MINE, "me", "", ("male",))]

@@ -2259,3 +2259,76 @@ msgstr "モデル"
 
 msgid "Name"
 msgstr "名前"
+
+msgid "Find Fish Audio voices"
+msgstr "Fish Audioの声を探す"
+
+msgid "Find voices…"
+msgstr "声を探す…"
+
+msgid "Recommended"
+msgstr "おすすめ"
+
+msgid "Most used"
+msgstr "よく使われる順"
+
+msgid "Newest"
+msgstr "新しい順"
+
+msgid "Listening plays the public sample and is free of charge.\nSome voices imitate famous people or characters. Before you publish or earn money with a voice, check its terms and those of Fish Audio."
+msgstr "「聴く」は公開されている見本を再生します。料金はかかりません。\n有名人やキャラクターに似せた声もあります。公開や収益化に使う前に、声の利用条件とFish Audioの規約を確かめてください。"
+
+msgid "Name or description (optional)"
+msgstr "名前や説明の言葉（なくても可）"
+
+msgid "Search"
+msgstr "検索"
+
+msgid "All languages"
+msgstr "すべての言語"
+
+msgid "Only voices licensed by Fish Audio"
+msgstr "Fish Audioが許諾を得た声だけ"
+
+msgid "Voices whose rights Fish Audio obtained from the owner of the voice"
+msgstr "Fish Audioが、声の持ち主から権利を得ている声"
+
+msgid "Order"
+msgstr "並び順"
+
+msgid "Features"
+msgstr "特徴"
+
+msgid "Uses"
+msgstr "使用回数"
+
+msgid "Listen"
+msgstr "聴く"
+
+msgid "Add this voice"
+msgstr "この声を追加"
+
+msgid "Show more"
+msgstr "もっと見る"
+
+msgid "Searching…"
+msgstr "検索しています…"
+
+#, python-brace-format
+msgid "{n} voices are shown."
+msgstr "{n} 件を表示しています。"
+
+msgid "No voices were found. Try fewer conditions."
+msgstr "声が見つかりませんでした。条件を減らしてみてください。"
+
+#, python-brace-format
+msgid "Added: {name}. Press Save in the previous window to keep it."
+msgstr "追加しました: {name}。前の画面で「保存」を押すと登録されます。"
+
+#, python-brace-format
+msgid "Already in the list: {name}"
+msgstr "すでに一覧にあります: {name}"
+
+#, python-brace-format
+msgid "The sample cannot be downloaded: {error}"
+msgstr "見本を取得できません: {error}"
