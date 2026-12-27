@@ -556,7 +556,7 @@ srtspeak voices --fish
 srtspeak build --srt talk_ja.srt --lang ja --voice-id fish:<voice ID> --fish-model s3-pro-free
 ```
 
-Do not copy another person's voice without their permission. Check the terms of Fish Audio and your plan before publishing or commercial use.
+Read [Before you use the audio](#before-you-use-the-audio) before publishing or selling it.
 
 #### Voice preview
 
@@ -749,9 +749,21 @@ python scripts/update_i18n.py
 
 Timecodes are assumed aligned across the three files (design-time: 293 cues, `00:00:07,600`–`00:12:44,000`).
 
+## Before you use the audio
+
+Check these points before you publish or sell the audio, or use it for work. The window shows them under **Before you use the audio…** at the top right.
+
+- **Subtitles**: only use text that you may translate and read aloud. Subtitles of films or of other people's videos need the permission of their owner
+- **Grok voices**: under the xAI terms the audio is yours. It contains an inaudible watermark that identifies it as made with AI
+- **Fish Audio voices**: audio made with the paid model `s3-pro` may be used commercially. The free `s3-pro-free` is for tests and trials: do not use its audio to earn money or for work
+- **Rights in a voice**: do not copy another person's voice without permission. Paying does not give you the rights in someone else's voice: for commercial use choose your own voice, one marked "Safe to use" on Fish Audio, or one whose owner allows it
+- **Say that it is AI**: Fish Audio encourages you to say that the audio was made with AI. Video sites may require it, so follow their rules too
+
+As of December 2026. Terms change, and this is not legal advice. Check the current terms: [xAI](https://x.ai/legal/terms-of-service-enterprise), [Fish Audio](https://fish.audio/terms/)
+
 ## License
 
-Apache License 2.0 (see `LICENSE`)
+Apache License 2.0 (see `LICENSE`). It covers the srtspeak software, not the audio you make.
 
 ## Author
 

@@ -50,6 +50,10 @@ MODEL_LABELS = {
     "s3-pro": N_("s3-pro — paid ($15 per 1M bytes, about 330,000 Japanese characters)"),
     "s3-pro-free": N_("s3-pro-free — free, for trials"),
 }
+MODEL_NOTES = {
+    "s3-pro": N_("Audio may be used commercially if you have the rights in the voice."),
+    "s3-pro-free": N_("For tests and trials only. Use s3-pro for audio that earns money or is for work."),
+}
 
 
 class FishVoicesDialog(QDialog):
@@ -102,6 +106,11 @@ class FishVoicesDialog(QDialog):
             self.model_combo.addItem(_(MODEL_LABELS[name]), name)
         self.model_combo.setCurrentIndex(max(0, self.model_combo.findData(model)))
         form.addRow(_("Model"), self.model_combo)
+        self.model_note = QLabel()
+        self.model_note.setWordWrap(True)
+        form.addRow("", self.model_note)
+        self.model_combo.currentIndexChanged.connect(self._show_model_note)
+        self._show_model_note()
         self.add_edit = QLineEdit()
         self.add_edit.setPlaceholderText(_("Address or ID of a voice page"))
         self.add_btn = self._button(_("Add"), self._add)
@@ -135,6 +144,9 @@ class FishVoicesDialog(QDialog):
             self._append(voice)
         self._refresh_key_status()
         self._saved = self._state()
+
+    def _show_model_note(self, *_args: object) -> None:
+        self.model_note.setText(_(MODEL_NOTES[self.model_combo.currentData()]))
 
     def _button(self, text: str, handler: Callable[[], object]) -> QPushButton:
         button = QPushButton(text)

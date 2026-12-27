@@ -2406,3 +2406,51 @@ msgstr ""
 
 msgid "No API key yet — paste it below"
 msgstr ""
+
+msgid "Audio may be used commercially if you have the rights in the voice."
+msgstr ""
+
+msgid "For tests and trials only. Use s3-pro for audio that earns money or is for work."
+msgstr ""
+
+msgid "Before you use the audio…"
+msgstr ""
+
+msgid "Before you use the audio"
+msgstr ""
+
+msgid "Rights and terms to check before you publish or sell the audio"
+msgstr ""
+
+msgid "Subtitles"
+msgstr ""
+
+msgid "Only use text that you may translate and read aloud. Subtitles of films or of other people's videos need the permission of their owner."
+msgstr ""
+
+msgid "Grok voices"
+msgstr ""
+
+msgid "Under the xAI terms the audio is yours. It contains an inaudible watermark that identifies it as made with AI."
+msgstr ""
+
+msgid "Audio made with the paid model s3-pro may be used commercially. The free model s3-pro-free is for tests and trials: do not use its audio to earn money or for work."
+msgstr ""
+
+msgid "Rights in a voice"
+msgstr ""
+
+msgid "Do not copy another person's voice without permission. Paying does not give you the rights in someone else's voice: for commercial use choose your own voice, one marked “Safe to use” on Fish Audio, or one whose owner allows it."
+msgstr ""
+
+msgid "Say that it is AI"
+msgstr ""
+
+msgid "Fish Audio encourages you to say that the audio was made with AI. Video sites may require it, so follow their rules too."
+msgstr ""
+
+msgid "Terms of the services:"
+msgstr ""
+
+msgid "As of December 2026. Terms change, and this is not legal advice: check the current terms before you publish or sell the audio."
+msgstr ""

@@ -2463,3 +2463,51 @@ msgstr "エラーで停止"
 
 msgid "No API key yet — paste it below"
 msgstr "APIキー未設定 — 下に貼り付けてください"
+
+msgid "Audio may be used commercially if you have the rights in the voice."
+msgstr "声の権利があれば、作った音声を商用に使えます。"
+
+msgid "For tests and trials only. Use s3-pro for audio that earns money or is for work."
+msgstr "テストと試作用です。収益化や仕事に使う音声は、s3-pro で作ってください。"
+
+msgid "Before you use the audio…"
+msgstr "利用上の注意…"
+
+msgid "Before you use the audio"
+msgstr "利用上の注意"
+
+msgid "Rights and terms to check before you publish or sell the audio"
+msgstr "音声を公開、収益化する前に確かめる権利と規約"
+
+msgid "Subtitles"
+msgstr "字幕"
+
+msgid "Only use text that you may translate and read aloud. Subtitles of films or of other people's videos need the permission of their owner."
+msgstr "翻訳や読み上げをしてよい文だけを使ってください。映画や他の人の動画の字幕には、権利者の許可が必要です。"
+
+msgid "Grok voices"
+msgstr "Grokの声"
+
+msgid "Under the xAI terms the audio is yours. It contains an inaudible watermark that identifies it as made with AI."
+msgstr "xAIの規約では、作った音声の権利は利用者にあります。音声には、AIで作ったことを示す、耳に聞こえない透かしが入ります。"
+
+msgid "Audio made with the paid model s3-pro may be used commercially. The free model s3-pro-free is for tests and trials: do not use its audio to earn money or for work."
+msgstr "有料のモデル s3-pro で作った音声は、商用に使えます。無料のモデル s3-pro-free はテストと試作用です。収益化や仕事には使わないでください。"
+
+msgid "Rights in a voice"
+msgstr "声の権利"
+
+msgid "Do not copy another person's voice without permission. Paying does not give you the rights in someone else's voice: for commercial use choose your own voice, one marked “Safe to use” on Fish Audio, or one whose owner allows it."
+msgstr "他の人の声を、許可なく複製しないでください。料金を払っても、他の人の声の権利は得られません。商用に使うときは、自分の声、Fish Audioで「Safe to use」と表示された声、持ち主が許可した声のどれかを選んでください。"
+
+msgid "Say that it is AI"
+msgstr "AIの表示"
+
+msgid "Fish Audio encourages you to say that the audio was made with AI. Video sites may require it, so follow their rules too."
+msgstr "Fish Audioは、AIで作った音声だと示すことを勧めています。動画サイトが表示を求めることもあるので、その規則にも従ってください。"
+
+msgid "Terms of the services:"
+msgstr "各サービスの規約:"
+
+msgid "As of December 2026. Terms change, and this is not legal advice: check the current terms before you publish or sell the audio."
+msgstr "2026年12月時点の内容です。規約は変わることがあり、この説明は法律上の助言ではありません。公開や収益化の前に、最新の規約を確かめてください。"
