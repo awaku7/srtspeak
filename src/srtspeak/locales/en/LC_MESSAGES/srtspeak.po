@@ -2414,3 +2414,40 @@ msgstr ""
 
 msgid "s3-pro-free — free, for trials"
 msgstr ""
+
+msgid "More settings"
+msgstr ""
+
+#, python-brace-format
+msgid "Changed: {names}"
+msgstr ""
+
+msgid "Any gender"
+msgstr ""
+
+msgid "Show only voices of this gender"
+msgstr ""
+
+msgid "Translated SRTs"
+msgstr ""
+
+msgid "Base WAV"
+msgstr ""
+
+msgid "Max cues"
+msgstr ""
+
+msgid "Japanese yomi"
+msgstr ""
+
+msgid "Kaomoji"
+msgstr ""
+
+msgid "Ignore caches"
+msgstr ""
+
+msgid "Fail fast"
+msgstr ""
+
+msgid "No API key yet — paste it below"
+msgstr ""

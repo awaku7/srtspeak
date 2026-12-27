@@ -238,7 +238,7 @@ GUI は **BCP-47 を1つ選ぶ** UI。内部 `lang` は `internal_lang_from_code
 | CLI | `--ja-yomi` / `--no-ja-yomi`（既定オン） |
 | GUI | チェックボックス（既定オン、`gui_settings.json` に保存可） |
 | doctor | `ja_yomi: xAI Responses REST (Grok 4.7)` |
-| dry-run | キー無しなら変換スキップ（変換前の文字数でカウント。TTS本文と抑揚タグを含む） |
+| dry-run | キー無しなら変換スキップ（変換前の文字数でカウント。読み上げ文と抑揚タグを含む） |
 | TTS専用本文 | ある字幕では、字幕本文の代わりにTTS専用本文を変換する |
 | `no_cache` | 既存キャッシュを読まない。成功後は書く |
 
@@ -263,10 +263,10 @@ GUI は **BCP-47 を1つ選ぶ** UI。内部 `lang` は `internal_lang_from_code
 - 字幕ごとの `voice_id` は `--voice-id` / GUI の声より優先する。形式だけを検証し、builtin にない ID はレポートの `warnings` に記録して API に送る。
 - Build タブから、保存済みの基準 SRT プロファイルのスタイル/字幕別の話速・声を複数の翻訳 SRT にコピーできる。cue index と start/end が完全一致することを検証し、target の TTS 本文設定は保持する。
 - 音声専用の本文、ラップ型スタイル、字幕ごとの話速・声は隣接する `<stem>.srtspeak.json` に保存する。SRT の SHA-256 を照合し、SRTが外部変更された古い設定を誤適用しない。
-- 対応スタイルは xAI TTS の `soft`、`whisper`、`loud`、`build-intensity`、`decrease-intensity`、`higher-pitch`、`lower-pitch`、`slow`、`fast`、`sing-song`、`singing`、`emphasis`。インラインタグは `core/speech_tags.py` の `INLINE_SPEECH_TAGS`（`[pause]`、`[sigh]`、`[laugh]` など 14 種）で、編集画面のメニューから TTS本文のカーソル位置に入れられる。
-- TTS本文に書いた `<i>` などの書式タグは、送る前に取り除く。インラインタグは、読み上げの長さの見積もりと翻訳の文字数に数えない。
+- 対応スタイルは xAI TTS の `soft`、`whisper`、`loud`、`build-intensity`、`decrease-intensity`、`higher-pitch`、`lower-pitch`、`slow`、`fast`、`sing-song`、`singing`、`emphasis`。インラインタグは `core/speech_tags.py` の `INLINE_SPEECH_TAGS`（`[pause]`、`[sigh]`、`[laugh]` など 14 種）で、編集画面のメニューから 読み上げ文のカーソル位置に入れられる。
+- 読み上げ文に書いた `<i>` などの書式タグは、送る前に取り除く。インラインタグは、読み上げの長さの見積もりと翻訳の文字数に数えない。
 - GUI は全体の話速、編集画面は字幕単位の話速を指定できる。API許容範囲は `0.7`〜`1.5`。API話速は初期音声に作用し、完成音声は従来どおり ffmpeg で字幕時間へ強制フィットする。
-- CLI: `--tts-speed`（既定 `1.0`）。キャッシュキーには実際の話速と、音声タグ込みのTTS本文が含まれる。
+- CLI: `--tts-speed`（既定 `1.0`）。キャッシュキーには実際の話速と、音声タグ込みの読み上げ文が含まれる。
 
 ## 6-C. 読み方の登録（`core/readings.py`）
 
@@ -274,7 +274,7 @@ GUI は **BCP-47 を1つ選ぶ** UI。内部 `lang` は `internal_lang_from_code
 |------|------|
 | 形式 | `{"ja": {"高野山": "こうやさん"}}`。言語コードごとに、語 → 読み方 |
 | 保存先 | GUI は起動フォルダの `readings.json`（SRT とは別で、全 SRT 共通）。CLI は `--readings` |
-| 適用 | 字幕本文と TTS本文。**ja_yomi より前**（漢字のまま登録できる）。SRT は変更しない |
+| 適用 | 字幕本文と 読み上げ文。**ja_yomi より前**（漢字のまま登録できる）。SRT は変更しない |
 | 照合 | 長い語を優先。大文字・小文字は区別しない。1 回だけ置き換え、結果は再び照合しない。音声タグは対象外 |
 | 語の境界 | 分かち書きする文字は単語全体。日本語・中国語・タイ語・韓国語などは語の途中でも一致 |
 | 検証 | 形式の誤り、空の語、重複は、API を使う前にエラー |
@@ -582,7 +582,9 @@ srtspeak [--locale en|ja] [--verbose|--quiet] <command>
 - タブ: **Build**（TTS）/ **Translate** / **音量**
 - Build: SRT・Language（BCP-47 + Detect）・Voice（試聴付き）・SRT編集・他言語 SRT へのスタイルコピー・**絶対パス** Output folder + ディレクトリ選択・Base WAV・Max cues・並列数・Grok話速・読み方の登録・Dry-run・ja_yomi・strip kaomoji・no-cache
 - Translate: ソース SRT・元言語・多ターゲット・**絶対パス** Output folder + ディレクトリ選択・glossary + Suggest・length mode・batch size・naming・fail-fast・no-cache・dry-run
-- 共有: API キー（マスク）・読み込み元ステータス/プレースホルダ・**このPCに保存** / **保存したキーを削除**（keyring / DPAPI）
+- 詳細設定（`gui/form_parts.py` の `DetailsSection`）: めったに変えない項目を畳む。Build は Base WAV・Max cues・並列数・ja_yomi・strip kaomoji・no-cache、Translate は length mode・Max cues・batch size・並列数・考える深さ・fail-fast・no-cache・naming。初期値から変えた項目の名前は、閉じていても見出しに出す（戻し忘れを防ぐ）。開閉は `gui_settings.json` に保存
+- Build / Translate の中身は縦にスクロールする（`Page`）。スクロール中に値が変わらないよう、コンボとスピンはホイールを受けない（`WheelGuard`）
+- 共有: API キー（マスク。準備済みなら状態と「変更／上書き」だけ）・読み込み元ステータス/プレースホルダ・**このPCに保存** / **保存したキーを削除**（keyring / DPAPI）
 - キー解決: 入力欄 / セッション / env / keyring / DPAPI を `_current_api_key()` で統一（言語検出含む）
 - 完了通知: 非モーダル。メイン窓は閉じない。実在するファイルはリンクにし、クリックでファイルやフォルダーを開く（`gui/result_links.py`）
 - 読み方の登録（`gui/readings_dialog.py`）: 選択中の言語の一覧を編集する。読めないファイルは上書きしない
@@ -609,6 +611,7 @@ src/srtspeak/
     settings.py            # gui_settings.json の検証と保存
     srt_editor.py
     cue_preview.py         # 「この字幕を聴く」ボタン
+    form_parts.py          # 詳細設定、スクロール、入力欄の行
     multi_build_dialog.py  # 複数の SRT、言語、声の選択
     background.py          # 画面に触れない作業用スレッド
     fish_dialog.py         # Fish Audio のキー・モデル・声の登録
@@ -675,7 +678,7 @@ optional extras（`pyproject.toml`）:
 ```text
 1. validate config / cancel.check
 2. resolve ffmpeg（dry-run 以外。有料の処理より前）
-3. parse SRT → apply limit → TTS本文の適用 → 読み方の置き換え
+3. parse SRT → apply limit → 読み上げ文の適用 → 読み方の置き換え
 4. ja_yomi（条件付き、no_cache 可）
 5. per cue:
    cancel.check → speak_text=tts_speak_text(strip_emoticons)

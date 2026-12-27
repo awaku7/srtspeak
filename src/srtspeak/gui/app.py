@@ -14,7 +14,7 @@ def main(locale: str | None = None) -> int:
     os.environ.setdefault("PYTHONUTF8", "1")
     os.environ.setdefault("PYTHONIOENCODING", "utf-8")
     try:
-        from PySide6.QtCore import Qt, QTimer, Signal
+        from PySide6.QtCore import QSize, Qt, QTimer, Signal
         from PySide6.QtWidgets import (
             QApplication,
             QCheckBox,
@@ -101,6 +101,13 @@ def main(locale: str | None = None) -> int:
     from srtspeak.gui.settings import load_settings, save_settings
     from srtspeak.gui.result_links import set_linked_text
     from srtspeak.gui.fish_dialog import FishVoicesDialog
+    from srtspeak.gui.form_parts import (
+        DetailsSection,
+        Page,
+        WheelGuard,
+        align_labels,
+        field_row,
+    )
     from srtspeak.gui.readings_dialog import ReadingsDialog
     from srtspeak.gui.srt_editor import SrtEditorDialog
     from srtspeak.gui.voice_preview import VoicePreviewButton
@@ -514,18 +521,13 @@ def main(locale: str | None = None) -> int:
             self.setCentralWidget(root)
             outer = QVBoxLayout(root)
 
-            # Shared API key row
-            key_box = QVBoxLayout()
-            key_row = QHBoxLayout()
-            key_row.addWidget(QLabel(_("API key (XAI_API_KEY)")))
+            # Shared API key: one line once a key is ready
             self.key_edit = QLineEdit()
             self.key_edit.setEchoMode(QLineEdit.EchoMode.Password)
             self.key_edit.setMinimumWidth(280)
             self.change_key_btn = QPushButton(_("Change / Override"))
             self.change_key_btn.setVisible(False)
             self.change_key_btn.clicked.connect(self._toggle_key_override)
-            key_row.addWidget(self.key_edit, 1)
-            key_row.addWidget(self.change_key_btn)
             self.save_key_btn = QPushButton(_("Save on this PC"))
             self.save_key_btn.setEnabled(secure_store_available())
             self.save_key_btn.setToolTip(
@@ -547,19 +549,26 @@ def main(locale: str | None = None) -> int:
             )
             self.save_key_btn.clicked.connect(self._save_api_key_secure)
             self.clear_key_btn.clicked.connect(self._clear_api_key_secure)
-            key_row.addWidget(self.save_key_btn)
-            key_row.addWidget(self.clear_key_btn)
-            key_box.addLayout(key_row)
             self.key_status = QLabel(self._key_status_text())
             self.key_status.setWordWrap(True)
-            key_box.addWidget(self.key_status)
-            outer.addLayout(key_box)
+            outer.addWidget(
+                field_row(
+                    QLabel(_("API key (XAI_API_KEY)")),
+                    self.key_status,
+                    self.change_key_btn,
+                    stretch=1,
+                )
+            )
+            self.key_entry = field_row(
+                self.key_edit, self.save_key_btn, self.clear_key_btn
+            )
+            outer.addWidget(self.key_entry)
 
             self.tabs = QTabWidget()
             outer.addWidget(self.tabs)
 
-            self._build_tab = QWidget()
-            self._translate_tab = QWidget()
+            self._build_tab = Page()
+            self._translate_tab = Page()
             self._volume_tab = QWidget()
             self.tabs.addTab(self._build_tab, _("Build"))
             self.tabs.addTab(self._translate_tab, _("Translate"))
@@ -568,6 +577,9 @@ def main(locale: str | None = None) -> int:
             self._init_build_tab()
             self._init_translate_tab()
             self._init_volume_tab()
+            self._wheel_guard = WheelGuard(self)
+            for page in (self._build_tab, self._translate_tab):
+                self._wheel_guard.protect(page)
 
             # Shared progress + actions
             self.bar = QProgressBar()
@@ -596,6 +608,8 @@ def main(locale: str | None = None) -> int:
             self._refresh_volume_action_buttons()
             self._refresh_key_ui()
             self._on_tab_changed(self.tabs.currentIndex())
+            screen = self.screen().availableGeometry()
+            self.resize(min(880, screen.width()), min(760, screen.height() - 40))
 
         def _key_status_text(self) -> str:
             # Same priority as _current_api_key: a typed key comes first.
@@ -608,7 +622,7 @@ def main(locale: str | None = None) -> int:
                 return _("API key ready (from keyring)")
             if st == "set (dpapi)":
                 return _("API key ready (from DPAPI)")
-            return _("No API key yet — paste above")
+            return _("No API key yet — paste it below")
 
         def _refresh_key_ui(self) -> None:
             self.key_status.setText(self._key_status_text())
@@ -622,6 +636,7 @@ def main(locale: str | None = None) -> int:
                 self._session_key
             )
             self.key_edit.setEnabled(not ready or self._key_override_enabled)
+            self.key_entry.setVisible(self.key_edit.isEnabled())
             show_change = ready or self._key_override_enabled
             self.change_key_btn.setVisible(show_change)
             self.change_key_btn.setEnabled(show_change)
@@ -738,7 +753,7 @@ def main(locale: str | None = None) -> int:
 
         # ----- Build tab -----
         def _init_build_tab(self) -> None:
-            layout = QVBoxLayout(self._build_tab)
+            layout = QVBoxLayout(self._build_tab.body)
             form = QFormLayout()
 
             self.srt_edit = QLineEdit()
@@ -748,27 +763,7 @@ def main(locale: str | None = None) -> int:
             browse.clicked.connect(self._browse_srt)
             edit_srt_btn = QPushButton(_("Edit SRT / speech"))
             edit_srt_btn.clicked.connect(self._edit_srt)
-            row = QHBoxLayout()
-            row.addWidget(self.srt_edit)
-            row.addWidget(browse)
-            row.addWidget(edit_srt_btn)
-            wrap = QWidget()
-            wrap.setLayout(row)
-            form.addRow(_("SRT file"), wrap)
-
-            copy_styles_btn = QPushButton(_("Copy speech settings to translated SRTs"))
-            copy_styles_btn.setToolTip(
-                _("Copy the style, speed and voice of each cue to translated SRTs with the same cue numbers and times.")
-            )
-            copy_styles_btn.clicked.connect(self._copy_speech_styles)
-            form.addRow("", copy_styles_btn)
-            multi_btn = QPushButton(_("Build several languages…"))
-            multi_btn.setToolTip(
-                _("Create the audio of several SRTs, each with its language and voice")
-            )
-            multi_btn.clicked.connect(self._start_multi_build)
-            form.addRow("", multi_btn)
-
+            form.addRow(_("SRT file"), field_row(self.srt_edit, browse, edit_srt_btn))
             self.cue_count_label = QLabel(_("Cues: —"))
             form.addRow("", self.cue_count_label)
 
@@ -780,23 +775,23 @@ def main(locale: str | None = None) -> int:
             self.lang_combo.currentIndexChanged.connect(self._save_current_settings)
             detect_btn = QPushButton(_("Detect"))
             detect_btn.clicked.connect(self._detect_language_build)
-            row_lang = QHBoxLayout()
-            row_lang.addWidget(self.lang_combo)
-            row_lang.addWidget(detect_btn)
-            wrap_lang = QWidget()
-            wrap_lang.setLayout(row_lang)
-            form.addRow(_("Language"), wrap_lang)
+            form.addRow(_("Language"), field_row(self.lang_combo, detect_btn))
 
             self.voice_gender_combo = QComboBox()
-            self.voice_gender_combo.addItem(_("all"), "all")
+            self.voice_gender_combo.addItem(_("Any gender"), "all")
+            self.voice_gender_combo.setToolTip(_("Show only voices of this gender"))
             self.voice_gender_combo.addItem(_("Male"), "male")
             self.voice_gender_combo.addItem(_("Female"), "female")
             self.voice_gender_combo.currentIndexChanged.connect(
                 self._refresh_voice_options
             )
-            form.addRow(_("Gender"), self.voice_gender_combo)
 
             self.voice_combo = QComboBox()
+            # Long names, such as those of Fish Audio voices, must not widen the window.
+            self.voice_combo.setSizeAdjustPolicy(
+                QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+            )
+            self.voice_combo.setMinimumContentsLength(16)
             self._refresh_voice_options()
             idx = self.voice_combo.findData(DEFAULT_VOICE_ID)
             if idx >= 0:
@@ -806,19 +801,21 @@ def main(locale: str | None = None) -> int:
                 self._preview_request, self._preview_api_key
             )
             self.preview_btn.failed.connect(self._on_preview_failed)
-            row_voice = QHBoxLayout()
-            row_voice.setContentsMargins(0, 0, 0, 0)
-            row_voice.addWidget(self.voice_combo, 1)
-            row_voice.addWidget(self.preview_btn)
-            wrap_voice = QWidget()
-            wrap_voice.setLayout(row_voice)
-            form.addRow(_("Voice"), wrap_voice)
             fish_btn = QPushButton(_("Fish Audio voices…"))
             fish_btn.setToolTip(
                 _("Register voices made on Fish Audio, such as a copy of your own voice")
             )
             fish_btn.clicked.connect(self._edit_fish_voices)
-            form.addRow("", fish_btn)
+            form.addRow(
+                _("Voice"),
+                field_row(
+                    self.voice_gender_combo,
+                    self.voice_combo,
+                    self.preview_btn,
+                    fish_btn,
+                    stretch=1,
+                ),
+            )
             # A sample of the previous choice would be misleading.
             for changed in (
                 self.voice_combo.currentIndexChanged,
@@ -826,51 +823,6 @@ def main(locale: str | None = None) -> int:
             ):
                 changed.connect(lambda *_args: self.preview_btn.stop())
 
-            self.out_edit = QLineEdit(str((Path.cwd() / DEFAULT_OUT_ROOT).resolve()))
-            browse_out = QPushButton("…")
-            browse_out.clicked.connect(self._browse_out_dir)
-            row_out = QHBoxLayout()
-            row_out.addWidget(self.out_edit, 1)
-            row_out.addWidget(browse_out)
-            wrap_out = QWidget()
-            wrap_out.setLayout(row_out)
-            form.addRow(_("Output folder"), wrap_out)
-            audio_naming_help = QLabel(
-                _("Audio file name: <SRT name>_<path ID>_<lang>.wav")
-            )
-            audio_naming_help.setWordWrap(True)
-            audio_naming_help.setToolTip(
-                _("The path ID is a 12-digit identifier made from the input file path")
-            )
-            form.addRow("", audio_naming_help)
-
-            self.base_wav_edit = QLineEdit()
-            browse_bw = QPushButton("…")
-            browse_bw.clicked.connect(self._browse_base_wav)
-            row_bw = QHBoxLayout()
-            row_bw.addWidget(self.base_wav_edit)
-            row_bw.addWidget(browse_bw)
-            wrap_bw = QWidget()
-            wrap_bw.setLayout(row_bw)
-            form.addRow(_("Base WAV (mix onto)"), wrap_bw)
-
-            self.limit_spin = QSpinBox()
-            self.limit_spin.setRange(0, 100000)
-            self.limit_spin.setSpecialValueText(_("all"))
-            self.limit_spin.setValue(0)
-            self.limit_spin.setToolTip(
-                _("Process only the first N cues. 0 = all cues in the SRT.")
-            )
-            form.addRow(_("Max cues (0 = all)"), self.limit_spin)
-
-            self.build_parallel_spin = QSpinBox()
-            self.build_parallel_spin.setRange(1, 4)
-            self.build_parallel_spin.setValue(2)
-            self.build_parallel_spin.setToolTip(
-                _("Concurrent API requests for Japanese yomi and TTS (up to 4)")
-            )
-            self.build_parallel_spin.valueChanged.connect(self._save_current_settings)
-            form.addRow(_("Parallel API requests"), self.build_parallel_spin)
             self.tts_speed_spin = QDoubleSpinBox()
             self.tts_speed_spin.setRange(0.7, 1.5)
             self.tts_speed_spin.setDecimals(2)
@@ -893,23 +845,88 @@ def main(locale: str | None = None) -> int:
             self.lang_combo.currentIndexChanged.connect(self._refresh_readings_button)
             self._refresh_readings_button()
             form.addRow(_("Readings"), self.readings_btn)
+            self.out_edit = QLineEdit(str((Path.cwd() / DEFAULT_OUT_ROOT).resolve()))
+            self.out_edit.setToolTip(
+                _("Audio file name: <SRT name>_<path ID>_<lang>.wav")
+                + "\n"
+                + _("The path ID is a 12-digit identifier made from the input file path")
+            )
+            browse_out = QPushButton("…")
+            browse_out.clicked.connect(self._browse_out_dir)
+            form.addRow(_("Output folder"), field_row(self.out_edit, browse_out))
             self.dry_run_cb = QCheckBox(_("Dry-run (estimate only, no TTS)"))
             form.addRow("", self.dry_run_cb)
+
+            copy_styles_btn = QPushButton(_("Copy speech settings to translated SRTs"))
+            copy_styles_btn.setToolTip(
+                _("Copy the style, speed and voice of each cue to translated SRTs with the same cue numbers and times.")
+            )
+            copy_styles_btn.clicked.connect(self._copy_speech_styles)
+            multi_btn = QPushButton(_("Build several languages…"))
+            multi_btn.setToolTip(
+                _("Create the audio of several SRTs, each with its language and voice")
+            )
+            multi_btn.clicked.connect(self._start_multi_build)
+            translated = field_row(copy_styles_btn, multi_btn)
+            translated.layout().setStretch(1, 1)
+            form.addRow(_("Translated SRTs"), translated)
+
+            details = self.build_details = DetailsSection()
+            self.base_wav_edit = QLineEdit()
+            browse_bw = QPushButton("…")
+            browse_bw.clicked.connect(self._browse_base_wav)
+            details.add(
+                _("Base WAV (mix onto)"),
+                field_row(self.base_wav_edit, browse_bw),
+                watch=self.base_wav_edit,
+                name=_("Base WAV"),
+            )
+            self.limit_spin = QSpinBox()
+            self.limit_spin.setRange(0, 100000)
+            self.limit_spin.setSpecialValueText(_("all"))
+            self.limit_spin.setValue(0)
+            self.limit_spin.setToolTip(
+                _("Process only the first N cues. 0 = all cues in the SRT.")
+            )
+            details.add(_("Max cues (0 = all)"), self.limit_spin, name=_("Max cues"))
+
+            self.build_parallel_spin = QSpinBox()
+            self.build_parallel_spin.setRange(1, 4)
+            self.build_parallel_spin.setValue(2)
+            self.build_parallel_spin.setToolTip(
+                _("Concurrent API requests for Japanese yomi and TTS (up to 4)")
+            )
+            self.build_parallel_spin.valueChanged.connect(self._save_current_settings)
+            details.add(_("Parallel API requests"), self.build_parallel_spin)
             self.ja_yomi_cb = QCheckBox(_("Japanese yomi (kanji → hiragana)"))
             self.ja_yomi_cb.setChecked(True)
-            form.addRow("", self.ja_yomi_cb)
-            self.no_cache_cb = QCheckBox(
-                _("Ignore existing TTS/ja_yomi caches (still write fresh)")
-            )
-            form.addRow("", self.no_cache_cb)
+            details.add("", self.ja_yomi_cb, name=_("Japanese yomi"))
             self.strip_emoticons_cb = QCheckBox(
                 _("Strip kaomoji for TTS only (emoji kept; SRT unchanged)")
             )
             self.strip_emoticons_cb.setChecked(True)
-            form.addRow("", self.strip_emoticons_cb)
+            details.add("", self.strip_emoticons_cb, name=_("Kaomoji"))
+            self.no_cache_cb = QCheckBox(
+                _("Ignore existing TTS/ja_yomi caches (still write fresh)")
+            )
+            details.add("", self.no_cache_cb, name=_("Ignore caches"))
 
+            align_labels(form, details.form)
             layout.addLayout(form)
+            layout.addWidget(details)
             layout.addStretch(1)
+            self._connect_details(self._build_tab, details)
+
+        def _connect_details(self, page: Page, details: DetailsSection) -> None:
+            def show(is_open: bool) -> None:
+                self._save_current_settings()
+                if is_open and not self._loading_settings:
+                    # Once the page has its new height.
+                    QTimer.singleShot(
+                        0, details, lambda: page.ensureWidgetVisible(details, 0, 0)
+                    )
+
+            details.toggled.connect(show)
 
         def _refresh_voice_options(self, *_args) -> None:
             selected_voice = self.voice_combo.currentData() or DEFAULT_VOICE_ID
@@ -1216,7 +1233,7 @@ def main(locale: str | None = None) -> int:
 
         # ----- Translate tab -----
         def _init_translate_tab(self) -> None:
-            layout = QVBoxLayout(self._translate_tab)
+            layout = QVBoxLayout(self._translate_tab.body)
             form = QFormLayout()
 
             self.tr_srt_edit = QLineEdit()
@@ -1224,12 +1241,7 @@ def main(locale: str | None = None) -> int:
             self.tr_srt_edit.editingFinished.connect(self._save_current_settings)
             browse = QPushButton("…")
             browse.clicked.connect(self._browse_tr_srt)
-            row = QHBoxLayout()
-            row.addWidget(self.tr_srt_edit)
-            row.addWidget(browse)
-            wrap = QWidget()
-            wrap.setLayout(row)
-            form.addRow(_("Source SRT"), wrap)
+            form.addRow(_("Source SRT"), field_row(self.tr_srt_edit, browse))
 
             self.tr_cue_label = QLabel(_("Cues: —"))
             form.addRow("", self.tr_cue_label)
@@ -1241,17 +1253,16 @@ def main(locale: str | None = None) -> int:
             self._select_language_code(self.tr_source_combo, "ja")
             detect_btn = QPushButton(_("Detect"))
             detect_btn.clicked.connect(self._detect_language_translate)
-            row_src = QHBoxLayout()
-            row_src.addWidget(self.tr_source_combo)
-            row_src.addWidget(detect_btn)
-            wrap_src = QWidget()
-            wrap_src.setLayout(row_src)
-            form.addRow(_("Source language"), wrap_src)
+            form.addRow(
+                _("Source language"), field_row(self.tr_source_combo, detect_btn)
+            )
 
-            tgt_box = QGroupBox(_("Target languages"))
-            tgt_layout = QVBoxLayout(tgt_box)
             self.tr_target_list = QListWidget()
             self.tr_target_list.setSelectionMode(QListWidget.SelectionMode.NoSelection)
+            # All languages at a glance, in as many columns as fit.
+            self.tr_target_list.setFlow(QListWidget.Flow.LeftToRight)
+            self.tr_target_list.setWrapping(True)
+            self.tr_target_list.setResizeMode(QListWidget.ResizeMode.Adjust)
             for opt in list_language_options():
                 label = _("{name} ({code})").format(name=_(opt.label), code=opt.code)
                 item = QListWidgetItem(label)
@@ -1259,29 +1270,27 @@ def main(locale: str | None = None) -> int:
                 item.setCheckState(Qt.CheckState.Unchecked)
                 item.setData(Qt.ItemDataRole.UserRole, opt.code)
                 self.tr_target_list.addItem(item)
+            cell = QSize(
+                self.tr_target_list.sizeHintForColumn(0) + 8,
+                self.tr_target_list.sizeHintForRow(0),
+            )
+            self.tr_target_list.setGridSize(cell)
+            rows = (self.tr_target_list.count() + 1) // 2  # two columns always fit
+            self.tr_target_list.setFixedHeight(rows * cell.height() + 6)
             # sensible defaults
             for code in ("en", "pt-BR"):
                 self._set_target_checked(code, True)
-            tgt_layout.addWidget(self.tr_target_list)
-            btn_row = QHBoxLayout()
             btn_all = QPushButton(_("Select all"))
             btn_none = QPushButton(_("Clear"))
             btn_all.clicked.connect(self._tr_select_all_targets)
             btn_none.clicked.connect(self._tr_clear_targets)
-            btn_row.addWidget(btn_all)
-            btn_row.addWidget(btn_none)
-            tgt_layout.addLayout(btn_row)
-            form.addRow(tgt_box)
+            form.addRow(_("Target languages"), self.tr_target_list)
+            form.addRow("", field_row(btn_all, btn_none, stretch=-1))
 
             self.tr_out_edit = QLineEdit(str((Path.cwd() / DEFAULT_SRT_GEN_DIR).resolve()))
             browse_tr_out = QPushButton("…")
             browse_tr_out.clicked.connect(self._browse_tr_out_dir)
-            row_tr_out = QHBoxLayout()
-            row_tr_out.addWidget(self.tr_out_edit, 1)
-            row_tr_out.addWidget(browse_tr_out)
-            wrap_tr_out = QWidget()
-            wrap_tr_out.setLayout(row_tr_out)
-            form.addRow(_("Output folder"), wrap_tr_out)
+            form.addRow(_("Output folder"), field_row(self.tr_out_edit, browse_tr_out))
 
             self.tr_glossary_edit = QLineEdit()
             browse_g = QPushButton("…")
@@ -1291,14 +1300,12 @@ def main(locale: str | None = None) -> int:
                 _("Generate glossary from source SRT via xAI Responses API")
             )
             suggest_g.clicked.connect(self._suggest_glossary)
-            row_g = QHBoxLayout()
-            row_g.addWidget(self.tr_glossary_edit)
-            row_g.addWidget(browse_g)
-            row_g.addWidget(suggest_g)
-            wrap_g = QWidget()
-            wrap_g.setLayout(row_g)
-            form.addRow(_("Glossary (JSON)"), wrap_g)
+            form.addRow(
+                _("Glossary (JSON)"),
+                field_row(self.tr_glossary_edit, browse_g, suggest_g),
+            )
 
+            details = self.tr_details = DetailsSection()
             self.tr_length_combo = QComboBox()
             for mode, label in (
                 ("off", _("Off")),
@@ -1308,18 +1315,20 @@ def main(locale: str | None = None) -> int:
             ):
                 self.tr_length_combo.addItem(label, mode)
             self.tr_length_combo.setCurrentIndex(1)
-            form.addRow(_("Length mode"), self.tr_length_combo)
+            details.add(_("Length mode"), self.tr_length_combo)
 
             self.tr_limit_spin = QSpinBox()
             self.tr_limit_spin.setRange(0, 100000)
             self.tr_limit_spin.setSpecialValueText(_("all"))
             self.tr_limit_spin.setValue(0)
-            form.addRow(_("Max cues (0 = all)"), self.tr_limit_spin)
+            details.add(
+                _("Max cues (0 = all)"), self.tr_limit_spin, name=_("Max cues")
+            )
 
             self.tr_batch_spin = QSpinBox()
             self.tr_batch_spin.setRange(1, 50)
             self.tr_batch_spin.setValue(20)
-            form.addRow(_("Batch size"), self.tr_batch_spin)
+            details.add(_("Batch size"), self.tr_batch_spin)
 
             self.tr_parallel_spin = QSpinBox()
             self.tr_parallel_spin.setRange(1, 4)
@@ -1330,7 +1339,7 @@ def main(locale: str | None = None) -> int:
                     "1 = serial"
                 )
             )
-            form.addRow(_("Parallel API requests"), self.tr_parallel_spin)
+            details.add(_("Parallel API requests"), self.tr_parallel_spin)
 
             self.tr_effort_combo = QComboBox()
             for effort, label in (
@@ -1342,29 +1351,30 @@ def main(locale: str | None = None) -> int:
             self.tr_effort_combo.setToolTip(
                 _("How deeply the model thinks before it translates")
             )
-            form.addRow(_("Thinking depth"), self.tr_effort_combo)
+            details.add(_("Thinking depth"), self.tr_effort_combo)
 
             self.tr_dry_run_cb = QCheckBox(_("Dry-run (estimate only, no API request)"))
             form.addRow("", self.tr_dry_run_cb)
             self.tr_fail_fast_cb = QCheckBox(_("Fail fast (stop on first target error)"))
-            form.addRow("", self.tr_fail_fast_cb)
+            details.add("", self.tr_fail_fast_cb, name=_("Fail fast"))
             self.tr_no_cache_cb = QCheckBox(
                 _("Ignore existing translate caches (still write fresh)")
             )
-            form.addRow("", self.tr_no_cache_cb)
+            details.add("", self.tr_no_cache_cb, name=_("Ignore caches"))
 
             self.tr_naming_combo = QComboBox()
             self.tr_naming_combo.addItem(_("{stem}_{lang}.srt"), "stem")
             self.tr_naming_combo.addItem("GRAN_TENKU_{lang}.srt", "gran_tenku")
-            naming_help = QLabel(
+            self.tr_naming_combo.setToolTip(
                 _("File names: stem → <SRT name>_<lang>.srt / gran_tenku → GRAN_TENKU_<lang>.srt")
             )
-            naming_help.setWordWrap(True)
-            form.addRow("", naming_help)
-            form.addRow(_("File naming"), self.tr_naming_combo)
+            details.add(_("File naming"), self.tr_naming_combo)
 
+            align_labels(form, details.form)
             layout.addLayout(form)
+            layout.addWidget(details)
             layout.addStretch(1)
+            self._connect_details(self._translate_tab, details)
 
         def _set_target_checked(self, code: str, checked: bool) -> None:
             state = Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked
@@ -1500,6 +1510,8 @@ def main(locale: str | None = None) -> int:
                 self.tr_fail_fast_cb.setChecked(bool(s["tr_fail_fast"]))
             if "tr_no_cache" in s:
                 self.tr_no_cache_cb.setChecked(bool(s["tr_no_cache"]))
+            self.build_details.set_open(bool(s.get("build_details_open")))
+            self.tr_details.set_open(bool(s.get("tr_details_open")))
             naming = s.get("tr_naming", "")
             if naming:
                 idx = self.tr_naming_combo.findData(naming)
@@ -1538,6 +1550,8 @@ def main(locale: str | None = None) -> int:
                 "ja_yomi": self.ja_yomi_cb.isChecked(),
                 "strip_emoticons": self.strip_emoticons_cb.isChecked(),
                 "no_cache": self.no_cache_cb.isChecked(),
+                "build_details_open": self.build_details.is_open(),
+                "tr_details_open": self.tr_details.is_open(),
                 "tr_srt_path": self.tr_srt_edit.text().strip(),
                 "tr_source_lang": self._current_code(self.tr_source_combo),
                 "tr_targets": self._selected_targets(),

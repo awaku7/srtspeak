@@ -19,6 +19,7 @@ All notable changes to this project are documented in this file.
 - Choose how deeply the model thinks for translation (`--reasoning-effort`, "Thinking depth" in the GUI).
 
 ### Changed
+- Tidier windows: rarely used items of the Build and Translate tabs are under "More settings", which names the items that differ from their initial value even while closed. The tabs scroll on low screens, the API key takes one line once it is set, all target languages are visible, and the cue list of the SRT editor is wider and resizable.
 - Translate faster: think at `low` by default and translate several languages at once. Defaults are now 20 cues per request and 4 concurrent requests over all languages. Results show the time and request count. Japanese reading, glossary and language detection also use `low`.
 - Translate the remaining English buttons and Japanese-only texts of the GUI.
 - Place speech on the timeline much faster (same result).

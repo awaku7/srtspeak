@@ -169,7 +169,7 @@ Official docs:
 | Resolve order | CLI: env → **OS keyring** → legacy Windows DPAPI (migrate) → `getpass`. GUI: key typed in the window → env → **OS keyring** → legacy Windows DPAPI |
 | dry-run | Key optional (text-model requests are skipped if missing) |
 | Real TTS / translate / glossary | resolve chain; missing → exit code 2 |
-| GUI | Key-ready state locks the field; **Change / Override** lets you enter another key, which takes priority over the environment and the stored key until the app closes. **Save on this PC** writes to OS storage; **Clear saved** removes only the stored key, not environment/session keys. |
+| GUI | Once a key is ready only its state is shown; **Change / Override** lets you enter another key, which takes priority over the environment and the stored key until the app closes. **Save on this PC** writes to OS storage; **Clear saved** removes only the stored key, not environment/session keys. |
 
 Windows cmd (current window only):
 
@@ -495,6 +495,8 @@ srtspeak gui
 
 There are three tabs: **Build** (speech), **Translate**, and **Volume**. The API key field, progress, and **Cancel** are shared. Press **Start** to build and **Translate** to translate; the Volume tab has its own buttons.
 
+Rarely used items are under **More settings** on the Build and Translate tabs (base WAV, max cues, parallel requests, ignoring caches and so on). Items that differ from their initial value are named in the heading even while it is closed, as in "Changed: Max cues". Whether it is open is remembered. The tabs scroll when the window is too low.
+
 #### Building
 
 1. Choose the subtitle in **SRT file**. The language is guessed from the file name. If it is wrong, pick it in **Language** or press **Detect** (uses the API).
@@ -670,7 +672,7 @@ Adjusted audio is saved next to the original under a name such as `{name}_lufs_-
 
 #### Translate
 
-Choose the source SRT, source language, one or more targets, and an output folder, then press **Translate**. **Suggest** creates a glossary from the SRT. **Length mode** controls how closely the spoken length follows the source; choose **Enforce** for a closer match. See the table in “Translate (SRT→SRT)” for each setting.
+Choose the source SRT, source language, one or more targets, and an output folder, then press **Translate**. **Suggest** creates a glossary from the SRT. **Length mode** under **More settings** controls how closely the spoken length follows the source; choose **Enforce** for a closer match. See the table in “Translate (SRT→SRT)” for each setting.
 
 #### Settings and logs
 

@@ -229,7 +229,7 @@ def test_dry_run_result_messages_en_ja() -> None:
     set_locale("ja")
     assert _(dry_title) == "ドライラン結果"
     assert "ドライラン" in _(dry_label)
-    assert "キュー" in _(dry_label)
+    assert "字幕" in _(dry_label)
     body = _(dry_body)
     assert "ドライラン完了" in body
     assert "言語:" in body
