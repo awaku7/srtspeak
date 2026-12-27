@@ -493,7 +493,7 @@ srtspeak gui
 ### TTS ビルド
 
 - パイプライン: parse → limit → **ja_yomi**（ja）→ TTS/cache → 正規化 → fit → timeline → report
-- TTS: xAI Grok unary REST のみ（`speed` は常に 1.0）
+- TTS: xAI Grok unary REST のみ（`speed` は `--tts-speed` / 字幕別設定、既定 1.0）
 - ja_yomi: Grok 4.7 Responses REST の structured JSON、バッチ 5、`out/work/{lang}/` にキャッシュ
 - strip_emoticons: **TTS 発話テキストのみ**顔文字除去。絵文字は保持。SRT キュー本文は変更しない。既定 **オン**
 - インライン音声タグ: SRT本文に xAI のタグを記述できます。例: `<whisper>秘密です。</whisper>[pause]`。`[long-pause]`、`[laugh]`、`[chuckle]`、`[giggle]`、`[cry]`、`[tsk]`、`[tongue-click]`、`[hum-tune]` など。日本語読み変換ではタグを保護し、読み変換後に元のタグを戻します。

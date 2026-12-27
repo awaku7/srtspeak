@@ -410,7 +410,9 @@ def main() -> int:
                 from srtspeak.core.srt_parser import apply_limit, parse_srt, read_srt_text
 
                 self.token.check()
-                cues = parse_srt(read_srt_text(self.srt_path)[0])
+                cues = parse_srt(
+                    read_srt_text(self.srt_path)[0], keep_speech_tags=False
+                )
                 cues = apply_limit(cues, self.limit)
                 suggested = suggest_glossary(
                     cues,
@@ -1628,6 +1630,7 @@ def main() -> int:
                     temperature=0.0,
                     max_output_tokens=128,
                     timeout=30,
+                    max_retries=0,  # runs on the UI thread
                 )
                 code = json.loads(result_text)["language_code"].strip().lower()
                 try:

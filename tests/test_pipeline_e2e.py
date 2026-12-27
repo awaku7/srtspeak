@@ -445,3 +445,36 @@ def test_build_parallel_requests_runs_distinct_tts_calls_concurrently(
     assert report["status"] == "ok"
     assert report["parallel_requests"] == 2
     assert max_active == 2
+
+
+@pytest.mark.parametrize("parallel_requests", [1, 2])
+def test_low_rate_base_wav_keeps_cached_audio_quality(
+    tmp_path: Path, parallel_requests: int
+) -> None:
+    srt = tmp_path / "in.srt"
+    srt.write_text(
+        "1\n00:00:00,000 --> 00:00:01,000\n<whisper>hello</whisper>\n",
+        encoding="utf-8",
+    )
+    base = tmp_path / "base.wav"
+    _write_pcm_wav(base, 2000, sample_rate=8000)
+    common: dict[str, Any] = {
+        "srt_path": srt,
+        "lang": "en",
+        "language_code": "en",
+        "out_dir": tmp_path / "out",
+        "work_dir": tmp_path / "work",
+        "parallel_requests": parallel_requests,
+    }
+    with patch(
+        "srtspeak.core.pipeline.synthesize_to_file", side_effect=_fake_synthesize
+    ) as tts:
+        run_build(BuildConfig(**common, base_wav=base), api_key="k")
+        report = run_build(BuildConfig(**common), api_key="k")
+
+    assert tts.call_count == 1
+    assert tts.call_args.kwargs["text"] == "<whisper>hello</whisper>"
+    assert report["cues"][0]["cache_hit"] is True
+    (cached,) = (tmp_path / "work" / "en" / "cache").iterdir()
+    with wave.open(str(cached), "rb") as w:
+        assert w.getframerate() == 48000

@@ -9,6 +9,7 @@ import pytest
 from srtspeak.core.srt_parser import (
     Cue,
     SrtParseError,
+    format_srt,
     parse_srt,
     parse_timestamp_ms,
 )
@@ -215,3 +216,23 @@ def test_window_is_half_open() -> None:
 
 def test_srt_parse_error_is_value_error() -> None:
     assert issubclass(SrtParseError, ValueError)
+
+
+def _one_cue_srt(text: str) -> str:
+    return f"1\n00:00:01,000 --> 00:00:02,000\n{text}\n"
+
+
+def test_speech_tags_survive_while_html_is_removed() -> None:
+    source = _one_cue_srt(
+        '<i><whisper>secret</whisper></i>[pause] <font color="red">'
+        "<higher-pitch>hi</higher-pitch></font> <slower>x</slower>"
+    )
+    expected = "<whisper>secret</whisper>[pause] <higher-pitch>hi</higher-pitch> x"
+    assert parse_srt(source)[0].text == expected
+    assert parse_srt(format_srt(parse_srt(source)))[0].text == expected
+    assert parse_srt(source, keep_speech_tags=False)[0].text == "secret[pause] hi x"
+
+
+def test_speech_tags_without_text_are_empty() -> None:
+    with pytest.raises(SrtParseError):
+        parse_srt(_one_cue_srt("<whisper></whisper>"))

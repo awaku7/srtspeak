@@ -798,19 +798,17 @@ def run_build(
                     tts_speed=cue_speed,
                     text_normalization=config.text_normalization,
                 )
-                shutil.copyfile(raw_path, cpath)
+                _store_in_cache(raw_path, cpath)
 
-            # normalize to mono s16le (base rate) for cues/
+            # Normalize to mono s16le (base rate) for cues/. The cache keeps the
+            # API audio: its key does not include the base WAV rate.
             _normalize_wav(
                 raw_path,
                 cue_out,
                 sample_rate=effective_sr,
                 ffmpeg=tools.ffmpeg,
             )
-            # keep normalized as cache/raw preferred
             shutil.copyfile(cue_out, raw_path)
-            if not cache_hit:
-                shutil.copyfile(cue_out, cpath)
 
             if config.parallel_requests == 1:
                 emit(

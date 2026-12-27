@@ -489,7 +489,7 @@ srtspeak gui
 ### TTS build
 
 - Pipeline: parse → limit → **ja_yomi** (ja) → TTS/cache → normalize → fit → timeline → report
-- TTS: xAI Grok unary REST only (`speed` always 1.0)
+- TTS: xAI Grok unary REST only (`speed` from `--tts-speed` / per-cue settings, default 1.0)
 - ja_yomi: Grok 4.7 Responses REST structured JSON, batch 5, cache under `out/work/{lang}/`
 - strip_emoticons: kaomoji stripped for **TTS speak text only**; emoji kept; stored SRT cues unchanged; default **on**
 - Inline speech tags: xAI tags can be written directly in SRT cue text, e.g. `<whisper>It is a secret.</whisper>[pause]`; also `[long-pause]`, `[laugh]`, `[chuckle]`, `[giggle]`, `[cry]`, `[tsk]`, `[tongue-click]`, and `[hum-tune]`. The Japanese yomi pass protects these tags and restores them after conversion.

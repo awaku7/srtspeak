@@ -244,7 +244,11 @@ def _seed_cache_from_output_srt(
     if not out_path.is_file():
         return 0
     try:
-        out_cues = parse_srt(out_path.read_text(encoding="utf-8"), fix_overlap=False)
+        out_cues = parse_srt(
+            out_path.read_text(encoding="utf-8"),
+            fix_overlap=False,
+            keep_speech_tags=False,
+        )
         validate_structure_lock(src_cues, out_cues)
     except (OSError, UnicodeError, TranslateError, ValueError):
         return 0
@@ -1071,7 +1075,7 @@ def run_translate(
         )
 
     text, srt_encoding = read_srt_text(config.srt_path)
-    src_cues = parse_srt(text, fix_overlap=False)
+    src_cues = parse_srt(text, fix_overlap=False, keep_speech_tags=False)
     src_cues = apply_limit(src_cues, config.limit)
     if not src_cues:
         raise TranslateError("no cues after limit")

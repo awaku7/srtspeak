@@ -7,6 +7,8 @@ import urllib.error
 import urllib.request
 from typing import Any
 
+from srtspeak.core.http_retry import MAX_RETRIES, TRANSPORT_ERRORS, send_with_retry
+
 RESPONSES_URL = "https://api.x.ai/v1/responses"
 DEFAULT_GROK_MODEL = "grok-4.7"
 DEFAULT_TIMEOUT_S = 300
@@ -66,11 +68,13 @@ def request_responses_text(
     max_output_tokens: int | None = None,
     temperature: float | None = None,
     timeout: float = DEFAULT_TIMEOUT_S,
+    max_retries: int = MAX_RETRIES,
 ) -> str:
     """Send one non-streaming Responses request and return assistant text.
 
     ``store=False`` preserves the app's previous behavior of not retaining
     prompts and outputs for later retrieval on the provider's servers.
+    Temporary failures are retried up to *max_retries* times.
     """
     key = api_key.strip()
     if not key:
@@ -107,9 +111,13 @@ def request_responses_text(
         },
         method="POST",
     )
-    try:
+
+    def _send() -> bytes:
         with urllib.request.urlopen(req, timeout=timeout) as response:
-            raw = response.read().decode("utf-8")
+            return response.read()
+
+    try:
+        raw = send_with_retry(_send, max_retries=max_retries).decode("utf-8")
     except urllib.error.HTTPError as exc:
         try:
             detail = exc.read(500).decode("utf-8", errors="replace").strip()
@@ -121,7 +129,7 @@ def request_responses_text(
         raise ResponsesAPIError(message, status=int(exc.code)) from exc
     except urllib.error.URLError as exc:
         raise ResponsesAPIError(f"Responses API network error: {exc.reason}") from exc
-    except OSError as exc:
+    except TRANSPORT_ERRORS as exc:
         raise ResponsesAPIError(f"Responses API network error: {exc}") from exc
 
     try:
