@@ -101,6 +101,23 @@ def load_glossary(path: Path | None) -> dict[str, Any]:
         raise GlossaryError(f"glossary load failed: {exc}") from exc
     if not isinstance(data, dict):
         raise GlossaryError("glossary must be a JSON object")
+    if isinstance(data.get("do_not_translate"), str):
+        data["do_not_translate"] = [data["do_not_translate"]]
+    # Entries of another shape would be ignored, and lost when saving.
+    if not isinstance(data.get("do_not_translate") or [], list):
+        raise GlossaryError(
+            _("“do_not_translate” in the glossary must be a list: {path}").format(
+                path=path
+            )
+        )
+    terms = data.get("terms") or []
+    if not isinstance(terms, list) or not all(isinstance(t, dict) for t in terms):
+        raise GlossaryError(
+            _(
+                "“terms” in the glossary must be a list of entries such as "
+                '{{"source": "…", "en": "…"}}: {path}'
+            ).format(path=path)
+        )
     return data
 
 

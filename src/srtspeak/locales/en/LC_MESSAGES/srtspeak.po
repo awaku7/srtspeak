@@ -2068,3 +2068,12 @@ msgstr "Tongue click"
 
 msgid "Lip smack"
 msgstr "Lip smack"
+
+msgid "{taken} was edited or has speech settings, so it was kept. The new translation was saved as {name}"
+msgstr "{taken} was edited or has speech settings, so it was kept. The new translation was saved as {name}"
+
+msgid "“do_not_translate” in the glossary must be a list: {path}"
+msgstr "“do_not_translate” in the glossary must be a list: {path}"
+
+msgid "“terms” in the glossary must be a list of entries such as {{\"source\": \"…\", \"en\": \"…\"}}: {path}"
+msgstr "“terms” in the glossary must be a list of entries such as {{\"source\": \"…\", \"en\": \"…\"}}: {path}"

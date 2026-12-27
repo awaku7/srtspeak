@@ -30,6 +30,7 @@ from srtspeak.core.speech_profiles import (
     load_speech_profiles,
     prepare_tts_text,
 )
+from srtspeak.core.speech_tags import strip_tags
 from srtspeak.core.srt_parser import Cue, apply_limit, parse_srt, read_srt_text
 from srtspeak.core.timeline import write_timeline_wav
 from srtspeak.core.tts_xai import TtsError, synthesize_to_file
@@ -64,9 +65,10 @@ def _use_tts_text(
     The Japanese yomi pass then converts what is spoken, not the unused subtitle.
     """
     spoken = {
-        index: profile.tts_text
+        index: text
         for index, profile in profiles.items()
-        if profile.tts_text and profile.tts_text.strip()
+        # <i> and the like are removed from subtitles when they are read.
+        if (text := strip_tags(profile.tts_text or "", keep_speech_tags=True).strip())
     }
     return (
         [replace(c, text=spoken[c.index]) if c.index in spoken else c for c in cues],
@@ -764,6 +766,7 @@ def run_build(
     base_format = _base_wav_format(config.base_wav) if config.base_wav else (1, 0, 2)
 
     token = cancel_token or CancellationToken()
+    tools = resolve_ffmpeg()  # also before any paid request
     started_at = _utc_now_iso()
     warnings: list[str] = []
 
@@ -832,7 +835,6 @@ def run_build(
         lang=config.lang,
     )
 
-    tools = resolve_ffmpeg()
     if tools.source == "imageio_ffmpeg":
         warnings.append("ffmpeg resolved via imageio-ffmpeg fallback")
 

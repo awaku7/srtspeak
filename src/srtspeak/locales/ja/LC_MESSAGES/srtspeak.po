@@ -2080,3 +2080,12 @@ msgstr "舌を鳴らす"
 
 msgid "Lip smack"
 msgstr "唇を鳴らす"
+
+msgid "{taken} was edited or has speech settings, so it was kept. The new translation was saved as {name}"
+msgstr "{taken} は手で直されているか、音声設定が付いているため、残しました。新しい訳は {name} に保存しました"
+
+msgid "“do_not_translate” in the glossary must be a list: {path}"
+msgstr "用語集の「do_not_translate」は一覧（[…]）で書いてください: {path}"
+
+msgid "“terms” in the glossary must be a list of entries such as {{\"source\": \"…\", \"en\": \"…\"}}: {path}"
+msgstr "用語集の「terms」は {{\"source\": \"…\", \"en\": \"…\"}} の形の一覧（[…]）で書いてください: {path}"

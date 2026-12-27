@@ -2024,3 +2024,12 @@ msgstr ""
 
 msgid "Lip smack"
 msgstr ""
+
+msgid "{taken} was edited or has speech settings, so it was kept. The new translation was saved as {name}"
+msgstr ""
+
+msgid "“do_not_translate” in the glossary must be a list: {path}"
+msgstr ""
+
+msgid "“terms” in the glossary must be a list of entries such as {{\"source\": \"…\", \"en\": \"…\"}}: {path}"
+msgstr ""

@@ -22,6 +22,14 @@ All notable changes to this project are documented in this file.
 - Show each voice's gender in the GUI voice list, and add the gender of the 10 voices that had none so the gender filter and `voices --voice-filter` find them.
 
 ### Fixed
+- Translating again no longer overwrites translations that were edited or have speech settings. The new translation is saved under a name with `_new_` and announced.
+- `build-all` still builds the other languages when one fails, and `summary.json` lists the failed languages and reasons.
+- Check the shape of a glossary before the paid suggestion. Glossaries of another shape lost their content, and unreadable ones lost the suggestion.
+- Report a missing ffmpeg before the Japanese reading pass uses the API.
+- Show the cue count on the Translate tab and suggest a glossary also for cues that overlap in time.
+- `srtspeak --locale ja gui` now uses the given language.
+- Remember when no target language is checked.
+- Do not send formatting tags such as `<i>` in TTS text to the speech API.
 - A cancelled build is shown as cancelled instead of finished, and result states are translated.
 - Cancelled builds, dry runs and runs over the first cues no longer replace the record of complete audio (`report_{name}_{id}.json`). Their records are saved with `_partial`, `_dry_run` and `_firstN`. `report.json` still describes the latest run.
 - Repeat a translation request once also when cue numbers are missing or a translation is empty. Translations that contain only tags, and unusable values, no longer fail forever from the cache.
