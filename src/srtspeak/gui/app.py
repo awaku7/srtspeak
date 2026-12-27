@@ -563,6 +563,9 @@ def main() -> int:
             self._on_tab_changed(self.tabs.currentIndex())
 
         def _key_status_text(self) -> str:
+            # Same priority as _current_api_key: a typed key comes first.
+            if self._session_key:
+                return _("API key ready (this session)")
             st = api_key_status()
             if st == "set (env)":
                 return _("API key ready (from environment)")
@@ -570,8 +573,6 @@ def main() -> int:
                 return _("API key ready (from keyring)")
             if st == "set (dpapi)":
                 return _("API key ready (from DPAPI)")
-            if self._session_key:
-                return _("API key ready (this session)")
             return _("No API key yet — paste above")
 
         def _refresh_key_ui(self) -> None:
@@ -608,7 +609,7 @@ def main() -> int:
                 self.key_edit.setFocus()
 
         def _current_api_key(self) -> str:
-            """Resolve key for GUI actions: field > session > env/keyring/dpapi."""
+            """Resolve key for GUI actions: field > session > env > keyring/dpapi."""
             typed = normalize_api_key(self.key_edit.text())
             if self._key_override_enabled and not typed:
                 return ""
@@ -617,7 +618,12 @@ def main() -> int:
                 self._key_override_enabled = False
                 self.key_edit.clear()
                 self._refresh_key_ui()
-            return resolve_api_key(prompt=False, session_key=self._session_key) or ""
+            return (
+                resolve_api_key(
+                    prompt=False, session_key=self._session_key, prefer_session=True
+                )
+                or ""
+            )
 
         def _save_api_key_secure(self) -> None:
             if not secure_store_available():
@@ -650,7 +656,8 @@ def main() -> int:
                     _("Could not save key: ") + str(exc),
                 )
                 return
-            self._session_key = key
+            # Keep the session key only while another source would win without it.
+            self._session_key = None if resolve_api_key(prompt=False) == key else key
             self._key_override_enabled = False
             # Do not leave plaintext lingering in the field after save.
             self.key_edit.clear()
@@ -717,7 +724,7 @@ def main() -> int:
             copy_styles_btn = QPushButton("音声スタイルを他言語SRTへコピー")
             copy_styles_btn.setToolTip(
                 "現在のSRTの字幕番号・タイミングを照合し、複数の翻訳SRTへ"
-                "抑揚と字幕別話速を一括反映します。"
+                "抑揚・字幕別話速・字幕別の声を一括反映します。"
             )
             copy_styles_btn.clicked.connect(self._copy_speech_styles)
             form.addRow("", copy_styles_btn)
@@ -1511,11 +1518,11 @@ def main() -> int:
             except ValueError as exc:
                 QMessageBox.warning(self, "音声スタイル", str(exc))
                 return
-            if not any(p.style or p.speed is not None for p in profiles.values()):
+            if not any(p.has_delivery for p in profiles.values()):
                 QMessageBox.information(
                     self,
                     "音声スタイル",
-                    "元のSRTに保存済みの抑揚または字幕別話速がありません。"
+                    "元のSRTに保存済みの抑揚・字幕別話速・字幕別の声がありません。"
                     "先に「SRT編集 / 音声表現」で設定して保存してください。",
                 )
                 return
@@ -1537,7 +1544,7 @@ def main() -> int:
                 self,
                 "音声スタイルをコピー",
                 f"{len(targets)} 個の翻訳SRTへ、字幕番号と時間が一致する字幕の"
-                "抑揚・字幕別話速を反映します。TTS専用本文は翻訳先の設定を保持します。"
+                "抑揚・字幕別話速・字幕別の声を反映します。TTS専用本文は翻訳先の設定を保持します。"
                 "\n\n続行しますか？",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,

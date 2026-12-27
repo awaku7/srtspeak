@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from pathlib import Path
 
 from PySide6.QtWidgets import (
@@ -12,6 +13,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
+    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -39,9 +41,11 @@ from srtspeak.core.srt_parser import (
     parse_srt,
     parse_timestamp_ms,
 )
+from srtspeak.core.voices import list_builtin_voices, voice_label
 from srtspeak.i18n import _
 
 NEW_CUE_MS = 2_000
+KEEP = "__keep__"  # bulk choice: leave the setting of each cue as it is
 _UTF8_NAMES = {"utf-8", "utf-8-sig"}
 _BLANK_LINE_RE = re.compile(r"\n[ \t\u3000]*\n")
 
@@ -115,12 +119,14 @@ class SrtEditorDialog(QDialog):
                     "tts_text": (profile.tts_text or "").strip(),
                     "style": profile.style or "",
                     "speed": profile.speed,
+                    "voice_id": profile.voice_id or "",
                 }
             )
         self._saved_rows = self._snapshot()
         self._active_row: int | None = None
+        self._match_choices: list[tuple[str, tuple[str, str] | None]] = []
         self._refresh_title()
-        self.setMinimumSize(820, 600)
+        self.setMinimumSize(900, 650)
 
         root = QVBoxLayout(self)
         help_label = QLabel(
@@ -139,7 +145,15 @@ class SrtEditorDialog(QDialog):
         self.cue_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         self.cue_list.setToolTip(_("Use Ctrl / Shift to select several cues."))
         self.cue_list.currentRowChanged.connect(self._select_row)
-        body.addWidget(self.cue_list)
+        self.match_combo = QComboBox()
+        self.match_combo.setToolTip(
+            _("Selects every cue that uses the chosen voice or style.")
+        )
+        self.match_combo.activated.connect(self._select_matching)
+        list_column = QVBoxLayout()
+        list_column.addWidget(self.match_combo)
+        list_column.addWidget(self.cue_list, 1)
+        body.addLayout(list_column)
 
         form = QFormLayout()
         self.start_edit = QLineEdit()
@@ -167,15 +181,15 @@ class SrtEditorDialog(QDialog):
         self.style_combo = self._create_style_combo()
         form.addRow(_("Delivery style"), self.style_combo)
 
+        self.voice_combo = self._create_voice_combo()
+        form.addRow(_("Voice"), self.voice_combo)
+        # Keep the list and the selection choices up to date while editing.
+        for combo in (self.style_combo, self.voice_combo):
+            combo.activated.connect(lambda *_args: self._store_current())
+
         speed_row = QHBoxLayout()
         self.speed_override = QCheckBox(_("Override speed for this cue only"))
-        self.speed_spin = QDoubleSpinBox()
-        self.speed_spin.setRange(MIN_TTS_SPEED, MAX_TTS_SPEED)
-        self.speed_spin.setDecimals(2)
-        self.speed_spin.setSingleStep(0.05)
-        self.speed_spin.setValue(1.0)
-        self.speed_spin.setSuffix("×")
-        self.speed_spin.setEnabled(False)
+        self.speed_spin = self._create_speed_spin()
         self.speed_override.toggled.connect(self.speed_spin.setEnabled)
         speed_row.addWidget(self.speed_override)
         speed_row.addWidget(self.speed_spin)
@@ -187,15 +201,33 @@ class SrtEditorDialog(QDialog):
         body.addLayout(form, 1)
         root.addLayout(body, 1)
 
-        bulk_row = QHBoxLayout()
-        bulk_row.addWidget(QLabel(_("Set style for selected cues")))
-        self.bulk_style_combo = self._create_style_combo()
-        self.bulk_style_btn = self._create_button(
-            _("Apply to selected cues"), self._apply_bulk_style
+        bulk_box = QGroupBox(_("Change selected cues together"))
+        bulk_row = QHBoxLayout(bulk_box)
+        self.bulk_style_combo = self._create_style_combo(keep_option=True)
+        self.bulk_voice_combo = self._create_voice_combo(keep_option=True)
+        self.bulk_speed_combo = QComboBox()
+        self.bulk_speed_combo.addItem(_("No change"), KEEP)
+        self.bulk_speed_combo.addItem(_("Overall speed"), "default")
+        self.bulk_speed_combo.addItem(_("Set to"), "set")
+        self.bulk_speed_spin = self._create_speed_spin()
+        self.bulk_speed_combo.currentIndexChanged.connect(
+            lambda *_args: self.bulk_speed_spin.setEnabled(
+                self.bulk_speed_combo.currentData() == "set"
+            )
         )
-        bulk_row.addWidget(self.bulk_style_combo, 1)
-        bulk_row.addWidget(self.bulk_style_btn)
-        root.addLayout(bulk_row)
+        self.bulk_apply_btn = self._create_button(
+            _("Apply to selected cues"), self._apply_bulk
+        )
+        for label, combo, stretch in (
+            (_("Style"), self.bulk_style_combo, 1),
+            (_("Voice"), self.bulk_voice_combo, 1),
+            (_("Speed"), self.bulk_speed_combo, 0),
+        ):
+            bulk_row.addWidget(QLabel(label))
+            bulk_row.addWidget(combo, stretch)
+        bulk_row.addWidget(self.bulk_speed_spin)
+        bulk_row.addWidget(self.bulk_apply_btn)
+        root.addWidget(bulk_box)
 
         self.status_label = QLabel("")
         self.status_label.setWordWrap(True)
@@ -229,8 +261,34 @@ class SrtEditorDialog(QDialog):
         button.clicked.connect(lambda *_args: handler())
         return button
 
-    def _create_style_combo(self) -> QComboBox:
+    def _create_speed_spin(self) -> QDoubleSpinBox:
+        spin = QDoubleSpinBox()
+        spin.setRange(MIN_TTS_SPEED, MAX_TTS_SPEED)
+        spin.setDecimals(2)
+        spin.setSingleStep(0.05)
+        spin.setValue(1.0)
+        spin.setSuffix("×")
+        spin.setEnabled(False)
+        return spin
+
+    def _create_voice_combo(self, *, keep_option: bool = False) -> QComboBox:
         combo = QComboBox()
+        # Long descriptions must not widen the dialog.
+        combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        combo.setMinimumContentsLength(12)
+        if keep_option:
+            combo.addItem(_("No change"), KEEP)
+        combo.addItem(_("Voice chosen for the build"), "")
+        for voice in list_builtin_voices():
+            combo.addItem(voice_label(voice), voice.voice_id)
+        return combo
+
+    def _create_style_combo(self, *, keep_option: bool = False) -> QComboBox:
+        combo = QComboBox()
+        if keep_option:
+            combo.addItem(_("No change"), KEEP)
         for label, tag in STYLE_OPTIONS:
             combo.addItem(_(label), tag)
         return combo
@@ -247,6 +305,7 @@ class SrtEditorDialog(QDialog):
             self.caption_edit,
             self.tts_text_edit,
             self.style_combo,
+            self.voice_combo,
             self.speed_override,
             self.delete_btn,
         ):
@@ -280,8 +339,10 @@ class SrtEditorDialog(QDialog):
             tts_text=self.tts_text_edit.toPlainText().strip(),
             style=str(self.style_combo.currentData() or ""),
             speed=speed,
+            voice_id=str(self.voice_combo.currentData() or ""),
         )
         self._update_list_item(row)
+        self._refresh_match_combo()
 
     def _select_row(self, row: int) -> None:
         self._store_current()
@@ -290,6 +351,13 @@ class SrtEditorDialog(QDialog):
             self._set_fields_enabled(False)
             return
         self._active_row = row
+        self._load_fields(row)
+        self._set_fields_enabled(True)
+        self.status_label.setText(
+            _("Cue {number} of {total}").format(number=row + 1, total=len(self._rows))
+        )
+
+    def _load_fields(self, row: int) -> None:
         data = self._rows[row]
         self.start_edit.setText(str(data["start"]))
         self.end_edit.setText(str(data["end"]))
@@ -297,13 +365,14 @@ class SrtEditorDialog(QDialog):
         self.tts_text_edit.setPlainText(str(data["tts_text"]))
         style_index = self.style_combo.findData(str(data["style"]))
         self.style_combo.setCurrentIndex(max(0, style_index))
+        voice_id = str(data["voice_id"])
+        if self.voice_combo.findData(voice_id) < 0:
+            # A custom voice; keep it instead of falling back silently.
+            self.voice_combo.addItem(voice_id, voice_id)
+        self.voice_combo.setCurrentIndex(self.voice_combo.findData(voice_id))
         speed = data["speed"]
         self.speed_override.setChecked(speed is not None)
         self.speed_spin.setValue(float(speed) if speed is not None else 1.0)
-        self._set_fields_enabled(True)
-        self.status_label.setText(
-            _("Cue {number} of {total}").format(number=row + 1, total=len(self._rows))
-        )
 
     def _refresh_cue_list(self, select: int) -> None:
         """Rebuild the list from ``_rows`` and select one row.
@@ -317,6 +386,7 @@ class SrtEditorDialog(QDialog):
             self.cue_list.addItem(QListWidgetItem(""))
             self._update_list_item(row)
         self.cue_list.blockSignals(False)
+        self._refresh_match_combo()
         if self._rows:
             self.cue_list.setCurrentRow(min(max(select, 0), len(self._rows) - 1))
             return
@@ -333,29 +403,91 @@ class SrtEditorDialog(QDialog):
         preview = " ".join(str(data["text"]).split())
         if len(preview) > 42:
             preview = preview[:39] + "..."
+        voice = f"[{data['voice_id']}] " if data["voice_id"] else ""
         self.cue_list.item(row).setText(
-            f"{row + 1:04d}  {data['start']}  {preview or _('(no text)')}"
+            f"{row + 1:04d}  {data['start']}  {voice}{preview or _('(no text)')}"
         )
 
     def _selected_rows(self) -> list[int]:
         return sorted(self.cue_list.row(item) for item in self.cue_list.selectedItems())
 
+    def _refresh_match_combo(self) -> None:
+        """List only the voices and styles that this SRT really uses."""
+        choices: list[tuple[str, tuple[str, str] | None]] = [
+            (_("Select cues by voice or style…"), None)
+        ]
+        voices = Counter(str(data["voice_id"]) for data in self._rows)
+        for voice_id, count in sorted(voices.items()):
+            name = voice_id or _("Voice chosen for the build")
+            choices.append(
+                (
+                    _("Voice: {name} ({n})").format(name=name, n=count),
+                    ("voice_id", voice_id),
+                )
+            )
+        styles = Counter(str(data["style"]) for data in self._rows)
+        for label, tag in STYLE_OPTIONS:
+            if styles[tag]:
+                choices.append(
+                    (
+                        _("Style: {name} ({n})").format(name=_(label), n=styles[tag]),
+                        ("style", tag),
+                    )
+                )
+        if choices == self._match_choices:
+            return
+        self._match_choices = choices
+        self.match_combo.clear()
+        self.match_combo.addItems([text for text, _match in choices])
+
+    def _select_matching(self, choice: int) -> None:
+        match = self._match_choices[choice][1]
+        self.match_combo.setCurrentIndex(0)
+        if match is None:
+            return
+        field, value = match
+        self._store_current()
+        rows = [row for row, data in enumerate(self._rows) if data[field] == value]
+        if not rows:
+            return
+        self.cue_list.setCurrentRow(rows[0])
+        self.cue_list.clearSelection()
+        for row in rows:
+            self.cue_list.item(row).setSelected(True)
+        self.cue_list.scrollToItem(self.cue_list.item(rows[0]))
+        self.status_label.setText(_("Selected {n} cues.").format(n=len(rows)))
+
     # ----- editing actions --------------------------------------------------
 
-    def _apply_bulk_style(self) -> None:
+    def _apply_bulk(self) -> None:
         selected_rows = self._selected_rows()
         if not selected_rows:
-            self.status_label.setText(_("Select the cues to apply the style to."))
+            self.status_label.setText(_("Select the cues to change."))
+            return
+        changes: dict[str, object] = {}
+        for field, combo in (
+            ("style", self.bulk_style_combo),
+            ("voice_id", self.bulk_voice_combo),
+        ):
+            if combo.currentData() != KEEP:
+                changes[field] = str(combo.currentData() or "")
+        speed_choice = self.bulk_speed_combo.currentData()
+        if speed_choice != KEEP:
+            changes["speed"] = (
+                self.bulk_speed_spin.value() if speed_choice == "set" else None
+            )
+        if not changes:
+            self.status_label.setText(_("Choose a style, voice or speed to apply."))
             return
         self._store_current()
-        style = str(self.bulk_style_combo.currentData() or "")
         for row in selected_rows:
-            self._rows[row]["style"] = style
-        if self._active_row in selected_rows:
-            style_index = self.style_combo.findData(style)
-            self.style_combo.setCurrentIndex(max(style_index, 0))
+            self._rows[row].update(changes)
+            self._update_list_item(row)
+        if self._active_row is not None:
+            self._load_fields(self._active_row)
+        self._refresh_match_combo()
         self.status_label.setText(
-            _("Applied the style to {n} cues.").format(n=len(selected_rows))
+            _("Changed {n} cues.").format(n=len(selected_rows))
         )
 
     def _add_cue(self) -> None:
@@ -387,6 +519,7 @@ class SrtEditorDialog(QDialog):
                 "tts_text": "",
                 "style": "",
                 "speed": None,
+                "voice_id": "",
             },
         )
         self._refresh_cue_list(position)
@@ -487,6 +620,7 @@ class SrtEditorDialog(QDialog):
                 tts_text=str(data["tts_text"]).strip() or None,
                 style=str(data["style"]) or None,
                 speed=float(data["speed"]) if data["speed"] is not None else None,
+                voice_id=str(data["voice_id"]) or None,
             )
             try:
                 profile.validate()

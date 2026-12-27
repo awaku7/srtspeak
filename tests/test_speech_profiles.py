@@ -183,3 +183,23 @@ def test_failed_profile_save_restores_srt_and_profile(
 )
 def test_style_is_not_added_twice(text: str, expected: str) -> None:
     assert prepare_tts_text(text, CueSpeechProfile(style="soft")) == expected
+
+
+def test_voice_round_trip_validation_and_copy(tmp_path: Path) -> None:
+    source, target = tmp_path / "ja.srt", tmp_path / "en.srt"
+    for path, text in ((source, "\u3042"), (target, "a")):
+        path.write_text(
+            f"1\n00:00:00,000 --> 00:00:01,000\n{text}\n", encoding="utf-8"
+        )
+    profiles = {1: CueSpeechProfile(voice_id="eve")}
+    save_speech_profiles(source, profiles)
+    assert load_speech_profiles(source) == profiles
+
+    save_speech_profiles(target, {1: CueSpeechProfile(tts_text="A")})
+    assert copy_speech_styles(source, target) == 1
+    assert load_speech_profiles(target) == {
+        1: CueSpeechProfile(tts_text="A", voice_id="eve")
+    }
+
+    with pytest.raises(ValueError, match="invalid voice_id"):
+        CueSpeechProfile(voice_id="../eve").validate()

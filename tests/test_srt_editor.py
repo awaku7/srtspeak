@@ -118,7 +118,7 @@ def test_editor_applies_style_to_multiple_selected_cues(qapp, tmp_path: Path) ->
         dialog.bulk_style_combo.findData("whisper")
     )
 
-    dialog._apply_bulk_style()
+    dialog._apply_bulk()
     _cues, profiles = dialog._collect()
 
     assert {index: profile.style for index, profile in profiles.items()} == {
@@ -409,3 +409,105 @@ def test_unsaved_profiles_are_offered_for_saving_on_close(
     boxes.questions.clear()
     dialog.close()
     assert boxes.questions == []
+
+
+def _choose(combo, data: str) -> None:  # type: ignore[no-untyped-def]
+    index = combo.findData(data)
+    assert index >= 0
+    combo.setCurrentIndex(index)
+
+
+def test_bulk_changes_only_chosen_settings_of_scattered_cues(
+    boxes, tmp_path: Path
+) -> None:
+    before = {1: CueSpeechProfile(style="soft", speed=0.8), 2: CueSpeechProfile(speed=1.1)}
+    dialog = _editor(tmp_path / "a.srt", _cues(5), before)
+    dialog.cue_list.setCurrentRow(0)
+    for row in (2, 4):
+        dialog.cue_list.item(row).setSelected(True)
+
+    dialog._apply_bulk()  # everything is "No change"
+    assert dialog._collect()[1] == before
+
+    _choose(dialog.bulk_voice_combo, "eve")
+    dialog._apply_bulk()
+    assert dialog.voice_combo.currentData() == "eve"
+    assert "[eve]" in dialog.cue_list.item(4).text()
+    assert "[eve]" not in dialog.cue_list.item(3).text()
+    assert dialog._collect()[1] == {
+        1: CueSpeechProfile(style="soft", speed=0.8, voice_id="eve"),
+        2: CueSpeechProfile(speed=1.1),
+        3: CueSpeechProfile(voice_id="eve"),
+        5: CueSpeechProfile(voice_id="eve"),
+    }
+
+    _choose(dialog.bulk_voice_combo, "")
+    _choose(dialog.bulk_speed_combo, "set")
+    assert dialog.bulk_speed_spin.isEnabled()
+    dialog.bulk_speed_spin.setValue(1.2)
+    dialog._apply_bulk()
+    assert dialog._collect()[1][5] == CueSpeechProfile(speed=1.2)
+
+    _choose(dialog.bulk_speed_combo, "default")
+    dialog._apply_bulk()
+    assert dialog._collect()[1] == {
+        1: CueSpeechProfile(style="soft"),
+        2: CueSpeechProfile(speed=1.1),
+    }
+
+
+def test_custom_voice_is_kept_when_viewed(boxes, tmp_path: Path) -> None:
+    profiles = {1: CueSpeechProfile(voice_id="nlbqfwie")}
+    dialog = _editor(tmp_path / "a.srt", _cues(2), profiles)
+    dialog.cue_list.setCurrentRow(1)
+    assert dialog.voice_combo.currentData() == ""
+    dialog.cue_list.setCurrentRow(0)
+    assert dialog.voice_combo.currentData() == "nlbqfwie"
+    assert not dialog._has_unsaved_changes()
+    assert dialog._collect()[1] == profiles
+
+
+def _pick_match(dialog, text: str) -> None:  # type: ignore[no-untyped-def]
+    index = dialog.match_combo.findText(text)
+    assert index > 0, [
+        dialog.match_combo.itemText(i) for i in range(dialog.match_combo.count())
+    ]
+    dialog.match_combo.activated.emit(index)
+
+
+def test_cues_can_be_selected_by_voice_or_style(boxes, tmp_path: Path) -> None:
+    profiles = {
+        2: CueSpeechProfile(voice_id="eve"),
+        3: CueSpeechProfile(voice_id="custom1", style="soft"),
+        5: CueSpeechProfile(voice_id="eve", style="soft"),
+    }
+    dialog = _editor(tmp_path / "a.srt", _cues(5), profiles)
+    dialog.cue_list.setCurrentRow(3)
+    dialog.caption_edit.setPlainText("typed")  # must survive the selection
+
+    _pick_match(dialog, "Voice: eve (2)")
+    assert dialog._selected_rows() == [1, 4]
+    assert dialog.cue_list.currentRow() == 1
+    assert dialog.match_combo.currentIndex() == 0
+    assert "2 cues" in dialog.status_label.text()
+    assert _texts(dialog)[3] == "typed"
+
+    # The selection feeds the bulk change, and the choices follow the result.
+    _choose(dialog.bulk_voice_combo, "ara")
+    dialog._apply_bulk()
+    assert dialog.match_combo.findText("Voice: eve (2)") == -1
+    _pick_match(dialog, "Voice: ara (2)")
+    _pick_match(dialog, "Voice: custom1 (1)")
+    assert dialog._selected_rows() == [2]
+    _pick_match(dialog, "Style: Soft <soft> (2)")
+    assert dialog._selected_rows() == [2, 4]
+    _pick_match(dialog, "Voice: Voice chosen for the build (2)")
+    assert dialog._selected_rows() == [0, 3]
+
+    # Changing one cue updates the choices without leaving it.
+    _choose(dialog.voice_combo, "ara")
+    dialog.voice_combo.activated.emit(dialog.voice_combo.currentIndex())
+    assert "[ara]" in dialog.cue_list.item(0).text()
+    _pick_match(dialog, "Voice: ara (3)")
+    dialog._delete_cues()
+    assert _texts(dialog) == ["cue3", "typed"]

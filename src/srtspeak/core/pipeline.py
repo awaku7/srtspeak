@@ -25,6 +25,7 @@ from srtspeak.core.ja_yomi import apply_ja_yomi, init_ja_yomi_log
 from srtspeak.core.speech_profiles import (
     CueSpeechProfile,
     effective_tts_speed,
+    effective_voice_id,
     load_speech_profiles,
     prepare_tts_text,
 )
@@ -70,7 +71,10 @@ def _cue_tts_settings(
     cue: Cue,
     config: BuildConfig,
     profiles: dict[int, CueSpeechProfile],
-) -> tuple[str, float]:
+    *,
+    voice_id: str,
+) -> tuple[str, float, str]:
+    """Return the text, speed and voice to synthesize for one cue."""
     profile = profiles.get(cue.index)
     text = prepare_tts_text(
         cue.text,
@@ -78,7 +82,7 @@ def _cue_tts_settings(
         strip_emoticons=bool(config.strip_emoticons),
     )
     speed = effective_tts_speed(profile, config.tts_speed)
-    return text, speed
+    return text, speed, effective_voice_id(profile, voice_id)
 
 
 def _source_output_names(srt_path: Path, lang: str) -> tuple[str, str, str]:
@@ -462,7 +466,9 @@ def dry_run_build(
     total_chars = 0
     cue_rows: list[dict[str, Any]] = []
     for c in cues:
-        speak_text, _speed = _cue_tts_settings(c, config, speech_profiles)
+        speak_text, _speed, cue_voice = _cue_tts_settings(
+            c, config, speech_profiles, voice_id=voice_id
+        )
         text_chars = len(speak_text.strip())
         total_chars += text_chars
         cue_rows.append(
@@ -472,6 +478,7 @@ def dry_run_build(
                 "end_ms": c.end_ms,
                 "window_ms": c.window_ms,
                 "text_chars": text_chars,
+                "voice_id": cue_voice,
                 "raw_duration_ms": None,
             }
         )
@@ -548,10 +555,12 @@ def _parallel_synthesize_missing(
     cache_hits = 0
     for cue in cues:
         cancel_token.check()
-        speak_text, cue_speed = _cue_tts_settings(cue, config, speech_profiles)
+        speak_text, cue_speed, cue_voice = _cue_tts_settings(
+            cue, config, speech_profiles, voice_id=voice_id
+        )
         key = cache_key_hex(
             provider=config.provider,
-            voice_id=voice_id,
+            voice_id=cue_voice,
             language_code=config.language_code,
             text=speak_text,
             sample_rate=config.sample_rate,
@@ -570,6 +579,7 @@ def _parallel_synthesize_missing(
             spec = {
                 "text": speak_text,
                 "tts_speed": cue_speed,
+                "voice_id": cue_voice,
                 "temp_path": temp_path,
                 "cue_count": 0,
             }
@@ -593,7 +603,7 @@ def _parallel_synthesize_missing(
         spec = specs[key]
         synthesize_to_file(
             text=spec["text"],
-            voice_id=voice_id,
+            voice_id=spec["voice_id"],
             language_code=config.language_code,
             api_key=api_key,
             out_path=spec["temp_path"],
@@ -690,6 +700,13 @@ def run_build(
     cues, speech_profiles = _use_tts_text(
         apply_limit(parsed_cues, config.limit), speech_profiles
     )
+    unknown_voices = {
+        effective_voice_id(speech_profiles.get(c.index), voice_id) for c in cues
+    } - {voice_id, *builtin_voice_ids()}
+    for unknown in sorted(unknown_voices):
+        warnings.append(
+            f"cue voice_id {unknown!r} not in builtin catalog; relying on API"
+        )
     init_ja_yomi_log(_work_lang_dir(config))
     cues = apply_ja_yomi(
         cues,
@@ -783,12 +800,12 @@ def run_build(
                     lang=config.lang,
                 )
 
-            speak_text, cue_speed = _cue_tts_settings(
-                cue, config, speech_profiles
+            speak_text, cue_speed, cue_voice = _cue_tts_settings(
+                cue, config, speech_profiles, voice_id=voice_id
             )
             key = cache_key_hex(
                 provider=config.provider,
-                voice_id=voice_id,
+                voice_id=cue_voice,
                 language_code=config.language_code,
                 text=speak_text,
                 sample_rate=config.sample_rate,
@@ -815,7 +832,7 @@ def run_build(
             else:
                 synthesize_to_file(
                     text=speak_text,
-                    voice_id=voice_id,
+                    voice_id=cue_voice,
                     language_code=config.language_code,
                     api_key=api_key,
                     out_path=raw_path,
@@ -890,6 +907,7 @@ def run_build(
                     "window_ms": cue.window_ms,
                     "text_chars": len(speak_text.strip()),
                     "tts_speed": cue_speed,
+                    "voice_id": cue_voice,
                     "raw_duration_ms": fit_result.raw_duration_ms,
                     "fitted_duration_ms": fit_result.fitted_duration_ms,
                     "ratio": fit_result.ratio,

@@ -267,3 +267,12 @@ def test_has_api_key_secure_or(monkeypatch: pytest.MonkeyPatch) -> None:
         "srtspeak.core.secrets.has_api_key_dpapi", lambda **_k: True
     )
     assert has_api_key_secure() is True
+
+
+def test_session_key_wins_over_env_only_when_preferred(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("XAI_API_KEY", "env-key")
+    assert resolve_api_key(session_key="typed") == "env-key"
+    assert resolve_api_key(session_key="typed", prefer_session=True) == "typed"
+    assert resolve_api_key(session_key=None, prefer_session=True) == "env-key"

@@ -529,3 +529,41 @@ def test_tts_only_text_is_converted_and_counted(tmp_path: Path) -> None:
     sent = [call.kwargs["text"] for call in tts.call_args_list]
     assert sent == ["<soft>ほんじつは[pause]</soft>", "せかい"]
     assert [row["text_chars"] for row in report["cues"]] == [len(t) for t in sent]
+
+
+@pytest.mark.parametrize("parallel_requests", [1, 2])
+def test_cue_voice_overrides_build_voice(tmp_path: Path, parallel_requests: int) -> None:
+    srt = tmp_path / "in.srt"
+    # The same text in both cues: the voice must be part of the cache key.
+    srt.write_text(
+        "1\n00:00:00,000 --> 00:00:01,000\nhello\n\n"
+        "2\n00:00:01,000 --> 00:00:02,000\nhello\n",
+        encoding="utf-8",
+    )
+    cfg = BuildConfig(
+        srt_path=srt,
+        lang="en",
+        language_code="en",
+        voice_id="leo",
+        out_dir=tmp_path / "out",
+        work_dir=tmp_path / "work",
+        parallel_requests=parallel_requests,
+    )
+    with patch(
+        "srtspeak.core.pipeline.synthesize_to_file", side_effect=_fake_synthesize
+    ) as tts:
+        run_build(cfg, api_key="k")
+        assert [c.kwargs["voice_id"] for c in tts.call_args_list] == ["leo"]
+
+        save_speech_profiles(srt, {2: CueSpeechProfile(voice_id="eve")})
+        report = run_build(cfg, api_key="k")
+        assert [c.kwargs["voice_id"] for c in tts.call_args_list] == ["leo", "eve"]
+
+        save_speech_profiles(srt, {2: CueSpeechProfile(voice_id="custom1")})
+        custom = run_build(cfg, api_key="k")
+
+    assert [row["voice_id"] for row in report["cues"]] == ["leo", "eve"]
+    assert [row["cache_hit"] for row in report["cues"]] == [True, False]
+    assert not any("cue voice_id" in w for w in report["warnings"])
+    assert any("'custom1'" in w for w in custom["warnings"])
+    assert [r["voice_id"] for r in dry_run_build(cfg)["cues"]] == ["leo", "custom1"]

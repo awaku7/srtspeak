@@ -723,3 +723,42 @@ def test_run_translate_sends_text_without_speech_tags(tmp_path: Path) -> None:
         chat_fn=chat,
     )
     assert sent == ["秘密"]
+
+
+@pytest.mark.parametrize(
+    ("mode", "warned", "calls"),
+    [("off", False, 1), ("hint", False, 1), ("report-only", True, 1), ("enforce", True, 2)],
+)
+def test_length_mode_reports_cues_that_stay_too_long(
+    tmp_path: Path, mode: str, warned: bool, calls: int
+) -> None:
+    srt = tmp_path / "in.srt"
+    srt.write_text(
+        format_srt([Cue(1, 0, 1000, "short"), Cue(2, 1000, 2000, "long")]),
+        encoding="utf-8",
+    )
+    requests: list[list[dict]] = []
+
+    def chat(items, **_kwargs):  # type: ignore[no-untyped-def]
+        requests.append(items)
+        text = {1: "ok", 2: "x" * 80}
+        return {"cues": [{"index": i["index"], "text": text[i["index"]]} for i in items]}
+
+    report = run_translate(
+        TranslateConfig(
+            srt_path=srt,
+            source_lang="ja",
+            targets=["en"],
+            out_dir=tmp_path / "out",
+            work_dir=tmp_path / "work",
+            length_mode=mode,
+        ),
+        api_key="k",
+        progress_cb=lambda _event: None,
+        chat_fn=chat,
+    )
+    warnings = report["targets"]["en"]["warnings"]
+    assert any("too long" in w and "1/2 cues (index [2])" in w for w in warnings) is warned
+    assert len(requests) == calls
+    if mode == "report-only":
+        assert "max_chars" not in requests[0][0]

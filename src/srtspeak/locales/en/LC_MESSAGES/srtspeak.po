@@ -1565,9 +1565,6 @@ msgstr "Delete selected cues"
 msgid "Save edited SRT"
 msgstr "Save edited SRT"
 
-msgid "Set style for selected cues"
-msgstr "Set style for selected cues"
-
 msgid "Add cue after current"
 msgstr "Add cue after current"
 
@@ -1579,9 +1576,6 @@ msgstr "Save SRT as…"
 
 msgid "Close"
 msgstr "Close"
-
-msgid "Select the cues to apply the style to."
-msgstr "Select the cues to apply the style to."
 
 msgid "Select the cues to delete."
 msgstr "Select the cues to delete."
@@ -1633,10 +1627,6 @@ msgstr "SRT editor / Grok speech — {name}"
 #, python-brace-format
 msgid "Cue {number} of {total}"
 msgstr "Cue {number} of {total}"
-
-#, python-brace-format
-msgid "Applied the style to {n} cues."
-msgstr "Applied the style to {n} cues."
 
 msgid "Cannot add a cue"
 msgstr "Cannot add a cue"
@@ -1747,3 +1737,49 @@ msgstr "Formatting tags such as <i> and positions written after the times will b
 
 msgid "The speech settings do not match this SRT yet. Builds fail until you save here."
 msgstr "The speech settings do not match this SRT yet. Builds fail until you save here."
+
+msgid "No change"
+msgstr "No change"
+
+msgid "Voice chosen for the build"
+msgstr "Voice chosen for the build"
+
+msgid "Change selected cues together"
+msgstr "Change selected cues together"
+
+msgid "Style"
+msgstr "Style"
+
+msgid "Overall speed"
+msgstr "Overall speed"
+
+msgid "Set to"
+msgstr "Set to"
+
+msgid "Select the cues to change."
+msgstr "Select the cues to change."
+
+msgid "Choose a style, voice or speed to apply."
+msgstr "Choose a style, voice or speed to apply."
+
+#, python-brace-format
+msgid "Changed {n} cues."
+msgstr "Changed {n} cues."
+
+msgid "Selects every cue that uses the chosen voice or style."
+msgstr "Selects every cue that uses the chosen voice or style."
+
+msgid "Select cues by voice or style…"
+msgstr "Select cues by voice or style…"
+
+#, python-brace-format
+msgid "Voice: {name} ({n})"
+msgstr "Voice: {name} ({n})"
+
+#, python-brace-format
+msgid "Style: {name} ({n})"
+msgstr "Style: {name} ({n})"
+
+#, python-brace-format
+msgid "Selected {n} cues."
+msgstr "Selected {n} cues."

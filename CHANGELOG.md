@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [Unreleased]
 
 ### Added
+- Set a voice per cue in the SRT editor, and apply a style, voice and speed together to any selected cues. All cues with the same voice or style can be selected at once. Voices are also copied to translated SRTs.
 - Preview the selected voice in the GUI with a short sample in the current language and speed. Each combination is synthesized once (paid) and then played from the cache.
 
 ### Changed
@@ -13,6 +14,8 @@ All notable changes to this project are documented in this file.
 - Show each voice's gender in the GUI voice list, and add the gender of the 10 voices that had none so the gender filter and `voices --voice-filter` find them.
 
 ### Fixed
+- An API key typed in the GUI now takes priority over the environment variable.
+- The translation length mode `report-only` reports cues that are too long for their display time (it behaved like `off`). `enforce` also reports cues that remain too long.
 - Convert TTS-only text with the Japanese reading pass instead of the unused subtitle text (kanji was sent as is), and include TTS-only text and speech tags in dry-run character counts and costs.
 - SRT editor: announce before saving that formatting tags and positions are removed, and ask to save when closing after speech settings were kept or discarded.
 - SRT editor: ask before discarding unsaved changes, delete every selected cue, add cues after the current one, and stop Enter in a time field from pressing a button.
@@ -24,6 +27,9 @@ All notable changes to this project are documented in this file.
 - Keep xAI speech tags such as `<whisper>` written in SRT text for TTS and the SRT editor. Other HTML-like tags are still removed, and translation still uses plain text.
 - Cache TTS audio as received instead of resampled to the `--base-wav` rate. Entries cached by earlier versions with a low-rate base WAV remain; rebuild with `--no-cache` to replace them.
 - Retry temporary errors (429/500/502/503/504 and network failures) for translation, Japanese reading, and glossary requests as well as TTS; retry a read timeout once.
+
+### Documentation
+- Rewrite the GUI chapter of the README as step-by-step instructions, covering the SRT editor, voice preview, and volume tab.
 
 ## [0.1.10] - 2026-11-24
 
