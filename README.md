@@ -324,7 +324,7 @@ Main options:
 | `--language-code` | BCP-47 sent to API | lang default (`pt`→`pt-BR`) |
 | `--out` | Output root (lang appended) | `out` |
 | `--work-dir` | Work root | `out/work` |
-| `--voice-id` | Voice ID (or `lang=id` for build-all) | `leo` |
+| `--voice-id` | Voice ID (or `lang=id` for build-all). A voice set per cue takes priority | `leo` |
 | `--short-mode` | `pad` / `stretch` | `pad` |
 | `--max-speed` | Cap on atempo product; over → hard_trim | none |
 | `--tts-speed` | Grok synthesis speed multiplier (`0.7`–`1.5`); final cue-window fitting still applies | `1.0` |
@@ -469,21 +469,113 @@ If `--out` already exists and `--force` is not set, new suggestions are merged w
 srtspeak gui
 ```
 
-- Tabs: **Build** (TTS), **Translate**, and **Volume**
-- Build: SRT, language (BCP-47 + Detect), voice, **absolute** output folder + directory picker, base WAV, max cues, Grok speech speed, dry-run, ja_yomi, strip kaomoji, no-cache
-- **Voice preview:** **Preview** in the Build tab plays a short fixed sentence in the selected voice, language, and speed. Only the first preview of each combination uses the paid TTS API; samples are kept in `out/work/voice_preview/`.
-- **SRT edit / speech direction:** open the editor from the Build tab to edit cue text and timing, add/remove cues, and set TTS-only text, delivery style, speed, or voice per cue. Cues without a voice use the one chosen for the build. Use Ctrl/Shift to select cues, adjacent or not, or pick a voice or style above the list to select every cue that uses it, then apply a style, voice, and speed to them together. Choose **Overwrite** (confirmation required) or **Save As**; the saved SRT gets a matching `.srtspeak.json`, and spoken directions do not appear in subtitle text. The companion file is tied to the exact SRT contents, so if you edit the SRT elsewhere, open it in the editor, choose whether to keep the settings, and save again.
-- **Apply styles to translations:** after saving styles on a reference SRT, use **Apply speech styles to other languages** in the Build tab and select several translated SRTs at once. The app matches cue indices and timings, copies styles and per-cue speeds and voices, and preserves each target's TTS-text override. SRTs with different cue structure are skipped with an error; the translated text itself is never changed.
-- Grok styles use xAI speech tags such as `soft`, `whisper`, `higher-pitch`, `lower-pitch`, `slow`, `fast`, and `[pause]`. The API speed range is `0.7`–`1.5`; `--tts-speed` sets a global default and per-cue editor values override it. [xAI Text to Speech docs](https://docs.x.ai/developers/model-capabilities/audio/text-to-speech)
-- Translate: source SRT, source lang, multi-target checkboxes, **absolute** output folder + directory picker, glossary path + Suggest, length mode, batch size, naming (`stem` / `gran_tenku`), fail-fast, no-cache, dry-run
-- Shared: API key (masked) + status/placeholder showing load source (env / keyring / DPAPI / session) + **Save on this PC** / **Clear saved**
-- Key input: whitespace/newlines stripped (`normalize_api_key`); language detect uses the same resolve chain as build/translate
-- Completion: non-modal result dialog; main window stays open
-- Browse / path confirm: filename → source language guess (`guess_lang_from_filename`)
-- Progress: bottom status + bar (0–1000); worker → thread-safe queue + ~80ms drain; Cancel via `CancellationToken`
-- Optional diag: `SRTSPEAK_GUI_PROGRESS_LOG=1` → `out/work/gui_progress.log` only
-- Non-secret settings in **`gui_settings.json`** (never the key plaintext)
-- UTF-8 defaults: CLI/GUI set `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8` when unset
+There are three tabs: **Build** (speech), **Translate**, and Volume. The API key field, progress, **Start**, and **Cancel** are shared by all tabs. The Volume tab and the button that copies speech styles are currently labeled in Japanese only; their labels are quoted below.
+
+#### Building
+
+1. Choose the subtitle in **SRT file**. The language is guessed from the file name. If it is wrong, pick it in **Language** or press **Detect** (uses the API).
+2. Choose a **Voice**. Press **Preview** to hear it.
+3. If needed, press **Edit SRT / speech** to set voices and styles per cue.
+4. Check **Dry-run** and press **Start** to estimate characters and cost for free.
+5. Uncheck it and press **Start**. Audio is saved in `{lang}/` under the output folder.
+
+If you cancel, audio already received stays in the cache. Start again to continue from there.
+
+#### Voice preview
+
+Plays a short fixed sentence in the selected voice, language, and Grok speed.
+
+- Only the first preview of each combination uses the paid TTS API. After that the sample is played from `out/work/voice_preview/`.
+- The button changes to **Cancel** while loading and **Stop** while playing.
+
+#### SRT editor
+
+Choose an SRT in the Build tab and press **Edit SRT / speech**.
+
+**Settings per cue**
+
+| Field | Description |
+|-------|-------------|
+| Start time, End time | `HH:MM:SS,mmm` |
+| Subtitle text | Required. Blank lines inside the text are not allowed |
+| TTS text | Spoken instead of the subtitle text. Leave empty to speak the subtitle. Converted by the Japanese yomi option |
+| Delivery style | 12 styles such as whisper and emphasis. **Normal** sets none |
+| Voice | **Voice chosen for the build** uses the voice of the Build tab or `--voice-id` |
+| Speed | `0.7`–`1.5`. Unchecked cues use the overall speed (Grok speed / `--tts-speed`) |
+
+The list shows a voice set for a cue as `[eve]`.
+
+**Selecting cues**
+
+| Action | Selected cues |
+|--------|---------------|
+| Click | That cue, which can be edited on the right |
+| Shift + click | A continuous range |
+| Ctrl + click (Command on Mac) | Adds or removes single cues |
+| **Select cues by voice or style…** above the list | Every cue with the same voice or the same style |
+
+**Changing several cues**
+
+Select cues, choose a style, voice, or speed in **Change selected cues together**, and press **Apply to selected cues**. Items left at **No change** keep the setting of each cue.
+
+Example: change every cue spoken by eve to ara
+
+1. Choose **Voice: eve (n)** above the list
+2. Choose ara as the voice in **Change selected cues together** and press **Apply to selected cues**
+
+**Adding and deleting**
+
+- **Add cue after current** adds a cue after the one being edited. It lasts two seconds, or less if the next cue starts sooner.
+- **Delete selected cues** deletes every selected cue and asks first when there are two or more. There is no undo.
+
+**Saving**
+
+- Use **Overwrite** or **Save SRT as…**. The editor stays open. After saving under a new name, you are editing the new file.
+- SRTs are always saved as UTF-8 with cues numbered from 1. Formatting tags such as `<i>` and positions after the times are removed. You are told before saving when any of this changes the file.
+- TTS text, style, voice, and speed are saved in `.srtspeak.json` next to the SRT. Move both files together. CLI builds use it too.
+- If you edit the SRT in another app, it no longer matches `.srtspeak.json` and builds fail. Open it in the editor, choose whether to keep the speech settings, and save again.
+- Version 0.1.10 and earlier cannot read a `.srtspeak.json` that sets voices.
+
+**When saving is refused**
+
+The editor jumps to the cue and shows the reason:
+
+- a time is not valid, or the end is not after the start
+- the cue starts before the previous cue starts
+- the cue lies entirely within an earlier cue
+- the text is empty or contains a blank line
+
+Cues that overlap partly can be saved after a confirmation. A build delays the start of the later cue.
+
+#### Copying speech styles to translations
+
+Applies the styles, voices, and speeds of one SRT to its translations.
+
+1. Set them for the source SRT in the editor and save
+2. Press 「音声スタイルを他言語SRTへコピー」 in the Build tab and choose one or more translated SRTs
+
+- Only SRTs whose cue numbers and times all match are changed. Others are left as they are and reported.
+- Styles, voices, and speeds of the translation are replaced. Its subtitle text and TTS text stay the same.
+
+#### Volume
+
+Measures finished WAV files and adjusts them to a target loudness (requires ffmpeg).
+
+1. Add WAV files with 「音声を追加」 or drag and drop, and select them in the list
+2. Set the target loudness, 「目標ラウドネス」 (default `-14` LUFS)
+3. Press 「選択音声を測定」 to measure or 「選択音声を調整」 to adjust
+
+Adjusted audio is saved next to the original under a name such as `{name}_lufs_-14.wav`. The original is not changed.
+
+#### Translate
+
+Choose the source SRT, source language, one or more targets, and an output folder, then press **Start**. **Suggest** creates a glossary from the SRT. See the table in “Translate (SRT→SRT)” for each setting.
+
+#### Settings and logs
+
+- Settings other than the API key are saved in `gui_settings.json` in the folder the app was started from. The key is never written there.
+- Spaces and line breaks in the API key are removed automatically.
+- To diagnose progress, set `SRTSPEAK_GUI_PROGRESS_LOG=1`; events go to `out/work/gui_progress.log`.
 
 ## Processing notes
 

@@ -26,6 +26,9 @@ All notable changes to this project are documented in this file.
 - Cache TTS audio as received instead of resampled to the `--base-wav` rate. Entries cached by earlier versions with a low-rate base WAV remain; rebuild with `--no-cache` to replace them.
 - Retry temporary errors (429/500/502/503/504 and network failures) for translation, Japanese reading, and glossary requests as well as TTS; retry a read timeout once.
 
+### Documentation
+- Rewrite the GUI chapter of the README as step-by-step instructions, covering the SRT editor, voice preview, and volume tab.
+
 ## [0.1.10] - 2026-11-24
 
 ### Added

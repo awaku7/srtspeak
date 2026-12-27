@@ -524,8 +524,8 @@ srtspeak [--locale en|ja] [--verbose|--quiet] <command>
 
 ## 15. GUI（`gui/app.py`）
 
-- タブ: **Build**（TTS）/ **Translate**
-- Build: SRT・Language（BCP-47 + Detect）・Voice・**絶対パス** Output folder + ディレクトリ選択・Base WAV・Max cues・Dry-run・ja_yomi・strip kaomoji・no-cache
+- タブ: **Build**（TTS）/ **Translate** / **音量**
+- Build: SRT・Language（BCP-47 + Detect）・Voice（試聴付き）・SRT編集・他言語 SRT へのスタイルコピー・**絶対パス** Output folder + ディレクトリ選択・Base WAV・Max cues・Dry-run・ja_yomi・strip kaomoji・no-cache
 - Translate: ソース SRT・元言語・多ターゲット・**絶対パス** Output folder + ディレクトリ選択・glossary + Suggest・length mode・batch size・naming・fail-fast・no-cache・dry-run
 - 共有: API キー（マスク）・読み込み元ステータス/プレースホルダ・**Save on this PC** / **Clear saved**（keyring / DPAPI）
 - キー解決: 入力欄 / セッション / env / keyring / DPAPI を `_current_api_key()` で統一（言語検出含む）
