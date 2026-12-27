@@ -534,3 +534,56 @@ def test_typed_formatting_is_removed_and_announced(boxes, tmp_path: Path) -> Non
     assert "Hello 1 < 2 [pause]" in path.read_text(encoding="utf-8")
     assert dialog._overwrite() is True
     assert "Formatting tags" not in boxes.questions[1]
+
+
+def _insert_tag(dialog, tag: str) -> None:  # type: ignore[no-untyped-def]
+    (action,) = [a for a in dialog.tag_menu.actions() if a.data() == tag]
+    action.trigger()
+
+
+def test_sounds_are_inserted_at_the_cursor(boxes, tmp_path: Path) -> None:
+    from PySide6.QtGui import QTextCursor
+
+    from srtspeak.core.speech_profiles import load_speech_profiles
+    from srtspeak.core.speech_tags import INLINE_SPEECH_TAGS
+
+    dialog = _editor(tmp_path / "a.srt", _cues(2))
+    caption = dialog.caption_edit.toPlainText()
+    assert [a.data() for a in dialog.tag_menu.actions()] == list(INLINE_SPEECH_TAGS)
+
+    # Empty TTS text: the subtitle must still be spoken.
+    _insert_tag(dialog, "sigh")
+    assert dialog.tts_text_edit.toPlainText() == f"{caption}[sigh]"
+
+    dialog.tts_text_edit.moveCursor(QTextCursor.MoveOperation.Start)
+    _insert_tag(dialog, "breath")
+    assert dialog.tts_text_edit.toPlainText() == f"[breath]{caption}[sigh]"
+    assert dialog.caption_edit.toPlainText() == caption
+    assert dialog._overwrite() is True
+    profile = load_speech_profiles(tmp_path / "a.srt")[1]
+    assert profile.tts_text == f"[breath]{caption}[sigh]"
+
+
+def test_wheel_and_arrow_keys_do_not_insert_sounds(boxes, tmp_path: Path) -> None:
+    from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+    from PySide6.QtGui import QKeyEvent, QWheelEvent
+    from PySide6.QtWidgets import QApplication
+
+    dialog = _editor(tmp_path / "a.srt", _cues(2))
+    at = QPointF(5, 5)
+    wheel = QWheelEvent(
+        at,
+        at,
+        QPoint(),
+        QPoint(0, -120),
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.NoScrollPhase,
+        False,
+    )
+    QApplication.sendEvent(dialog.tag_button, wheel)
+    key = QKeyEvent(
+        QEvent.Type.KeyPress, Qt.Key.Key_Down, Qt.KeyboardModifier.NoModifier
+    )
+    QApplication.sendEvent(dialog.tag_button, key)
+    assert dialog.tts_text_edit.toPlainText() == ""

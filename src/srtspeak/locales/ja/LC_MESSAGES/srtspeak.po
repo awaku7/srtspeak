@@ -2035,3 +2035,48 @@ msgstr "一部失敗"
 
 msgid "failed"
 msgstr "失敗"
+
+msgid "Insert a pause or sound into the TTS text…"
+msgstr "間や音をTTS本文に入れる…"
+
+msgid "Pause"
+msgstr "間"
+
+msgid "Long pause"
+msgstr "長い間"
+
+msgid "Breath"
+msgstr "息つぎ"
+
+msgid "Breathing in"
+msgstr "息を吸う"
+
+msgid "Breathing out"
+msgstr "息を吐く"
+
+msgid "Sigh"
+msgstr "ため息"
+
+msgid "Laugh"
+msgstr "笑う"
+
+msgid "Chuckle"
+msgstr "含み笑い"
+
+msgid "Giggle"
+msgstr "くすくす笑う"
+
+msgid "Crying"
+msgstr "泣く"
+
+msgid "Humming a tune"
+msgstr "鼻歌"
+
+msgid "Tsk (disapproval)"
+msgstr "舌打ち（非難）"
+
+msgid "Tongue click"
+msgstr "舌を鳴らす"
+
+msgid "Lip smack"
+msgstr "唇を鳴らす"

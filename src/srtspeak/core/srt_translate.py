@@ -40,6 +40,7 @@ from srtspeak.core.speech_length import (
     matching_chars,
     max_matching_chars,
     spoken_seconds,
+    without_tags,
 )
 from srtspeak.core.util import DEFAULT_WORK_DIR
 from srtspeak.core.xai_responses import (
@@ -134,6 +135,8 @@ def _read_response(
     """Return the translations by cue index, and why they cannot be used."""
     entries = result.get("cues") if isinstance(result, dict) else None
     entries = entries if isinstance(entries, list) else []
+    # A cue whose words became nothing but [sigh] has lost its translation.
+    spoken = {cue.index for cue in batch if without_tags(cue.text)}
     texts: dict[int, str] = {}
     for entry in entries:
         if not isinstance(entry, dict):
@@ -142,7 +145,8 @@ def _read_response(
             index = int(entry["index"])
         except (KeyError, TypeError, ValueError):
             continue
-        texts[index] = _clean_translation(entry.get("text"))
+        text = _clean_translation(entry.get("text"))
+        texts[index] = "" if index in spoken and not without_tags(text) else text
     if len(entries) != len(batch):
         return texts, _("the response has {got} cues instead of {expected}").format(
             got=len(entries), expected=len(batch)
@@ -213,7 +217,7 @@ def quality_warnings(
         at = (a.text or "").strip()
         if not bt:
             empty_idx.append(a.index)
-        elif bt == at:
+        elif bt == at and without_tags(at):  # [laugh] alone stays as it is
             identical_idx.append(a.index)
     n = max(len(src), 1)
     if empty_idx:
@@ -238,7 +242,7 @@ def length_warnings(out: Sequence[Cue], target: str) -> list[str]:
     over = [
         cue.index
         for cue in out
-        if len((cue.text or "").strip()) > budget_chars(cue.window_ms, target)
+        if len(without_tags(cue.text or "")) > budget_chars(cue.window_ms, target)
     ]
     if not over:
         return []
@@ -425,7 +429,7 @@ def default_chat_fn(
             "7. The translation is read aloud in the time of the original. "
             "target_chars is the length that takes as long to say as the source: "
             "stay close to it by choosing shorter or fuller wording. "
-            "Never exceed max_chars. Do not drop key facts or add new ones.\n"
+            "Never exceed max_chars. Speech tags do not count. Do not drop key facts or add new ones.\n"
         )
     system = (
         f"You translate subtitle cues from {source_lang} to {target_lang}.\n"
@@ -435,7 +439,8 @@ def default_chat_fn(
         "3. Do not merge or split cues.\n"
         "4. Prefer glossary terms when provided.\n"
         "5. Subtitle style: concise, match source tone.\n"
-        "6. Do not invent HTML tags.\n"
+        "6. Do not invent HTML tags. Keep speech tags in brackets, such as [pause] "
+        "or [sigh], unchanged at the matching place.\n"
         f"{length_note}"
         f"{gloss_block}"
     ).strip()
@@ -959,7 +964,7 @@ def _translate_one_target(
         if cfg.length_mode == "enforce":
             for cue in batch:
                 goal, max_c = _length_goal(cue, source_lang, target)
-                if len(index_map[cue.index].strip()) > max_c:
+                if len(without_tags(index_map[cue.index])) > max_c:
                     too_long.append(
                         {
                             "index": cue.index,
@@ -1005,7 +1010,7 @@ def _translate_one_target(
             api_seconds += comp_elapsed
             for entry in comp.get("cues") or []:
                 shorter = _clean_translation(entry.get("text"))
-                if entry.get("index") in indexes and shorter:
+                if entry.get("index") in indexes and without_tags(shorter):
                     index_map[entry["index"]] = shorter
 
         for cue in batch:
@@ -1264,7 +1269,7 @@ def run_translate(
                 chars += len(c.text)
                 b = budget_chars(c.window_ms, tgt)
                 # rough: assume translation ~ same length * 1.1 for en from ja
-                if int(len(c.text) * 1.1) > b:
+                if int(len(without_tags(c.text)) * 1.1) > b:
                     over += 1
             target_results[tgt] = {
                 "ok": True,
