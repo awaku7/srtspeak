@@ -534,3 +534,35 @@ def test_typed_formatting_is_removed_and_announced(boxes, tmp_path: Path) -> Non
     assert "Hello 1 < 2 [pause]" in path.read_text(encoding="utf-8")
     assert dialog._overwrite() is True
     assert "Formatting tags" not in boxes.questions[1]
+
+
+def _insert_tag(dialog, tag: str) -> None:  # type: ignore[no-untyped-def]
+    index = dialog.tag_combo.findData(tag)
+    assert index > 0
+    dialog.tag_combo.setCurrentIndex(index)
+    dialog.tag_combo.activated.emit(index)
+
+
+def test_sounds_are_inserted_at_the_cursor(boxes, tmp_path: Path) -> None:
+    from PySide6.QtGui import QTextCursor
+
+    from srtspeak.core.speech_profiles import load_speech_profiles
+    from srtspeak.core.speech_tags import INLINE_SPEECH_TAGS
+
+    dialog = _editor(tmp_path / "a.srt", _cues(2))
+    caption = dialog.caption_edit.toPlainText()
+    tags = [dialog.tag_combo.itemData(i) for i in range(1, dialog.tag_combo.count())]
+    assert tags == list(INLINE_SPEECH_TAGS)
+
+    # Empty TTS text: the subtitle must still be spoken.
+    _insert_tag(dialog, "sigh")
+    assert dialog.tts_text_edit.toPlainText() == f"{caption}[sigh]"
+    assert dialog.tag_combo.currentIndex() == 0
+
+    dialog.tts_text_edit.moveCursor(QTextCursor.MoveOperation.Start)
+    _insert_tag(dialog, "breath")
+    assert dialog.tts_text_edit.toPlainText() == f"[breath]{caption}[sigh]"
+    assert dialog.caption_edit.toPlainText() == caption
+    assert dialog._overwrite() is True
+    profile = load_speech_profiles(tmp_path / "a.srt")[1]
+    assert profile.tts_text == f"[breath]{caption}[sigh]"

@@ -435,7 +435,8 @@ def default_chat_fn(
         "3. Do not merge or split cues.\n"
         "4. Prefer glossary terms when provided.\n"
         "5. Subtitle style: concise, match source tone.\n"
-        "6. Do not invent HTML tags.\n"
+        "6. Do not invent HTML tags. Keep speech tags in brackets, such as [pause] "
+        "or [sigh], unchanged at the matching place.\n"
         f"{length_note}"
         f"{gloss_block}"
     ).strip()

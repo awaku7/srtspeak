@@ -1979,3 +1979,48 @@ msgstr ""
 
 msgid "failed"
 msgstr ""
+
+msgid "Insert a pause or sound into the TTS text…"
+msgstr ""
+
+msgid "Pause"
+msgstr ""
+
+msgid "Long pause"
+msgstr ""
+
+msgid "Breath"
+msgstr ""
+
+msgid "Breathing in"
+msgstr ""
+
+msgid "Breathing out"
+msgstr ""
+
+msgid "Sigh"
+msgstr ""
+
+msgid "Laugh"
+msgstr ""
+
+msgid "Chuckle"
+msgstr ""
+
+msgid "Giggle"
+msgstr ""
+
+msgid "Crying"
+msgstr ""
+
+msgid "Humming a tune"
+msgstr ""
+
+msgid "Tsk (disapproval)"
+msgstr ""
+
+msgid "Tongue click"
+msgstr ""
+
+msgid "Lip smack"
+msgstr ""

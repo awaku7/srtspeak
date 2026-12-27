@@ -511,6 +511,7 @@ srtspeak gui
 | 開始時刻・終了時刻 | `HH:MM:SS,mmm` |
 | 字幕本文 | 必須。途中に空行は入れられない |
 | TTS本文 | 読み上げ専用の文。空欄なら字幕本文を読む。「日本語よみ」の変換対象になる |
+| 間や音をTTS本文に入れる | ため息や笑いなど 14 種のタグを、TTS本文のカーソルの位置に入れる。TTS本文が空なら、先に字幕本文を写す |
 | 抑揚・スタイル | ささやく、強調など 12 種。「通常」は指定なし |
 | 声 | 「ビルドで選んだ声」なら、ビルドタブまたは `--voice-id` の声を使う |
 | 話速 | `0.7`〜`1.5`。チェックを外すと全体の話速（Grok話速 / `--tts-speed`）を使う |
@@ -599,7 +600,7 @@ srtspeak gui
 - TTS: xAI Grok unary REST のみ（`speed` は `--tts-speed` / 字幕別設定、既定 1.0）
 - ja_yomi: Grok 4.7 Responses REST の structured JSON、バッチ 10、`out/work/{lang}/` に本文ごとにキャッシュ（変更した字幕だけを変換し直す）
 - strip_emoticons: **TTS 発話テキストのみ**顔文字除去。絵文字は保持。SRT キュー本文は変更しない。既定 **オン**
-- インライン音声タグ: SRT本文に xAI のタグを記述できます。例: `<whisper>秘密です。</whisper>[pause]`。`[long-pause]`、`[laugh]`、`[chuckle]`、`[giggle]`、`[cry]`、`[tsk]`、`[tongue-click]`、`[hum-tune]` など。日本語読み変換ではタグを保護し、読み変換後に元のタグを戻します。本文のタグはプレーヤーによっては字幕に表示されるため、編集画面での設定を推奨します。
+- インライン音声タグ: SRT本文に xAI のタグを記述できます。例: `<whisper>秘密です。</whisper>[pause]`。`[long-pause]`、`[breath]`、`[inhale]`、`[exhale]`、`[sigh]`、`[laugh]`、`[chuckle]`、`[giggle]`、`[cry]`、`[tsk]`、`[tongue-click]`、`[lip-smack]`、`[hum-tune]` など。日本語読み変換ではタグを保護し、読み変換後に元のタグを戻します。本文のタグはプレーヤーによっては字幕に表示されるため、編集画面での設定を推奨します。
 - 尺合わせ: ffmpeg CLI のみ（`atempo` 0.5–2.0 多段、不足は pad 既定）
 - タイムライン: 無音キャンバスまたは base_wav。配置区間は半開 `[start, end)`。**PCM 加算ミックス**（±32767 クリップ）
 - SRT の文字コード: UTF-8、UTF-16（BOM 付き）、日本語の Shift_JIS（CP932）と EUC-JP。それ以外は UTF-8 で保存し直す

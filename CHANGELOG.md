@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## [0.1.11] - 2026-12-27
 
 ### Added
+- Support speech tags for breathing and sighs (`[breath]`, `[inhale]`, `[exhale]`, `[sigh]`, `[lip-smack]`). The SRT editor inserts pauses and sounds into the TTS text from a list. Translations are asked to keep these tags.
 - Set a voice per cue in the SRT editor, and apply a style, voice and speed together to any selected cues. All cues with the same voice or style can be selected at once. Voices are also copied to translated SRTs.
 - Preview the selected voice in the GUI with a short sample in the current language and speed. Each combination is synthesized once (paid) and then played from the cache.
 

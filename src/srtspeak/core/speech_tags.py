@@ -1,4 +1,4 @@
-"""xAI wrapping speech tags such as ``<whisper>...</whisper>``."""
+"""xAI speech tags: ``<whisper>...</whisper>`` and ``[pause]``."""
 
 from __future__ import annotations
 
@@ -18,6 +18,27 @@ SPEECH_STYLES = (
     "sing-song",
     "singing",
     "emphasis",
+)
+
+# Tags for a single moment, written where it happens.
+INLINE_SPEECH_TAGS = (
+    "pause",
+    "long-pause",
+    "breath",
+    "inhale",
+    "exhale",
+    "sigh",
+    "laugh",
+    "chuckle",
+    "giggle",
+    "cry",
+    "hum-tune",
+    "tsk",
+    "tongue-click",
+    "lip-smack",
+)
+INLINE_SPEECH_TAG_RE = re.compile(
+    rf"\[(?:{'|'.join(INLINE_SPEECH_TAGS)})\]", re.IGNORECASE
 )
 
 # HTML tags with or without attributes, and WebVTT voices, languages

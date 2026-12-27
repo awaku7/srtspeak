@@ -2023,3 +2023,48 @@ msgstr "partly failed"
 
 msgid "failed"
 msgstr "failed"
+
+msgid "Insert a pause or sound into the TTS text…"
+msgstr "Insert a pause or sound into the TTS text…"
+
+msgid "Pause"
+msgstr "Pause"
+
+msgid "Long pause"
+msgstr "Long pause"
+
+msgid "Breath"
+msgstr "Breath"
+
+msgid "Breathing in"
+msgstr "Breathing in"
+
+msgid "Breathing out"
+msgstr "Breathing out"
+
+msgid "Sigh"
+msgstr "Sigh"
+
+msgid "Laugh"
+msgstr "Laugh"
+
+msgid "Chuckle"
+msgstr "Chuckle"
+
+msgid "Giggle"
+msgstr "Giggle"
+
+msgid "Crying"
+msgstr "Crying"
+
+msgid "Humming a tune"
+msgstr "Humming a tune"
+
+msgid "Tsk (disapproval)"
+msgstr "Tsk (disapproval)"
+
+msgid "Tongue click"
+msgstr "Tongue click"
+
+msgid "Lip smack"
+msgstr "Lip smack"

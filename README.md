@@ -511,6 +511,7 @@ Choose an SRT in the Build tab and press **Edit SRT / speech**.
 | Start time, End time | `HH:MM:SS,mmm` |
 | Subtitle text | Required. Blank lines inside the text are not allowed |
 | TTS text | Spoken instead of the subtitle text. Leave empty to speak the subtitle. Converted by the Japanese yomi option |
+| Insert a pause or sound into the TTS text | Puts one of 14 tags, such as a sigh or laugh, at the cursor in the TTS text. If the TTS text is empty, the subtitle text is copied there first |
 | Delivery style | 12 styles such as whisper and emphasis. **Normal** sets none |
 | Voice | **Voice chosen for the build** uses the voice of the Build tab or `--voice-id` |
 | Speed | `0.7`–`1.5`. Unchecked cues use the overall speed (Grok speed / `--tts-speed`) |
@@ -597,7 +598,7 @@ Choose the source SRT, source language, one or more targets, and an output folde
 - TTS: xAI Grok unary REST only (`speed` from `--tts-speed` / per-cue settings, default 1.0)
 - ja_yomi: Grok 4.7 Responses REST structured JSON, batch 10, cached by text under `out/work/{lang}/` (only changed cues are converted again)
 - strip_emoticons: kaomoji stripped for **TTS speak text only**; emoji kept; stored SRT cues unchanged; default **on**
-- Inline speech tags: xAI tags can be written directly in SRT cue text, e.g. `<whisper>It is a secret.</whisper>[pause]`; also `[long-pause]`, `[laugh]`, `[chuckle]`, `[giggle]`, `[cry]`, `[tsk]`, `[tongue-click]`, and `[hum-tune]`. The Japanese yomi pass protects these tags and restores them after conversion. Some players show tags written in cue text, so setting them in the SRT editor is recommended.
+- Inline speech tags: xAI tags can be written directly in SRT cue text, e.g. `<whisper>It is a secret.</whisper>[pause]`; also `[long-pause]`, `[breath]`, `[inhale]`, `[exhale]`, `[sigh]`, `[laugh]`, `[chuckle]`, `[giggle]`, `[cry]`, `[tsk]`, `[tongue-click]`, `[lip-smack]`, and `[hum-tune]`. The Japanese yomi pass protects these tags and restores them after conversion. Some players show tags written in cue text, so setting them in the SRT editor is recommended.
 - Fit: ffmpeg CLI only (`atempo` 0.5–2.0 multi-stage; short cues default to pad)
 - Timeline: silence canvas or base_wav; place in half-open `[start, end)`; **PCM add-mix** (clip ±32767)
 - SRT encodings: UTF-8, UTF-16 (with a BOM), and the Japanese Shift_JIS (CP932) and EUC-JP. Save others as UTF-8 first
