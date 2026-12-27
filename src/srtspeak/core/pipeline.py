@@ -23,6 +23,7 @@ from srtspeak.core.fish_audio import (
     effective_speed,
     estimate_fish_cost_usd,
     has_only_symbols,
+    is_silence,
     synthesize_fish_to_file,
     to_fish_text,
 )
@@ -228,24 +229,26 @@ def _fish_notices(
         effective_tts_speed(profiles.get(cue.index), config.tts_speed)
         for cue in fish_cues
     ]
-    notices = []
-    silent = [cue.index for cue in fish_cues if has_only_symbols(cue.text)]
-    if silent:
-        numbers = ", ".join(map(str, silent[:10])) + (", …" if len(silent) > 10 else "")
-        notices.append(
-            _(
-                "Fish Audio leaves {n} cues silent because they only have symbols "
-                "(cue {numbers})."
-            ).format(n=len(silent), numbers=numbers)
-        )
     if any(effective_speed(config.fish_model, speed) != speed for speed in speeds):
-        notices.append(
+        return [
             _(
                 "The speech speed was not used for Fish Audio voices: the model "
                 "{model} only speaks at the normal speed."
             ).format(model=config.fish_model)
-        )
-    return notices
+        ]
+    return []
+
+
+def _silence_notices(silent: list[int]) -> list[str]:
+    if not silent:
+        return []
+    numbers = ", ".join(map(str, silent[:10])) + (", …" if len(silent) > 10 else "")
+    return [
+        _(
+            "Fish Audio leaves {n} cues silent because they only have symbols "
+            "(cue {numbers})."
+        ).format(n=len(silent), numbers=numbers)
+    ]
 
 
 def required_api_keys(
@@ -771,6 +774,8 @@ def dry_run_build(
         "notices": [
             *_base_wav_notices(config, cues),
             *_fish_notices(config, fish_cues, speech_profiles),
+            # An estimate from the text; a build reports what really happened.
+            *_silence_notices([c.index for c in fish_cues if has_only_symbols(c.text)]),
         ],
         "cues": cue_rows,
     }
@@ -1046,6 +1051,7 @@ def run_build(
     cancelled_at_percent: float | None = None
     loudness_report: dict[str, Any] | None = None
     parallel_tts_paths: dict[str, Path] = {}
+    silent_cues: list[int] = []
     fresh_keys: set[str] = set()  # synthesized by this run, not yet consumed
 
     try:
@@ -1108,6 +1114,9 @@ def run_build(
                     fish_api_key=fish_api_key,
                 )
                 _store_in_cache(raw_path, cpath)
+
+            if is_fish_voice(cue_voice) and is_silence(raw_path):
+                silent_cues.append(cue.index)
 
             # Normalize to mono s16le (base rate) for cues/. The cache keeps the
             # API audio: its key does not include the base WAV rate.
@@ -1337,7 +1346,7 @@ def run_build(
         "finished_at": finished_at,
         "cancelled_at_percent": cancelled_at_percent,
         "warnings": warnings,
-        "notices": notices,
+        "notices": [*notices, *_silence_notices(silent_cues)],
         "cues": cue_rows,
     }
     _write_build_report(

@@ -718,8 +718,21 @@ def test_cues_of_symbols_are_silent(
         assert not any(track.readframes(track.getnframes()))
     # The result is known, so it is not asked for again.
     asked = len(server.requests)
-    pipeline.run_build(config, api_key="", fish_api_key="k")
+    again = pipeline.run_build(config, api_key="", fish_api_key="k")
     assert len(server.requests) == asked
+    assert again["notices"] == report["notices"]
+    dry_run = pipeline.dry_run_build(config)
+    assert dry_run["notices"] == report["notices"]
+
+
+def test_silence_is_reported_as_it_happened(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(tts_xai, "_urlopen", StrictServer())
+    config = _config(tmp_path)
+    cues = [Cue(1, 0, 1000, "[♪]"), Cue(2, 1000, 2000, "[laughing]")]
+    config.srt_path.write_text(format_srt(cues), encoding="utf-8")
+    report = pipeline.run_build(config, api_key="", fish_api_key="k")
+    assert len(report["notices"]) == 1
+    assert "(cue 1)" in report["notices"][0]
 
 
 def test_other_refusals_still_stop(server: FakeServer, tmp_path: Path) -> None:

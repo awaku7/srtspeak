@@ -208,12 +208,23 @@ def _with_real_sizes(data: bytes) -> bytes:
     return data
 
 
-def _write_silence(path: Path) -> None:
-    with wave.open(str(path), "wb") as out:
+def _silence() -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as out:
         out.setnchannels(1)
         out.setsampwidth(2)
         out.setframerate(SAMPLE_RATE)
         out.writeframes(bytes(2 * SAMPLE_RATE // 5))  # 0.2 seconds
+    return buffer.getvalue()
+
+
+# Stored in place of the speech of a text that cannot be spoken.
+SILENCE = _silence()
+
+
+def is_silence(path: Path) -> bool:
+    """Return True when *path*, maybe from the cache, stands for no speech."""
+    return path.stat().st_size == len(SILENCE) and path.read_bytes() == SILENCE
 
 
 def _explain(exc: TtsError, *, model: str = "") -> TtsError:
@@ -270,7 +281,7 @@ def synthesize_fish_to_file(
         )
     except TtsError as exc:
         if exc.status == 400 and "no speakable content" in str(exc).lower():
-            _write_silence(path)  # the text is only symbols such as "♪"
+            path.write_bytes(SILENCE)  # only symbols such as "♪"
             return path
         raise _explain(exc, model=model) from exc
     if not has_wav_audio(data):
