@@ -13,7 +13,7 @@ from srtspeak.cli import build_parser
 _ROOT = Path(__file__).resolve().parents[1]
 _OPTION_RE = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]+")
 # Mentioned to say that it does not exist, or an option of pip.
-_NOT_OURS = {"--api-key", "--upgrade"}
+_NOT_OURS = {"--api-key", "--upgrade", "--force-reinstall"}
 
 
 @pytest.mark.parametrize("name", ["README.md", "README.ja.md"])

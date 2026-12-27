@@ -20,7 +20,7 @@
 | 翻訳 / よみ / 用語集 / 言語検出 | Grok 4.7 Responses REST `POST /v1/responses`（`store: false`、同一 `XAI_API_KEY`） |
 | フィット | ffmpeg CLI（`atempo` 0.5–2.0 多段 + pad/stretch + hard_trim/pad） |
 | タイムライン | 無音キャンバス（または base WAV）へ PCM 配置・加算ミックス |
-| UI | CLI（argparse）+ GUI（PySide6、Build / Translate タブ。本体依存） |
+| UI | CLI（argparse）+ GUI（PySide6、Build / Translate / 音量 タブ。本体依存） |
 | 認証 | **`XAI_API_KEY` のみ**（`--api-key` なし / `.env` なし / report・ログに値を出さない） |
 | Python | 3.11+ |
 | ライセンス | Apache-2.0 |
@@ -33,7 +33,7 @@ cli.py / gui/app.py
         ├─ TTS ──────────────────────────────────────────────┐
         │                                                    ▼
         │   core/pipeline.py  (run_build / dry_run_build / BuildService)
-        │     srt_parser → ja_yomi → text_sanitize(TTS用) → tts_xai(+cache)
+        │     srt_parser → readings → ja_yomi → text_sanitize(TTS用) → tts_xai(+cache)
         │       → normalize → fit → timeline → report
         │
         ├─ translate ────────────────────────────────────────┐
@@ -178,6 +178,9 @@ GUI は **BCP-47 を1つ選ぶ** UI。内部 `lang` は `internal_lang_from_code
 | `tail_pad_ms` | `0` | 完成尺 = last_end + tail（base_wav 無し時） |
 | `ja_yomi` | `True` | `lang=="ja"` のとき漢字→ひらがな前処理 |
 | `base_wav` | `None` | 既存 WAV にナレーションをミックス |
+| `readings_path` | `None` | 語の読み方の JSON（6-C） |
+| `parallel_requests` | `2` | 日本語よみと TTS の同時リクエスト数（1〜4） |
+| `target_lufs` | `None` | 完成トラックの音量をそろえる（-36〜-5 LUFS） |
 | `no_cache` | `False` | 既存 TTS/ja_yomi キャッシュを読まない。成功後は書く |
 
 `out_dir` 解決（`util.resolve_out_dir`）:
@@ -236,7 +239,7 @@ GUI は **BCP-47 を1つ選ぶ** UI。内部 `lang` は `internal_lang_from_code
 | TTS専用本文 | ある字幕では、字幕本文の代わりにTTS専用本文を変換する |
 | `no_cache` | 既存キャッシュを読まない。成功後は書く |
 
-パイプライン上は **parse → limit → ja_yomi → TTS**。キャッシュキー材料の text はよみ適用後（さらに strip_emoticons 適用後の speak text）。
+パイプライン上は **parse → limit → 読み方の置き換え → ja_yomi → TTS**。キャッシュキー材料の text はよみ適用後（さらに strip_emoticons 適用後の speak text）。
 
 ---
 
@@ -257,9 +260,24 @@ GUI は **BCP-47 を1つ選ぶ** UI。内部 `lang` は `internal_lang_from_code
 - 字幕ごとの `voice_id` は `--voice-id` / GUI の声より優先する。形式だけを検証し、builtin にない ID はレポートの `warnings` に記録して API に送る。
 - Build タブから、保存済みの基準 SRT プロファイルのスタイル/字幕別の話速・声を複数の翻訳 SRT にコピーできる。cue index と start/end が完全一致することを検証し、target の TTS 本文設定は保持する。
 - 音声専用の本文、ラップ型スタイル、字幕ごとの話速・声は隣接する `<stem>.srtspeak.json` に保存する。SRT の SHA-256 を照合し、SRTが外部変更された古い設定を誤適用しない。
-- 対応スタイルは xAI TTS の `soft`、`whisper`、`loud`、`build-intensity`、`decrease-intensity`、`higher-pitch`、`lower-pitch`、`slow`、`fast`、`sing-song`、`singing`、`emphasis`。TTS本文では `[pause]` / `[laugh]` 等のインラインタグも入力可能。
+- 対応スタイルは xAI TTS の `soft`、`whisper`、`loud`、`build-intensity`、`decrease-intensity`、`higher-pitch`、`lower-pitch`、`slow`、`fast`、`sing-song`、`singing`、`emphasis`。インラインタグは `core/speech_tags.py` の `INLINE_SPEECH_TAGS`（`[pause]`、`[sigh]`、`[laugh]` など 14 種）で、編集画面のメニューから TTS本文のカーソル位置に入れられる。
+- TTS本文に書いた `<i>` などの書式タグは、送る前に取り除く。インラインタグは、読み上げの長さの見積もりと翻訳の文字数に数えない。
 - GUI は全体の話速、編集画面は字幕単位の話速を指定できる。API許容範囲は `0.7`〜`1.5`。API話速は初期音声に作用し、完成音声は従来どおり ffmpeg で字幕時間へ強制フィットする。
 - CLI: `--tts-speed`（既定 `1.0`）。キャッシュキーには実際の話速と、音声タグ込みのTTS本文が含まれる。
+
+## 6-C. 読み方の登録（`core/readings.py`）
+
+| 項目 | 内容 |
+|------|------|
+| 形式 | `{"ja": {"高野山": "こうやさん"}}`。言語コードごとに、語 → 読み方 |
+| 保存先 | GUI は起動フォルダの `readings.json`（SRT とは別で、全 SRT 共通）。CLI は `--readings` |
+| 適用 | 字幕本文と TTS本文。**ja_yomi より前**（漢字のまま登録できる）。SRT は変更しない |
+| 照合 | 長い語を優先。大文字・小文字は区別しない。1 回だけ置き換え、結果は再び照合しない。音声タグは対象外 |
+| 語の境界 | 分かち書きする文字は単語全体。日本語・中国語・タイ語・韓国語などは語の途中でも一致 |
+| 検証 | 形式の誤り、空の語、重複は、API を使う前にエラー |
+| キャッシュ | 置き換えた本文がキーになるので、該当する字幕だけ作り直す |
+
+xAI TTS の `replace` は使わない。ja_yomi との順序が競合し、キーに記号を使えず、200 件の上限があるため。
 
 ---
 
@@ -373,7 +391,8 @@ HTTP は **stdlib `urllib`** のみ。
 - `CancellationToken` + cue / バッチ境界 check。GUI 中断ボタン / CLI Ctrl+C → 130
 - 部分 raw/fitted / 部分翻訳は残してよい。report `status: cancelled` 可
 - GUI: 下部共有ステータス + `QProgressBar`（0–1000 スケール）、約 80ms coalesce
-- GUI 進捗配送: worker → **`queue.SimpleQueue`（スレッド安全）** + Signal バックアップ → タイマー drain でラベル更新  
+- GUI のジョブは `threading.Thread` で動かす。worker は画面に触れず、進捗を **`queue.SimpleQueue`** に、結果を `outcome` に置く。画面側の `QTimer`（80ms）が取りに行き、スレッドの終了を見て結果を表示する  
+  **スレッド間で Qt の Signal を使わない**: PySide6 では、`@Slot` のないメソッドを接続すると、受け側が作業用スレッドで実行されることがある（結果の消失と異常終了の原因になった）  
   （translate/glossary の Chat heartbeat が「実行中…」固定にならないようにする）
 - 診断ログ: 既定 OFF。`SRTSPEAK_GUI_PROGRESS_LOG=1` のときのみ `out/work/gui_progress.log`（ビルド成果物ツリー外）
 
@@ -415,8 +434,10 @@ out/work/{lang}/
   {target}/                 # BCP-47 正規化トークン
     {source_stem}_{target}.srt   # naming=stem（既定）
     GRAN_TENKU_{target}.srt      # naming=gran_tenku
+    {source_stem}_new_{target}.srt # 手直し・音声設定のある訳文を残したとき
 out/work/translate/by_out/
   {target}__{out_srt_name}.json   # 例: en__GRAN_TENKU_en.srt.json
+  {target}__{out_srt_name}.written.json # 書き出した内容のハッシュ
 ```
 
 ---
@@ -434,12 +455,13 @@ out/work/translate/by_out/
 | `cue_count` / `processed_count` / `total_chars` | |
 | `estimated_cost_usd` | dry-run 等。単価 **$15 / 1M chars** |
 | `track_path` / duration 系 | 中止時は `_partial`、`limit` が全件未満なら `_firstN` を付けた別名 |
+| `readings_path` / `reading_cues` | 読み方のファイル / 読み方を使った字幕の件数 |
 | `notices` | 利用者に知らせる内容（ベース WAV が短く音声が切れる、など） |
 | `cues[]` | index, window, raw/fitted ms, ratio, cache_hit, hard_trim/pad, extreme_speed, flags |
 | `warnings` | strip_emoticons / ja_yomi / base_wav 等 |
 | シークレット | **一切書かない** |
 
-`summary.json`（build-all）: 言語リストと各 `report.json` パス。
+`summary.json`（build-all）: `status`（`ok` / `partial` / `error` / `cancelled`）、成功した言語、各 `report.json` のパス、`errors{lang: 理由}`。1 言語が失敗しても残りを続ける（ffmpeg が無いときは止める）。終了コードは最初の失敗のもの。
 
 `translate_report.json`: `status`, `source_lang`, `targets{lang: {ok, path, cache_hits, warnings, errors}}`, `summary`。
 
@@ -478,6 +500,10 @@ srtspeak [--locale en|ja] [--verbose|--quiet] <command>
 | `--max-speed` | なし | |
 | `--tail-pad-ms` | `0` | |
 | `--base-wav` | なし | ミックス先 WAV |
+| `--readings` | なし | 語の読み方の JSON |
+| `--tts-speed` | `1.0` | `0.7`〜`1.5` |
+| `--target-lufs` | なし | 完成トラックの音量 |
+| `--parallel-requests` | `2` | よみと TTS の同時リクエスト数 |
 | `--ja-yomi` / `--no-ja-yomi` | オン | |
 | `--strip-emoticons` / `--no-strip-emoticons` | オン | TTS 用顔文字除去 |
 | `--no-cache` | off | TTS/ja_yomi キャッシュ読みスキップ |
@@ -530,11 +556,13 @@ srtspeak [--locale en|ja] [--verbose|--quiet] <command>
 ## 15. GUI（`gui/app.py`）
 
 - タブ: **Build**（TTS）/ **Translate** / **音量**
-- Build: SRT・Language（BCP-47 + Detect）・Voice（試聴付き）・SRT編集・他言語 SRT へのスタイルコピー・**絶対パス** Output folder + ディレクトリ選択・Base WAV・Max cues・Dry-run・ja_yomi・strip kaomoji・no-cache
+- Build: SRT・Language（BCP-47 + Detect）・Voice（試聴付き）・SRT編集・他言語 SRT へのスタイルコピー・**絶対パス** Output folder + ディレクトリ選択・Base WAV・Max cues・並列数・Grok話速・読み方の登録・Dry-run・ja_yomi・strip kaomoji・no-cache
 - Translate: ソース SRT・元言語・多ターゲット・**絶対パス** Output folder + ディレクトリ選択・glossary + Suggest・length mode・batch size・naming・fail-fast・no-cache・dry-run
 - 共有: API キー（マスク）・読み込み元ステータス/プレースホルダ・**このPCに保存** / **保存したキーを削除**（keyring / DPAPI）
 - キー解決: 入力欄 / セッション / env / keyring / DPAPI を `_current_api_key()` で統一（言語検出含む）
-- 完了通知: 非モーダル。メイン窓は閉じない
+- 完了通知: 非モーダル。メイン窓は閉じない。実在するファイルはリンクにし、クリックでファイルやフォルダーを開く（`gui/result_links.py`）
+- 読み方の登録（`gui/readings_dialog.py`）: 選択中の言語の一覧を編集する。読めないファイルは上書きしない
+- ジョブ中に閉じたときは中止を伝え、最大 5 秒待って窓を閉じる。受信中の音声は、キャッシュに保存してからプロセスを終える
 - Browse / パス確定: ファイル名から言語推定 → Build Language / Translate 元言語
 - 進捗: 下部共有ラベル + `QProgressBar`（0–1000）+ Cancel（`CancellationToken`）+ progress queue
 - 非シークレットを **`gui_settings.json`** に保存。**キー平文は保存しない**
@@ -552,15 +580,30 @@ src/srtspeak/
   i18n.py
   progress_i18n.py
   locales/
-  gui/app.py
+  gui/
+    app.py
+    settings.py            # gui_settings.json の検証と保存
+    srt_editor.py
+    readings_dialog.py     # 読み方の登録
+    result_links.py        # 結果の画面のリンク
+    voice_preview.py
   core/
     models.py              # BuildConfig + TranslateConfig
     languages.py
     voices.py
     srt_parser.py
+    speech_tags.py         # 音声タグと書式タグの判定
+    speech_profiles.py     # .srtspeak.json
+    speech_length.py       # 読み上げの長さの見積もり
+    readings.py            # 読み方の置き換え
     ja_yomi.py
     text_sanitize.py       # strip_emoticons / tts_speak_text
     tts_xai.py
+    voice_preview.py
+    xai_responses.py
+    http_retry.py
+    parallel.py
+    perf.py
     secrets.py
     cache.py
     ffmpeg_resolve.py
@@ -599,9 +642,9 @@ optional extras（`pyproject.toml`）:
 
 ```text
 1. validate config / cancel.check
-2. parse SRT → apply limit
-3. ja_yomi（条件付き、no_cache 可）
-4. resolve ffmpeg（dry-run 以外）
+2. resolve ffmpeg（dry-run 以外。有料の処理より前）
+3. parse SRT → apply limit → TTS本文の適用 → 読み方の置き換え
+4. ja_yomi（条件付き、no_cache 可）
 5. per cue:
    cancel.check → speak_text=tts_speak_text(strip_emoticons)
    → cache(no_cache 可) → TTS → mono s16le 正規化
@@ -622,7 +665,8 @@ optional extras（`pyproject.toml`）:
    c. pending を batch_size で Chat（structured JSON）
    d. merge + structure lock → by_out 保存
    e. length_mode=enforce なら compress pass（同一 index 上書き）
-   f. format_srt → write → re-parse 検証
+   f. format_srt → write → re-parse 検証。前回アプリが書いたままの訳文だけを置き換え、
+      手直しか音声設定のある訳文は残して `_new_` の別名に書く
 5. translate_report.json
 ```
 
@@ -656,6 +700,7 @@ optional extras（`pyproject.toml`）:
 | 短尺×長文 | 警告、pad 既定 / translate length_mode |
 | 不明 voice | dry-run エラー / build は警告後 API |
 | 同梱 ffmpeg フィルタ不足 | PATH フルビルド推奨 |
+| PySide6 を 6.12 へ更新すると QtCore を読み込めないことがある（Windows） | `pip install --force-reinstall PySide6`。README に記載 |
 | ja_yomi API 失敗 | バッチ単位エラー。キャッシュで再開 |
 | translate バッチ失敗 | fail_fast または partial status。キャッシュ再開 |
 | base と fitted の rate 不一致 | fit/正規化側で base rate に合わせる前提。不一致はエラー |
@@ -677,4 +722,4 @@ optional extras（`pyproject.toml`）:
 | 0.1.8 同期 | GUI に声の性別フィルターを追加。性別不明の声は推測せず「すべて」で選択可能 |
 | 0.1.9 同期 | WAV の LUFS 測定・正規化、よみ変換/TTS API の並列数設定、翻訳並列数の既定値変更、出力命名規則の表示を追加 |
 | 0.1.10 同期 | SRT 編集・確認付き上書き、Grok 音声タグ/話速、字幕スタイル一括適用と多言語SRTへの反映を追加 |
-| 0.1.11 同期 | 字幕別の声・試聴、SRT編集の保存と引き継ぎ、翻訳の並行実行・考える深さ・読み上げの長さ合わせ、よみキャッシュの本文単位化を反映 |
+| 0.1.11 同期 | 字幕別の声・試聴、SRT編集の保存と引き継ぎ、翻訳の並行実行・考える深さ・読み上げの長さ合わせ、よみキャッシュの本文単位化、息などの音声タグ、読み方の登録、結果の画面のリンク、再翻訳での手直しの保護、build-all の継続、GUI のスレッド間通信の変更を反映 |
