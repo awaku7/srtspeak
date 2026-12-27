@@ -469,7 +469,7 @@ If `--out` already exists and `--force` is not set, new suggestions are merged w
 srtspeak gui
 ```
 
-There are three tabs: **Build** (speech), **Translate**, and Volume. The API key field, progress, **Start**, and **Cancel** are shared by all tabs. The Volume tab and the button that copies speech styles are currently labeled in Japanese only; their labels are quoted below.
+There are three tabs: **Build** (speech), **Translate**, and Volume. The API key field, progress, and **Cancel** are shared. Press **Start** to build and **Translate** to translate; the Volume tab has its own buttons. The Volume tab and the button that copies speech styles are currently labeled in Japanese only; their labels are quoted below.
 
 #### Building
 
@@ -569,7 +569,7 @@ Adjusted audio is saved next to the original under a name such as `{name}_lufs_-
 
 #### Translate
 
-Choose the source SRT, source language, one or more targets, and an output folder, then press **Start**. **Suggest** creates a glossary from the SRT. See the table in “Translate (SRT→SRT)” for each setting.
+Choose the source SRT, source language, one or more targets, and an output folder, then press **Translate**. **Suggest** creates a glossary from the SRT. See the table in “Translate (SRT→SRT)” for each setting.
 
 #### Settings and logs
 
