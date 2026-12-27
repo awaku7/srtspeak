@@ -184,7 +184,7 @@ def convert_cues_batch(cues, api_key):
     out = []
     for cue in cues:
         yomi = index_map.get(cue.index)
-        if yomi is None:
+        if not yomi:
             out.append(cue)
             continue
         restored = _restore_inline_speech_tags(yomi, tags_by_index[cue.index])
@@ -217,7 +217,7 @@ def _load_readings(cache_path, cues):
         return {}
     readings = data.get("readings")
     if isinstance(readings, dict):
-        return {k: v for k, v in readings.items() if isinstance(v, str)}
+        return {k: v for k, v in readings.items() if isinstance(v, str) and v.strip()}
     # Older files are keyed by cue index and valid only for one exact SRT.
     srt_hash = hashlib.sha256("|".join(c.text for c in cues).encode("utf-8"))
     if data.get("_srt_hash") != srt_hash.hexdigest()[:16]:
@@ -225,7 +225,7 @@ def _load_readings(cache_path, cues):
     return {
         c.text: data[str(c.index)]
         for c in cues
-        if isinstance(data.get(str(c.index)), str)
+        if isinstance(data.get(str(c.index)), str) and data[str(c.index)].strip()
     }
 
 

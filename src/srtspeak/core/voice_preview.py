@@ -9,7 +9,7 @@ from pathlib import Path
 
 from srtspeak.core.cache import cache_key_hex
 from srtspeak.core.tts_xai import synthesize_to_file
-from srtspeak.core.util import DEFAULT_WORK_DIR
+from srtspeak.core.util import DEFAULT_WORK_DIR, is_audio_file
 
 PREVIEW_DIR = DEFAULT_WORK_DIR / "voice_preview"
 PREVIEW_SAMPLE_RATE = 48000
@@ -70,7 +70,7 @@ def cached_preview(
 ) -> Path | None:
     """Return the sample when it can be played without an API request."""
     path = preview_path(request, directory=directory)
-    return path if path.is_file() and path.stat().st_size > 0 else None
+    return path if is_audio_file(path) else None
 
 
 def ensure_preview(

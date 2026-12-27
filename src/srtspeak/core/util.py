@@ -24,6 +24,28 @@ def wav_duration_ms(path: Path | str, *, sample_rate: int | None = None) -> floa
         return samples_to_ms(n, rate)
 
 
+def has_wav_audio(data: bytes, size: int | None = None) -> bool:
+    """Return True when WAV bytes hold at least one byte of audio.
+
+    *data* may be only the start of a file of *size* bytes. The length fields are
+    not trusted because streamed WAV files leave them empty.
+    """
+    if data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+        return False
+    position = data.find(b"data", 12)
+    return position >= 0 and (len(data) if size is None else size) > position + 8
+
+
+def is_audio_file(path: Path | str) -> bool:
+    """Return True for a WAV file with audio; used to skip broken cache files."""
+    path = Path(path)
+    try:
+        with path.open("rb") as f:
+            return has_wav_audio(f.read(65_536), path.stat().st_size)
+    except OSError:
+        return False
+
+
 def read_wav_pcm_mono_s16le(path: Path | str) -> tuple[bytes, int]:
     """Read mono s16le WAV; raises on stereo or non-16bit."""
     with wave.open(str(path), "rb") as w:

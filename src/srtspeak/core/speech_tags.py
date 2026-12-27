@@ -20,16 +20,27 @@ SPEECH_STYLES = (
     "emphasis",
 )
 
-_ANY_TAG_RE = re.compile(r"<[^>]+>")
-_NON_SPEECH_TAG_RE = re.compile(rf"<(?!/?(?:{'|'.join(SPEECH_STYLES)})>)[^>]+>")
+# HTML tags with or without attributes, and WebVTT voices, languages
+# and times. Text such as
+# "1 < 2 and 3 > 2" is not a tag.
+_MARKUP = (
+    r"/?[A-Za-z][\w.:-]*(?:\s+[^<>]*=[^<>]*|\s*/?)>"
+    r"|(?:v|lang)(?:\.[\w.]+)?\s[^<>]+>"
+    r"|\d{2}:[\d:.]+>"
+)
+_OVERRIDE = r"\{\\[^{}]*\}"  # SubStation codes such as {\an8}
+_ANY_TAG_RE = re.compile(rf"<(?:{_MARKUP})|{_OVERRIDE}")
+_NON_SPEECH_TAG_RE = re.compile(
+    rf"<(?!/?(?:{'|'.join(SPEECH_STYLES)})>)(?:{_MARKUP})|{_OVERRIDE}"
+)
 
 
 def has_removable_tags(text: str) -> bool:
-    """Return True when *text* has HTML-like tags other than speech tags."""
+    """Return True when *text* has formatting other than speech tags."""
     return _NON_SPEECH_TAG_RE.search(text) is not None
 
 
 def strip_tags(text: str, *, keep_speech_tags: bool) -> str:
-    """Remove HTML-like tags, optionally keeping supported speech tags."""
+    """Remove formatting tags, optionally keeping supported speech tags."""
     pattern = _NON_SPEECH_TAG_RE if keep_speech_tags else _ANY_TAG_RE
     return pattern.sub("", text)

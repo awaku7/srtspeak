@@ -103,7 +103,7 @@ def test_build_rejects_over_15k() -> None:
 
 def test_synthesize_writes_raw_bytes(tmp_path: Path) -> None:
     out = tmp_path / "out.wav"
-    fake_audio = b"RIFF" + b"\x00" * 40
+    fake_audio = b"RIFF\0\0\0\0WAVEdata\0\0\0\0" + b"\x01" * 40
 
     class _Resp:
         def __enter__(self) -> Any:

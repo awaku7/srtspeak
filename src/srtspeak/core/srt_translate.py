@@ -274,6 +274,11 @@ def _save_out_cache(
     tmp.replace(path)
 
 
+def _with_suffix(file_name: str, suffix: str) -> str:
+    path = Path(file_name)
+    return f"{path.stem}{suffix}{path.suffix}"
+
+
 def _belongs_to_other_source(cache_path: Path, source: Path) -> bool:
     """Return True when this output name was last used for another existing SRT."""
     try:
@@ -741,15 +746,15 @@ def _translate_one_target(
     del gloss_hash  # retained at call site for report; entry key is out file + src text
     stage_started = time.perf_counter()
     cache_path = work_root / _cache_file_token(target, out_name)
-    cache: dict[str, dict[str, str]] = {}
-    if not cfg.no_cache:
-        cache = _load_out_cache(cache_path)
+    # Keep the other entries even when they are not used: a trial of the first cues
+    # must not discard paid-for translations.
+    cache = _load_out_cache(cache_path)
 
     translated_map: dict[int, str] = {}
     pending: list[Cue] = []
     for cue in src_cues:
         key = str(cue.index)
-        entry = cache.get(key)
+        entry = None if cfg.no_cache else cache.get(key)
         if (
             entry is not None
             and entry.get("src") == cue.text
@@ -1167,7 +1172,13 @@ def run_translate(
 
     text, srt_encoding = read_srt_text(config.srt_path)
     src_cues = parse_srt(text, fix_overlap=False, keep_speech_tags=False)
+    total_cues = len(src_cues)
     src_cues = apply_limit(src_cues, config.limit)
+    limit_suffix = (
+        f"_first{config.limit}"
+        if config.limit is not None and config.limit < total_cues
+        else ""
+    )
     if not src_cues:
         raise TranslateError("no cues after limit")
 
@@ -1287,7 +1298,8 @@ def run_translate(
             tgt_dir.mkdir(parents=True, exist_ok=True)
             out_name = _output_srt_name(config, tgt, source_stem)
             notes: list[str] = []
-            if (tgt_dir / out_name).is_file() and _belongs_to_other_source(
+            names = {out_name, _with_suffix(out_name, limit_suffix)}
+            if any((tgt_dir / name).is_file() for name in names) and _belongs_to_other_source(
                 work_root / _cache_file_token(tgt, out_name), config.srt_path
             ):
                 canonical = os.path.normcase(str(Path(config.srt_path).resolve()))
@@ -1297,7 +1309,8 @@ def run_translate(
                 notes.append(
                     f"{taken} is the translation of another SRT; saved as {out_name}"
                 )
-            out_path = tgt_dir / out_name
+            # The cache is shared with a run over all cues.
+            out_path = tgt_dir / _with_suffix(out_name, limit_suffix)
             one = _translate_one_target(
                 src_cues=src_cues,
                 cfg=config,

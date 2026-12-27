@@ -22,6 +22,8 @@ def write_json(path: Path, data: dict[str, Any]) -> None:
     )
 
 
-def track_filename(lang: str, *, mp3: bool = False, stem: str = "GRAN_TENKU") -> str:
+def track_filename(
+    lang: str, *, mp3: bool = False, stem: str = "GRAN_TENKU", suffix: str = ""
+) -> str:
     ext = "mp3" if mp3 else "wav"
-    return f"{stem}_{lang}.{ext}"
+    return f"{stem}_{lang}{suffix}.{ext}"

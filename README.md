@@ -329,11 +329,11 @@ Main options:
 | `--max-speed` | Cap on atempo product; over → hard_trim | none |
 | `--tts-speed` | Grok synthesis speed multiplier (`0.7`–`1.5`); final cue-window fitting still applies | `1.0` |
 | `--tail-pad-ms` | Silence after last cue end (no base_wav) | `0` |
-| `--base-wav` | Mix narration onto this WAV (keeps base rate/ch) | none |
+| `--base-wav` | Mix narration onto this WAV (keeps base rate/ch). Narration past its end is cut off, with a warning | none |
 | `--ja-yomi` / `--no-ja-yomi` | JA kanji→hiragana via Grok 4.7 Responses REST API | **on** |
 | `--strip-emoticons` / `--no-strip-emoticons` | Strip kaomoji for TTS only; emoji kept; SRT unchanged | **on** |
 | `--no-cache` | Ignore existing TTS/ja_yomi caches (still write after success) | off |
-| `--limit N` | First N cues only | all |
+| `--limit N` | First N cues only; saved under a separate name with `_firstN` | all |
 | `--dry-run` | Estimate only | off |
 | `--also-mp3` | Also write mp3 of final track | off |
 | `--jobs` | Parallelism (MVP: **1** only) | `1` |
@@ -418,7 +418,7 @@ srtspeak translate ^
 | `--parallel-requests` | Maximum concurrent requests (1–4) over all targets. Targets are translated side by side, or one at a time with `--fail-fast` | `4` |
 | `--reasoning-effort` | How deeply the model thinks (`low` / `medium` / `high`); higher is slower and costs more | `low` |
 | `--model` | Grok model id | `grok-4.7` |
-| `--limit N` | First N cues only | all |
+| `--limit N` | First N cues only; saved under a separate name with `_firstN` | all |
 | `--dry-run` | Cue/character counts, budget-over estimate and batch count only; no API or token/cost estimate | off |
 | `--fail-fast` | Stop on first target error | off |
 | `--no-cache` | Ignore existing translate caches (still write) | off |
@@ -590,6 +590,8 @@ Choose the source SRT, source language, one or more targets, and an output folde
 - Inline speech tags: xAI tags can be written directly in SRT cue text, e.g. `<whisper>It is a secret.</whisper>[pause]`; also `[long-pause]`, `[laugh]`, `[chuckle]`, `[giggle]`, `[cry]`, `[tsk]`, `[tongue-click]`, and `[hum-tune]`. The Japanese yomi pass protects these tags and restores them after conversion. Some players show tags written in cue text, so setting them in the SRT editor is recommended.
 - Fit: ffmpeg CLI only (`atempo` 0.5–2.0 multi-stage; short cues default to pad)
 - Timeline: silence canvas or base_wav; place in half-open `[start, end)`; **PCM add-mix** (clip ±32767)
+- Language guess: the language at the end of the file name wins (`talk_ja_en.srt` is `en`)
+- Audio of a cancelled build is saved with `_partial`; complete audio is never replaced by it
 - Track length: last cue end + `tail_pad_ms`, or base_wav length when `--base-wav` is set
 - Audio (no base): mono s16le 48 kHz WAV; with base: base native rate/channels preserved
 - Cost estimate (dry-run): $15 / 1M chars (TTS text; Chat yomi not included in that figure)

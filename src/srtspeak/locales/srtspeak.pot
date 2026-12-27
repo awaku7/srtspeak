@@ -1904,3 +1904,9 @@ msgstr ""
 
 msgid "maximum concurrent API requests for TTS and Japanese yomi (default: 2)"
 msgstr ""
+
+msgid "The base WAV is shorter than the SRT. The narration of {n} cues is cut off (cue {numbers})."
+msgstr ""
+
+msgid "warning: {text}"
+msgstr ""
