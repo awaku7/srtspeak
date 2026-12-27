@@ -8,6 +8,9 @@ All notable changes to this project are documented in this file.
 - Stop sending parallel TTS / Japanese-reading requests after cancellation or an error, and cache results already received so a rerun does not pay for them again.
 - Place narration correctly when mixing into a mono `--base-wav` (it could start late and play at half speed).
 - Match narration level to 8/24/32-bit `--base-wav` files.
+- Keep xAI speech tags such as `<whisper>` written in SRT text for TTS and the SRT editor. Other HTML-like tags are still removed, and translation still uses plain text.
+- Cache TTS audio as received instead of resampled to the `--base-wav` rate. Entries cached by earlier versions with a low-rate base WAV remain; rebuild with `--no-cache` to replace them.
+- Retry temporary errors (429/500/502/503/504 and network failures) for translation, Japanese reading, and glossary requests as well as TTS; retry a read timeout once.
 
 ## [0.1.10] - 2026-11-24
 

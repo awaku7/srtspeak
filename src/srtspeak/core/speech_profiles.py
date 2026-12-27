@@ -9,28 +9,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from srtspeak.core.speech_tags import SPEECH_STYLES
 from srtspeak.core.srt_parser import parse_srt, read_srt_text
 from srtspeak.core.text_sanitize import tts_speak_text
 
 PROFILE_SCHEMA_VERSION = 1
 MIN_TTS_SPEED = 0.7
 MAX_TTS_SPEED = 1.5
-
-# Wrapping tags supported by the xAI Text to Speech API.
-SPEECH_STYLES = (
-    "soft",
-    "whisper",
-    "loud",
-    "build-intensity",
-    "decrease-intensity",
-    "higher-pitch",
-    "lower-pitch",
-    "slow",
-    "fast",
-    "sing-song",
-    "singing",
-    "emphasis",
-)
 
 
 @dataclass(frozen=True)

@@ -628,7 +628,7 @@ def cmd_glossary_suggest(args: argparse.Namespace) -> int:
     limit = args.limit if getattr(args, "limit", None) not in (None, 0) else None
 
     try:
-        cues = parse_srt(read_srt_text(srt)[0])
+        cues = parse_srt(read_srt_text(srt)[0], keep_speech_tags=False)
         cues = apply_limit(cues, limit)
         suggested = suggest_glossary(
             cues,

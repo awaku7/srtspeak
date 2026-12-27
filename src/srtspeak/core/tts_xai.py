@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import json
 import math
-import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from srtspeak.core.http_retry import TRANSPORT_ERRORS, send_with_retry
 from srtspeak.core.voices import VoiceOption, normalize_voice_id
 
 API_BASE = "https://api.x.ai/v1"
@@ -19,9 +19,6 @@ VOICES_URL = f"{API_BASE}/tts/voices"
 
 CONNECT_TIMEOUT_S = 30.0
 READ_TIMEOUT_S = 180.0
-MAX_RETRIES = 3
-RETRY_BACKOFF_S = (1.0, 2.0, 4.0)
-RETRYABLE_STATUS = frozenset({429, 500, 503})
 
 
 class TtsError(RuntimeError):
@@ -114,45 +111,36 @@ def _http_post_bytes(
 ) -> tuple[bytes, int]:
     payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
     headers = _auth_headers(api_key)
-    last_err: Exception | None = None
-    for attempt in range(MAX_RETRIES + 1):
+
+    def _send() -> tuple[bytes, int]:
         req = urllib.request.Request(
             url,
             data=payload,
             headers=headers,
             method="POST",
         )
-        try:
-            with _urlopen(req, timeout=timeout) as resp:
-                status = int(getattr(resp, "status", None) or resp.getcode())
-                data = resp.read()
-                if status != 200:
-                    raise TtsError(f"TTS unexpected status {status}", status=status)
-                if not data:
-                    raise TtsError("TTS empty body", status=status)
-                return data, status
-        except urllib.error.HTTPError as exc:
-            status = int(exc.code)
-            detail = _read_error_body(exc)
-            msg = f"TTS HTTP {status}"
-            if detail:
-                msg = f"{msg}: {detail}"
-            if status in RETRYABLE_STATUS and attempt < MAX_RETRIES:
-                delay = RETRY_BACKOFF_S[min(attempt, len(RETRY_BACKOFF_S) - 1)]
-                time.sleep(delay)
-                last_err = TtsError(msg, status=status)
-                continue
-            raise TtsError(msg, status=status) from exc
-        except urllib.error.URLError as exc:
-            if attempt < MAX_RETRIES:
-                delay = RETRY_BACKOFF_S[min(attempt, len(RETRY_BACKOFF_S) - 1)]
-                time.sleep(delay)
-                last_err = TtsError(f"TTS network error: {exc.reason}")
-                continue
-            raise TtsError(f"TTS network error: {exc.reason}") from exc
-    if last_err:
-        raise last_err
-    raise TtsError("TTS failed")
+        with _urlopen(req, timeout=timeout) as resp:
+            status = int(getattr(resp, "status", None) or resp.getcode())
+            data = resp.read()
+        if status != 200:
+            raise TtsError(f"TTS unexpected status {status}", status=status)
+        if not data:
+            raise TtsError("TTS empty body", status=status)
+        return data, status
+
+    try:
+        return send_with_retry(_send)
+    except urllib.error.HTTPError as exc:
+        status = int(exc.code)
+        detail = _read_error_body(exc)
+        msg = f"TTS HTTP {status}"
+        if detail:
+            msg = f"{msg}: {detail}"
+        raise TtsError(msg, status=status) from exc
+    except urllib.error.URLError as exc:
+        raise TtsError(f"TTS network error: {exc.reason}") from exc
+    except TRANSPORT_ERRORS as exc:
+        raise TtsError(f"TTS network error: {exc}") from exc
 
 
 def _http_get_json(

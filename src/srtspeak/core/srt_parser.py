@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from srtspeak.core.speech_tags import strip_tags
 from srtspeak.i18n import _
 
 
@@ -142,7 +143,9 @@ def _split_blocks(text: str) -> list[str]:
     return re.split(r"\n\s*\n+", normalized)
 
 
-def _parse_block(block: str, block_no: int) -> tuple[Cue | None, list[str]]:
+def _parse_block(
+    block: str, block_no: int, *, keep_speech_tags: bool
+) -> tuple[Cue | None, list[str]]:
     """Parse one block. Success: (Cue, []); failure: (None, issues)."""
     issues: list[str] = []
     lines = [ln for ln in block.split("\n")]
@@ -226,8 +229,8 @@ def _parse_block(block: str, block_no: int) -> tuple[Cue | None, list[str]]:
     text_lines = lines[2:]
     text = "\n".join(ln.strip() for ln in text_lines).strip()
     # remove simple HTML-ish tags often found in SRT
-    text = re.sub(r"<[^>]+>", "", text).strip()
-    if not text:
+    text = strip_tags(text, keep_speech_tags=keep_speech_tags).strip()
+    if not strip_tags(text, keep_speech_tags=False).strip():
         issues.append(_("{label}: text is empty").format(label=label))
     elif len(text) > 15_000:
         issues.append(
@@ -247,17 +250,23 @@ def _parse_block(block: str, block_no: int) -> tuple[Cue | None, list[str]]:
     )
 
 
-def parse_srt(source: str, *, fix_overlap: bool = True) -> list[Cue]:
+def parse_srt(
+    source: str, *, fix_overlap: bool = True, keep_speech_tags: bool = True
+) -> list[Cue]:
     """Parse SRT text into cues. Anomalies raise :class:`SrtParseError`.
 
     Collect as many issues as practical into ``issues``.
+    HTML-like tags are removed; xAI speech tags stay unless *keep_speech_tags*
+    is false (translation and glossary work on plain subtitle text).
     """
     cues: list[Cue] = []
     issues: list[str] = []
 
     blocks = _split_blocks(source)
     for block_no, block in enumerate(blocks, 1):
-        cue, block_issues = _parse_block(block, block_no)
+        cue, block_issues = _parse_block(
+            block, block_no, keep_speech_tags=keep_speech_tags
+        )
         if block_issues:
             issues.extend(block_issues)
             continue

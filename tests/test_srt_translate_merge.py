@@ -696,3 +696,30 @@ def test_run_translate_batch_progress_uses_batch_counters(tmp_path: Path) -> Non
         assert e.total == 2
         assert e.current in (1, 2)
         assert e.lang == "en"
+
+
+def test_run_translate_sends_text_without_speech_tags(tmp_path: Path) -> None:
+    srt = tmp_path / "in.srt"
+    srt.write_text(
+        "1\n00:00:01,000 --> 00:00:02,000\n<whisper>秘密</whisper>\n",
+        encoding="utf-8",
+    )
+    sent: list[str] = []
+
+    def chat(items, **_kwargs):  # type: ignore[no-untyped-def]
+        sent.extend(item["text"] for item in items)
+        return {"cues": [{"index": 1, "text": "Secret"}]}
+
+    run_translate(
+        TranslateConfig(
+            srt_path=srt,
+            source_lang="ja",
+            targets=["en"],
+            out_dir=tmp_path / "out",
+            work_dir=tmp_path / "work",
+        ),
+        api_key="k",
+        progress_cb=lambda _event: None,
+        chat_fn=chat,
+    )
+    assert sent == ["秘密"]
