@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 - Open the audio, translations, glossary, reports and their folders by clicking them in the result window.
+- Register the readings of names and other words per language. They apply to all cues, and the subtitles on screen stay the same ("Readings" on the Build tab, `--readings` in the CLI).
 - Support speech tags for breathing and sighs (`[breath]`, `[inhale]`, `[exhale]`, `[sigh]`, `[lip-smack]`). The SRT editor inserts pauses and sounds into the TTS text from a list. Translations are asked to keep these tags.
 - Set a voice per cue in the SRT editor, and apply a style, voice and speed together to any selected cues. All cues with the same voice or style can be selected at once. Voices are also copied to translated SRTs.
 - Preview the selected voice in the GUI with a short sample in the current language and speed. Each combination is synthesized once (paid) and then played from the cache.

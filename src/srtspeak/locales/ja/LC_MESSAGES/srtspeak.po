@@ -2092,3 +2092,60 @@ msgstr "用語集の「terms」は {{\"source\": \"…\", \"en\": \"…\"}} の�
 
 msgid "Open folder"
 msgstr "フォルダーを開く"
+
+msgid "The readings file must look like {{\"ja\": {{\"written\": \"spoken\"}}}}: {path}"
+msgstr "読み方のファイルは {{\"ja\": {{\"元の語\": \"読み方\"}}}} の形で書いてください: {path}"
+
+msgid "Enter both the word and its reading: {word}"
+msgstr "語と読み方の両方を入れてください: {word}"
+
+msgid "The word is registered twice: {word}"
+msgstr "同じ語が2回登録されています: {word}"
+
+msgid "The readings file was not found: {path}"
+msgstr "読み方のファイルが見つかりません: {path}"
+
+msgid "The readings file cannot be read: {path} ({error})"
+msgstr "読み方のファイルを読めません: {path}（{error}）"
+
+msgid "Readings — {language}"
+msgstr "読み方の登録 — {language}"
+
+msgid "These words are read aloud as you write here. Subtitles stay as they are.\nA short word can also match inside a longer one, so register the longer word too if it is read differently."
+msgstr "ここに書いた読み方で読み上げます。画面に出る字幕は変わりません。\n短い語は、長い語の一部にも当てはまることがあります。読み方が違うときは、長い語も登録してください。"
+
+msgid "Word in the subtitles"
+msgstr "字幕の語"
+
+msgid "Reading"
+msgstr "読み方"
+
+msgid "Add"
+msgstr "追加"
+
+msgid "Delete selected"
+msgstr "選択を削除"
+
+msgid "Save"
+msgstr "保存"
+
+msgid "Cannot save the readings"
+msgstr "読み方を保存できません"
+
+msgid "Readings were used in {n} cues"
+msgstr "登録した読み方を使った字幕: {n}件"
+
+msgid "JSON file with the readings of words"
+msgstr "語の読み方を書いたJSONファイル"
+
+msgid "Register how names and other words are read aloud"
+msgstr "固有名詞などの読み方を登録する"
+
+msgid "Readings"
+msgstr "読み方"
+
+msgid "Register… (the file is not usable)"
+msgstr "登録…（ファイルを読めません）"
+
+msgid "Register… ({n} words)"
+msgstr "登録…（{n}語）"

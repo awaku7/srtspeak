@@ -69,6 +69,10 @@ def main(locale: str | None = None) -> int:
         secure_store_available,
         secure_store_backend_label,
     )
+    from srtspeak.core.readings import (
+        DEFAULT_READINGS_FILE,
+        load_readings,
+    )
     from srtspeak.core.srt_parser import (
         SrtEncodingError,
         SrtParseError,
@@ -84,6 +88,7 @@ def main(locale: str | None = None) -> int:
     from srtspeak.core.srt_translate import TranslateError, run_translate
     from srtspeak.gui.settings import load_settings, save_settings
     from srtspeak.gui.result_links import set_linked_text
+    from srtspeak.gui.readings_dialog import ReadingsDialog
     from srtspeak.gui.srt_editor import SrtEditorDialog
     from srtspeak.gui.voice_preview import VoicePreviewButton
     from srtspeak.core.translate_glossary import (
@@ -849,6 +854,14 @@ def main(locale: str | None = None) -> int:
                 lambda *_args: self.preview_btn.stop()
             )
             form.addRow(_("Grok speed (0.7–1.5)"), self.tts_speed_spin)
+            self.readings_btn = QPushButton()
+            self.readings_btn.setToolTip(
+                _("Register how names and other words are read aloud")
+            )
+            self.readings_btn.clicked.connect(self._edit_readings)
+            self.lang_combo.currentIndexChanged.connect(self._refresh_readings_button)
+            self._refresh_readings_button()
+            form.addRow(_("Readings"), self.readings_btn)
             self.dry_run_cb = QCheckBox(_("Dry-run (estimate only, no TTS)"))
             form.addRow("", self.dry_run_cb)
             self.ja_yomi_cb = QCheckBox(_("Japanese yomi (kanji → hiragana)"))
@@ -876,6 +889,36 @@ def main(locale: str | None = None) -> int:
                 self.voice_combo.addItem(voice_label(voice), voice.voice_id)
             idx = self.voice_combo.findData(selected_voice)
             self.voice_combo.setCurrentIndex(idx if idx >= 0 else 0)
+
+        def _refresh_readings_button(self, *_args: object) -> None:
+            count = 0
+            if DEFAULT_READINGS_FILE.is_file():
+                try:
+                    readings = load_readings(DEFAULT_READINGS_FILE)
+                except ValueError:
+                    self.readings_btn.setText(_("Register… (the file is not usable)"))
+                    return
+                count = len(readings.get(self._current_code(self.lang_combo), {}))
+            self.readings_btn.setText(_("Register… ({n} words)").format(n=count))
+
+        def _edit_readings(self) -> None:
+            readings = {}
+            if DEFAULT_READINGS_FILE.is_file():
+                try:
+                    readings = load_readings(DEFAULT_READINGS_FILE)
+                except ValueError as exc:
+                    # Saving would replace what the user wrote by hand.
+                    QMessageBox.warning(self, _("Readings"), str(exc))
+                    return
+            dialog = ReadingsDialog(
+                DEFAULT_READINGS_FILE,
+                readings,
+                self._current_code(self.lang_combo),
+                self.lang_combo.currentText(),
+                self,
+            )
+            dialog.exec()
+            self._refresh_readings_button()
 
         def _preview_request(self) -> PreviewRequest:
             code = self._current_code(self.lang_combo)
@@ -1981,6 +2024,9 @@ def main(locale: str | None = None) -> int:
                     if self.base_wav_edit.text().strip()
                     else None
                 ),
+                readings_path=(
+                    DEFAULT_READINGS_FILE if DEFAULT_READINGS_FILE.is_file() else None
+                ),
                 work_dir=DEFAULT_WORK_DIR,
             )
             self._begin_job(
@@ -2201,6 +2247,11 @@ def main(locale: str | None = None) -> int:
                 report_path = str(Path(str(track_path)).with_name("report.json"))
 
             notices = [f"⚠ {text}" for text in report.get("notices") or []]
+            reading_line = ""
+            if report.get("reading_cues"):
+                reading_line = _("Readings were used in {n} cues").format(
+                    n=report["reading_cues"]
+                )
             if status == "dry_run":
                 chars = report.get("total_chars", 0)
                 cost = report.get("estimated_cost_usd", 0.0)
@@ -2234,7 +2285,9 @@ def main(locale: str | None = None) -> int:
                     ja_yomi=_("on") if ja_yomi else _("off"),
                     report_path=report_path or _("(unknown)"),
                 )
-                return title, label, "\n\n".join([body, *notices])
+                return title, label, "\n\n".join(
+                    [body, *([reading_line] if reading_line else []), *notices]
+                )
 
             if status == "cancelled":
                 title = _("Cancelled")
@@ -2257,6 +2310,8 @@ def main(locale: str | None = None) -> int:
                 _("Voice: {voice_id}").format(voice_id=voice_id),
                 _("Cues: {processed}/{total}").format(processed=cues, total=total),
             ]
+            if reading_line:
+                body_lines.append(reading_line)
             if track_path:
                 body_lines.append(_("Track:\n{path}").format(path=track_path))
             if report_path:

@@ -30,6 +30,7 @@ from srtspeak.core.pipeline import BuildService
 from srtspeak.core.progress import ProgressEvent
 from srtspeak.core.report import write_json
 from srtspeak.core.secrets import api_key_status, resolve_api_key
+from srtspeak.core.readings import load_readings
 from srtspeak.core.speech_profiles import load_speech_profiles
 from srtspeak.core.srt_parser import parse_srt, read_srt_text
 from srtspeak.core.tts_xai import TtsError, fetch_voices, merge_voice_catalog
@@ -313,10 +314,13 @@ def _build_one(
         ja_yomi=bool(getattr(args, "ja_yomi", True)),
         strip_emoticons=bool(getattr(args, "strip_emoticons", True)),
         base_wav=Path(args.base_wav) if getattr(args, "base_wav", None) else None,
+        readings_path=Path(args.readings) if args.readings else None,
         no_cache=bool(getattr(args, "no_cache", False)),
     )
     try:
         cfg.validate()
+        if cfg.readings_path is not None:
+            load_readings(cfg.readings_path)  # the same for every language
     except ValueError as exc:
         print(_("error: {exc}").format(exc=exc), file=sys.stderr)
         raise SystemExit(2) from None
@@ -366,6 +370,10 @@ def _build_one(
     _finish_progress_line()
     for notice in report.get("notices") or []:
         print(_("warning: {text}").format(text=notice), file=sys.stderr)
+    if cfg.readings_path is not None and not _STATE.quiet:
+        print(
+            _("Readings were used in {n} cues").format(n=report.get("reading_cues", 0))
+        )
     return report
 
 
@@ -910,6 +918,11 @@ def build_parser() -> argparse.ArgumentParser:
                 "JA only: convert kanji to hiragana via xAI Responses API before TTS "
                 "(default: on)"
             ),
+        )
+        sp.add_argument(
+            "--readings",
+            default=None,
+            help=_("JSON file with the readings of words"),
         )
         sp.add_argument(
             "--strip-emoticons",
