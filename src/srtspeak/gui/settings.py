@@ -26,6 +26,8 @@ _TYPES: dict[str, Any] = {
     "ja_yomi": bool,
     "strip_emoticons": bool,
     "no_cache": bool,
+    "build_details_open": bool,
+    "tr_details_open": bool,
     "tr_srt_path": str,
     "tr_source_lang": str,
     "tr_targets": list,

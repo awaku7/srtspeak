@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QSplitter,
     QVBoxLayout,
     QWidget,
 )
@@ -190,7 +191,8 @@ class SrtEditorDialog(QDialog):
         help_label.setWordWrap(True)
         root.addWidget(help_label)
 
-        body = QHBoxLayout()
+        body = QSplitter(Qt.Orientation.Horizontal)
+        body.setChildrenCollapsible(False)
         self.cue_list = QListWidget()
         self.cue_list.setMinimumWidth(250)
         self.cue_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
@@ -201,12 +203,16 @@ class SrtEditorDialog(QDialog):
             _("Selects every cue that uses the chosen voice or style.")
         )
         self.match_combo.activated.connect(self._select_matching)
-        list_column = QVBoxLayout()
+        list_side = QWidget()
+        list_column = QVBoxLayout(list_side)
+        list_column.setContentsMargins(0, 0, 4, 0)
         list_column.addWidget(self.match_combo)
         list_column.addWidget(self.cue_list, 1)
-        body.addLayout(list_column)
+        body.addWidget(list_side)
 
-        form = QFormLayout()
+        form_side = QWidget()
+        form = QFormLayout(form_side)
+        form.setContentsMargins(4, 0, 0, 0)
         self.start_edit = QLineEdit()
         self.start_edit.setPlaceholderText("HH:MM:SS,mmm")
         self.end_edit = QLineEdit()
@@ -250,6 +256,7 @@ class SrtEditorDialog(QDialog):
             combo.activated.connect(lambda *_args: self._store_current())
 
         speed_row = QHBoxLayout()
+        speed_row.setContentsMargins(0, 0, 0, 0)
         self.speed_override = QCheckBox(_("Override speed for this cue only"))
         self.speed_spin = self._create_speed_spin()
         self.speed_override.toggled.connect(self.speed_spin.setEnabled)
@@ -272,7 +279,8 @@ class SrtEditorDialog(QDialog):
         )
         listen_row = QHBoxLayout()
         listen_row.setContentsMargins(0, 0, 0, 0)
-        listen_row.addWidget(self.listen_btn, 1)
+        self.pace_label.setWordWrap(True)
+        listen_row.addWidget(self.listen_btn)
         listen_row.addWidget(self.pace_label, 1)
         listen_widget = QWidget()
         listen_widget.setLayout(listen_row)
@@ -292,8 +300,11 @@ class SrtEditorDialog(QDialog):
         ):
             changed.connect(lambda *_args: self._typing_timer.start())
 
-        body.addLayout(form, 1)
-        root.addLayout(body, 1)
+        body.addWidget(form_side)
+        body.setStretchFactor(0, 2)
+        body.setStretchFactor(1, 3)
+        body.setSizes([380, 560])
+        root.addWidget(body, 1)
 
         bulk_box = QGroupBox(_("Change selected cues together"))
         bulk_row = QHBoxLayout(bulk_box)
