@@ -6,6 +6,7 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
+from srtspeak.core.fish_audio import DEFAULT_FISH_MODEL, check_model
 from srtspeak.core.xai_responses import (
     DEFAULT_GROK_MODEL,
     DEFAULT_REASONING_EFFORT,
@@ -22,6 +23,7 @@ class BuildConfig:
     provider: str = "xai_grok"
     voice_id: str = "leo"
     tts_model: str | None = None
+    fish_model: str = DEFAULT_FISH_MODEL  # for voices named fish:<ID>
     sample_rate: int = 48000
     codec: str = "wav"
     tts_speed: float = 1.0
@@ -47,6 +49,7 @@ class BuildConfig:
     def validate(self) -> None:
         if self.jobs != 1:
             raise ValueError("jobs must be 1 in MVP")
+        check_model(self.fish_model)
         if not 1 <= self.parallel_requests <= 4:
             raise ValueError("parallel_requests must be between 1 and 4")
         if self.short_mode not in ("pad", "stretch"):

@@ -13,6 +13,7 @@ _TYPES: dict[str, Any] = {
     "srt_path": str,
     "language_code": str,
     "voice_id": str,
+    "fish_model": str,
     "out_dir": str,
     "base_wav": str,
     "volume_target_lufs": _NUMBER,

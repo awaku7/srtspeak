@@ -20,8 +20,10 @@ class VoiceOption:
     tags: tuple[str, ...] = ()
 
 
-# Genders follow xAI's own listing, as reproduced at
-# https://signalwire.com/docs/platform/voice/tts/grok (checked 2026-12-27).
+# A voice ID that starts with this belongs to Fish Audio (see fish_audio.py).
+FISH_PREFIX = "fish:"
+
+# Genders follow the voice library of the xAI console (checked 2026-12-27).
 BUILTIN_VOICES: list[VoiceOption] = [
     VoiceOption("leo", "Leo", N_("Authoritative and strong"), ("male", "narration")),
     VoiceOption("rex", "Rex", N_("Confident and clear"), ("male", "clear")),
@@ -127,10 +129,12 @@ def voice_gender(voice: VoiceOption) -> str | None:
 def voice_label(voice: VoiceOption) -> str:
     """Localized picker label, e.g. ``leo (Male) — Authoritative and strong``."""
     gender = voice_gender(voice)
-    label = voice.voice_id
+    label = voice.name if is_fish_voice(voice.voice_id) else voice.voice_id
     if gender is not None:
         label += f" ({_('Male') if gender == 'male' else _('Female')})"
-    if voice.description:
+    if is_fish_voice(voice.voice_id):
+        label += " — Fish Audio"
+    elif voice.description:
         label += f" — {_(voice.description)}"
     return label
 
@@ -142,6 +146,10 @@ def list_builtin_voices(gender: str | None = None) -> list[VoiceOption]:
     if gender not in {"male", "female"}:
         raise ValueError(f"unknown voice gender: {gender}")
     return [voice for voice in BUILTIN_VOICES if gender in voice.tags]
+
+
+def is_fish_voice(voice_id: str) -> bool:
+    return voice_id.strip().lower().startswith(FISH_PREFIX)
 
 
 def normalize_voice_id(voice_id: str) -> str:

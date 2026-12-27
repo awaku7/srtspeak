@@ -26,17 +26,27 @@ from srtspeak.core.languages import (
 )
 from srtspeak.core.models import BuildConfig
 from srtspeak.core.perf import set_perf_logging
-from srtspeak.core.pipeline import BuildService
+from srtspeak.core.pipeline import BuildService, required_api_keys
 from srtspeak.core.progress import ProgressEvent
 from srtspeak.core.report import write_json
-from srtspeak.core.secrets import api_key_status, resolve_api_key
+from srtspeak.core.fish_audio import (
+    DEFAULT_FISH_MODEL,
+    FISH_MODELS,
+    fetch_my_voices,
+)
+from srtspeak.core.secrets import (
+    api_key_status,
+    fish_api_key_status,
+    resolve_api_key,
+    resolve_fish_api_key,
+)
 from srtspeak.core.readings import load_readings
-from srtspeak.core.speech_profiles import load_speech_profiles
 from srtspeak.core.srt_parser import parse_srt, read_srt_text
 from srtspeak.core.tts_xai import TtsError, fetch_voices, merge_voice_catalog
 from srtspeak.core.util import resolve_out_dir, DEFAULT_OUT_ROOT, DEFAULT_WORK_DIR, DEFAULT_SRT_GEN_DIR
 from srtspeak.core.voices import (
     builtin_voice_ids,
+    is_fish_voice,
     list_builtin_voices,
     resolve_voice_id,
     validate_voice_id,
@@ -98,20 +108,34 @@ def _install_sigint() -> None:
         pass
 
 
-def _resolve_api_key() -> str | None:
+def _resolve_api_key(name: str = "XAI_API_KEY") -> str | None:
     """Find the API key, asking for it when it is not set."""
 
     def ask() -> str:
         # The usual handler only sets a flag, which cannot stop the input.
         previous = signal.signal(signal.SIGINT, signal.default_int_handler)
         try:
-            return getpass.getpass("XAI_API_KEY: ")
+            return getpass.getpass(f"{name}: ")
         except EOFError:
             return ""  # no terminal to ask on
         finally:
             signal.signal(signal.SIGINT, previous)
 
+    if name == "FISH_API_KEY":
+        return resolve_fish_api_key(prompt_fn=ask)
     return resolve_api_key(prompt=True, prompt_fn=ask)
+
+
+def _resolve_build_keys(names: list[str]) -> dict[str, str] | None:
+    """Return the named keys, or None after telling which one is missing."""
+    keys: dict[str, str] = {}
+    for name in dict.fromkeys(names):
+        key = _resolve_api_key(name)
+        if not key:
+            print(_("{name} is not set").format(name=name), file=sys.stderr)
+            return None
+        keys[name] = key
+    return keys
 
 
 def _parse_voice_map(values: list[str] | None) -> dict[str, str] | str | None:
@@ -194,7 +218,29 @@ def cmd_languages(_args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_fish_voices(args: argparse.Namespace) -> int:
+    key = _resolve_api_key("FISH_API_KEY")
+    if not key:
+        print(_("{name} is not set").format(name="FISH_API_KEY"), file=sys.stderr)
+        return 2
+    try:
+        voices = fetch_my_voices(api_key=key)
+    except TtsError as exc:
+        print(_("error: {exc}").format(exc=exc), file=sys.stderr)
+        return 1
+    filt = (args.voice_filter or "").strip().lower()
+    for v in voices:
+        if filt and filt not in v.tags and filt not in v.name.lower():
+            continue
+        print(f"{v.voice_id}  {v.name}  [{','.join(v.tags)}]")
+    if not voices:
+        print(_("This Fish Audio account has no voices of its own."), file=sys.stderr)
+    return 0
+
+
 def cmd_voices(args: argparse.Namespace) -> int:
+    if getattr(args, "fish", False):
+        return _print_fish_voices(args)
     live = None
     key = resolve_api_key(prompt=False)
     if key:
@@ -221,6 +267,7 @@ def cmd_voices(args: argparse.Namespace) -> int:
 
 def cmd_doctor(_args: argparse.Namespace) -> int:
     print(_("XAI_API_KEY: {status}").format(status=api_key_status()))
+    print(_("FISH_API_KEY: {status}").format(status=fish_api_key_status()))
     try:
         tools = resolve_ffmpeg()
         ver = ffmpeg_version(tools.ffmpeg)
@@ -291,7 +338,7 @@ def _build_one(
     out_dir: Path,
     voice_id: str,
     args: argparse.Namespace,
-    api_key: str | None,
+    keys: dict[str, str],
 ) -> dict:
     cfg = BuildConfig(
         srt_path=srt_path,
@@ -299,6 +346,7 @@ def _build_one(
         language_code=language_code,
         out_dir=out_dir,
         voice_id=voice_id,
+        fish_model=args.fish_model,
         short_mode=args.short_mode,
         limit=args.limit,
         dry_run=bool(args.dry_run),
@@ -326,7 +374,8 @@ def _build_one(
         raise SystemExit(2) from None
     # validate voice against builtin when dry-run or no live list
     try:
-        validate_voice_id(voice_id, known_ids=builtin_voice_ids())
+        if not is_fish_voice(voice_id):
+            validate_voice_id(voice_id, known_ids=builtin_voice_ids())
     except ValueError:
         if cfg.dry_run:
             raise SystemExit(
@@ -342,7 +391,8 @@ def _build_one(
 
     svc = BuildService(
         cfg,
-        api_key=api_key,
+        api_key=keys.get("XAI_API_KEY"),
+        fish_api_key=keys.get("FISH_API_KEY"),
         progress_cb=None if _STATE.quiet else _progress_printer,
         cancel_token=_CANCEL,
     )
@@ -398,11 +448,14 @@ def cmd_build(args: argparse.Namespace) -> int:
 
     out_dir = resolve_out_dir(args.out, lang)
 
-    api_key = None
+    keys: dict[str, str] | None = {}
     if not args.dry_run:
-        api_key = _resolve_api_key()
-        if not api_key:
-            print(_("XAI_API_KEY is not set"), file=sys.stderr)
+        try:
+            names = required_api_keys(srt, voice_id, limit=args.limit)
+        except (ValueError, OSError):
+            names = []  # the build stops for the same reason and explains it
+        keys = _resolve_build_keys(names)
+        if keys is None:
             return 2
 
     report = _build_one(
@@ -412,7 +465,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         out_dir=out_dir,
         voice_id=voice_id,
         args=args,
-        api_key=api_key,
+        keys=keys,
     )
     print(
         _(
@@ -443,6 +496,7 @@ def cmd_build_all(args: argparse.Namespace) -> int:
 
     # Check every input before the first paid request.
     language_codes: dict[str, str] = {}
+    key_names: list[str] = []
     for lang, srt in mapping.items():
         if not srt.is_file():
             print(
@@ -454,8 +508,9 @@ def cmd_build_all(args: argparse.Namespace) -> int:
             language_codes[lang] = resolve_language_code(
                 lang=lang, explicit=code_map.get(lang)
             )
-            parse_srt(read_srt_text(srt)[0])
-            load_speech_profiles(srt)
+            key_names += required_api_keys(
+                srt, _voice_for_lang(voice_spec, lang), limit=args.limit
+            )
         except ValueError as exc:
             print(
                 _("error: {exc}").format(exc=f"{lang}: {srt}: {exc}"),
@@ -463,12 +518,9 @@ def cmd_build_all(args: argparse.Namespace) -> int:
             )
             return 2
 
-    api_key = None
-    if not args.dry_run:
-        api_key = _resolve_api_key()
-        if not api_key:
-            print(_("XAI_API_KEY is not set"), file=sys.stderr)
-            return 2
+    keys = {} if args.dry_run else _resolve_build_keys(key_names)
+    if keys is None:
+        return 2
 
     out_root = Path(args.out) if args.out else DEFAULT_OUT_ROOT
     # summary.json stays at out root; per-lang artifacts under {root}/{lang}/
@@ -490,7 +542,7 @@ def cmd_build_all(args: argparse.Namespace) -> int:
                 out_dir=out_dir,
                 voice_id=voice_id,
                 args=args,
-                api_key=api_key,
+                keys=keys,
             )
         except _BuildFailed as exc:
             if exc.code == 130:
@@ -843,7 +895,15 @@ def build_parser() -> argparse.ArgumentParser:
             "--voice-id",
             action="append",
             default=None,
-            help=_("voice id or lang=voice (repeatable)"),
+            help=_(
+                "voice id or lang=voice (repeatable); fish:<ID> for a Fish Audio voice"
+            ),
+        )
+        sp.add_argument(
+            "--fish-model",
+            choices=FISH_MODELS,
+            default=DEFAULT_FISH_MODEL,
+            help=_("model for Fish Audio voices (default: s3-pro; s3-pro-free is for trials)"),
         )
         sp.add_argument(
             "--short-mode",
@@ -890,7 +950,7 @@ def build_parser() -> argparse.ArgumentParser:
             "--tts-speed",
             type=float,
             default=1.0,
-            help=_("Grok speech speed multiplier (0.7–1.5; default: 1.0)"),
+            help=_("speech speed multiplier (0.7–1.5; default: 1.0)"),
         )
         sp.add_argument(
             "--dry-run",
@@ -958,6 +1018,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--voice-filter",
         default=None,
         help=_("filter voices by id/name/tag"),
+    )
+    sp_voices.add_argument(
+        "--fish",
+        action="store_true",
+        help=_("list the voices of your Fish Audio account (FISH_API_KEY)"),
     )
     sp_voices.set_defaults(func=cmd_voices)
 

@@ -24,6 +24,7 @@ venv/
 # srtspeak outputs / work (work & srt_gen live under out/)
 gui_settings.json
 readings.json
+fish_voices.json
 out/
 out_*/
 srt_gen/

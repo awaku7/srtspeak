@@ -8,8 +8,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from srtspeak.core.cache import cache_key_hex
+from srtspeak.core.fish_audio import (
+    DEFAULT_FISH_MODEL,
+    SAMPLE_RATE as FISH_SAMPLE_RATE,
+    effective_speed,
+    synthesize_fish_to_file,
+)
 from srtspeak.core.tts_xai import synthesize_to_file
 from srtspeak.core.util import DEFAULT_WORK_DIR, is_audio_file
+from srtspeak.core.voices import is_fish_voice
 
 PREVIEW_DIR = DEFAULT_WORK_DIR / "voice_preview"
 PREVIEW_SAMPLE_RATE = 48000
@@ -39,27 +46,42 @@ PREVIEW_TEXTS: dict[str, str] = {
     "th": "สวัสดี เสียงนี้จะใช้อ่านคำบรรยายของคุณ",
 }
 
+# Fish Audio gets the subtitles as written, without ja_yomi.
+FISH_JA_TEXT = "こんにちは。この声で、字幕を読み上げます。"
+
 
 @dataclass(frozen=True)
 class PreviewRequest:
     voice_id: str
     language_code: str
     tts_speed: float = 1.0
+    fish_model: str = DEFAULT_FISH_MODEL
+
+    @property
+    def is_fish(self) -> bool:
+        return is_fish_voice(self.voice_id)
+
+    @property
+    def speed(self) -> float:
+        speed = round(self.tts_speed, 2)
+        return effective_speed(self.fish_model, speed) if self.is_fish else speed
 
     @property
     def text(self) -> str:
+        if self.is_fish and self.language_code == "ja":
+            return FISH_JA_TEXT
         return PREVIEW_TEXTS.get(self.language_code, PREVIEW_TEXTS["en"])
 
 
 def preview_path(request: PreviewRequest, *, directory: Path = PREVIEW_DIR) -> Path:
     key = cache_key_hex(
-        provider="xai_grok",
+        provider=f"fish_audio/{request.fish_model}" if request.is_fish else "xai_grok",
         voice_id=request.voice_id,
         language_code=request.language_code,
         text=request.text,
-        sample_rate=PREVIEW_SAMPLE_RATE,
+        sample_rate=FISH_SAMPLE_RATE if request.is_fish else PREVIEW_SAMPLE_RATE,
         codec="wav",
-        tts_speed=round(request.tts_speed, 2),
+        tts_speed=request.speed,
         text_normalization=True,
     )
     return Path(directory) / f"{key}.wav"
@@ -86,15 +108,26 @@ def ensure_preview(
     os.close(handle)
     tmp = Path(tmp_name)
     try:
-        synthesize_to_file(
-            text=request.text,
-            voice_id=request.voice_id,
-            language_code=request.language_code,
-            api_key=api_key,
-            out_path=tmp,
-            sample_rate=PREVIEW_SAMPLE_RATE,
-            tts_speed=round(request.tts_speed, 2),
-        )
+        if request.is_fish:
+            synthesize_fish_to_file(
+                text=request.text,
+                voice_id=request.voice_id,
+                language_code=request.language_code,
+                api_key=api_key,
+                out_path=tmp,
+                model=request.fish_model,
+                tts_speed=request.speed,
+            )
+        else:
+            synthesize_to_file(
+                text=request.text,
+                voice_id=request.voice_id,
+                language_code=request.language_code,
+                api_key=api_key,
+                out_path=tmp,
+                sample_rate=PREVIEW_SAMPLE_RATE,
+                tts_speed=request.speed,
+            )
         tmp.replace(path)
     finally:
         tmp.unlink(missing_ok=True)

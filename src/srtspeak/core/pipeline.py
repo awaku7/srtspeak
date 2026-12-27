@@ -17,6 +17,13 @@ from typing import Any
 from srtspeak.core.cache import cache_key_hex, cache_path
 from srtspeak.core.cancel import BuildCancelled, CancellationToken
 from srtspeak.core.ffmpeg_resolve import resolve_ffmpeg
+from srtspeak.core.fish_audio import (
+    SAMPLE_RATE as FISH_SAMPLE_RATE,
+    effective_speed,
+    estimate_fish_cost_usd,
+    synthesize_fish_to_file,
+    to_fish_text,
+)
 from srtspeak.core.fit import force_fit_wav
 from srtspeak.core.languages import normalize_language_code
 from srtspeak.core.models import BuildConfig
@@ -42,7 +49,12 @@ from srtspeak.core.util import (
     is_audio_file,
     wav_duration_ms,
 )
-from srtspeak.core.voices import resolve_voice_id, validate_voice_id, builtin_voice_ids
+from srtspeak.core.voices import (
+    builtin_voice_ids,
+    is_fish_voice,
+    resolve_voice_id,
+    validate_voice_id,
+)
 from srtspeak.i18n import _
 
 
@@ -121,7 +133,110 @@ def _cue_tts_settings(
         strip_emoticons=bool(config.strip_emoticons),
     )
     speed = effective_tts_speed(profile, config.tts_speed)
-    return text, speed, effective_voice_id(profile, voice_id)
+    cue_voice = effective_voice_id(profile, voice_id)
+    if is_fish_voice(cue_voice):
+        text = to_fish_text(text)
+        speed = effective_speed(config.fish_model, speed)
+    return text, speed, cue_voice
+
+
+def _tts_cache_key(config: BuildConfig, text: str, speed: float, voice_id: str) -> str:
+    fish = is_fish_voice(voice_id)
+    return cache_key_hex(
+        provider=f"fish_audio/{config.fish_model}" if fish else config.provider,
+        voice_id=voice_id,
+        language_code=config.language_code,
+        text=text,
+        sample_rate=FISH_SAMPLE_RATE if fish else config.sample_rate,
+        codec=config.codec,
+        tts_speed=speed,
+        text_normalization=config.text_normalization,
+    )
+
+
+def _synthesize_cue(
+    config: BuildConfig,
+    *,
+    text: str,
+    speed: float,
+    voice_id: str,
+    out_path: Path,
+    api_key: str,
+    fish_api_key: str,
+) -> None:
+    """Send one text to the service that has the voice."""
+    if is_fish_voice(voice_id):
+        synthesize_fish_to_file(
+            text=text,
+            voice_id=voice_id,
+            language_code=config.language_code,
+            api_key=fish_api_key,
+            out_path=out_path,
+            model=config.fish_model,
+            tts_speed=speed,
+            text_normalization=config.text_normalization,
+        )
+        return
+    synthesize_to_file(
+        text=text,
+        voice_id=voice_id,
+        language_code=config.language_code,
+        api_key=api_key,
+        out_path=out_path,
+        sample_rate=config.sample_rate,
+        codec=config.codec,
+        tts_speed=speed,
+        text_normalization=config.text_normalization,
+    )
+
+
+def _split_by_service(
+    cues: list[Cue], profiles: dict[int, CueSpeechProfile], voice_id: str
+) -> tuple[list[Cue], list[Cue]]:
+    """Return the cues read by Grok and those read by Fish Audio."""
+    grok: list[Cue] = []
+    fish: list[Cue] = []
+    for cue in cues:
+        voice = effective_voice_id(profiles.get(cue.index), voice_id)
+        (fish if is_fish_voice(voice) else grok).append(cue)
+    return grok, fish
+
+
+def _merge_cues(cues: list[Cue], changed: list[Cue]) -> list[Cue]:
+    by_index = {cue.index: cue for cue in changed}
+    return [by_index.get(cue.index, cue) for cue in cues]
+
+
+def _fish_notices(
+    config: BuildConfig, fish_cues: list[Cue], profiles: dict[int, CueSpeechProfile]
+) -> list[str]:
+    speeds = [
+        effective_tts_speed(profiles.get(cue.index), config.tts_speed)
+        for cue in fish_cues
+    ]
+    if any(effective_speed(config.fish_model, speed) != speed for speed in speeds):
+        return [
+            _(
+                "The speech speed was not used for Fish Audio voices: the model "
+                "{model} only speaks at the normal speed."
+            ).format(model=config.fish_model)
+        ]
+    return []
+
+
+def required_api_keys(
+    srt_path: Path, voice_id: str, *, limit: int | None = None
+) -> list[str]:
+    """Return the names of the API keys that the voices of a build need.
+
+    Reads the SRT and its speech settings, so it raises what a build would raise.
+    """
+    cues = apply_limit(parse_srt(read_srt_text(srt_path)[0]), limit)
+    grok, fish = _split_by_service(
+        cues, load_speech_profiles(srt_path), resolve_voice_id(voice_id)
+    )
+    names = ["XAI_API_KEY"] if grok else []
+    return [*names, "FISH_API_KEY"] if fish else names
 
 
 def _source_output_names(srt_path: Path, lang: str) -> tuple[str, str, str]:
@@ -548,13 +663,18 @@ def dry_run_build(
         apply_limit(parsed_cues, config.limit), speech_profiles
     )
     cues, reading_cues = _apply_readings(cues, config)
+    voice_id = resolve_voice_id(config.voice_id)
+    grok_cues, fish_cues = _split_by_service(cues, speech_profiles, voice_id)
     init_ja_yomi_log(_work_lang_dir(config))
-    cues = apply_ja_yomi(
+    cues = _merge_cues(
         cues,
-        enabled=config.ja_yomi,
-        lang=config.lang,
-        work_dir=_work_lang_dir(config),
-        parallel_requests=config.parallel_requests,
+        apply_ja_yomi(
+            grok_cues,
+            enabled=config.ja_yomi and bool(grok_cues),
+            lang=config.lang,
+            work_dir=_work_lang_dir(config),
+            parallel_requests=config.parallel_requests,
+        ),
     )
     token.check()
     emit(
@@ -567,8 +687,9 @@ def dry_run_build(
         lang=config.lang,
     )
 
-    voice_id = resolve_voice_id(config.voice_id)
     total_chars = 0
+    grok_chars = 0
+    fish_texts: list[str] = []
     cue_rows: list[dict[str, Any]] = []
     for c in cues:
         speak_text, _speed, cue_voice = _cue_tts_settings(
@@ -576,6 +697,10 @@ def dry_run_build(
         )
         text_chars = len(speak_text.strip())
         total_chars += text_chars
+        if is_fish_voice(cue_voice):
+            fish_texts.append(speak_text)
+        else:
+            grok_chars += text_chars
         cue_rows.append(
             {
                 "index": c.index,
@@ -603,10 +728,12 @@ def dry_run_build(
         "cue_count": len(cues),
         "processed_count": len(cues),
         "total_chars": total_chars,
-        "estimated_cost_usd": estimate_cost_usd(total_chars),
+        "estimated_cost_usd": estimate_cost_usd(grok_chars)
+        + estimate_fish_cost_usd(fish_texts, config.fish_model),
+        "fish_model": config.fish_model if fish_texts else None,
         "sample_rate": config.sample_rate,
         "short_mode": config.short_mode,
-        "ja_yomi": bool(config.ja_yomi and config.lang == "ja"),
+        "ja_yomi": bool(config.ja_yomi and config.lang == "ja" and grok_cues),
         "strip_emoticons": bool(config.strip_emoticons),
         "readings_path": str(config.readings_path) if config.readings_path else None,
         "reading_cues": reading_cues,
@@ -617,7 +744,10 @@ def dry_run_build(
             stem=track_stem,
             suffix=_limit_suffix(config.limit, len(parsed_cues)),
         ),
-        "notices": _base_wav_notices(config, cues),
+        "notices": [
+            *_base_wav_notices(config, cues),
+            *_fish_notices(config, fish_cues, speech_profiles),
+        ],
         "cues": cue_rows,
     }
 
@@ -656,6 +786,7 @@ def _parallel_synthesize_missing(
     *,
     voice_id: str,
     api_key: str,
+    fish_api_key: str,
     speech_profiles: dict[int, CueSpeechProfile],
     work_dir: Path,
     raw_dir: Path,
@@ -675,16 +806,7 @@ def _parallel_synthesize_missing(
         speak_text, cue_speed, cue_voice = _cue_tts_settings(
             cue, config, speech_profiles, voice_id=voice_id
         )
-        key = cache_key_hex(
-            provider=config.provider,
-            voice_id=cue_voice,
-            language_code=config.language_code,
-            text=speak_text,
-            sample_rate=config.sample_rate,
-            codec=config.codec,
-            tts_speed=cue_speed,
-            text_normalization=config.text_normalization,
-        )
+        key = _tts_cache_key(config, speak_text, cue_speed, cue_voice)
         cpath = cache_path(work_dir, key)
         if not config.no_cache and is_audio_file(cpath):
             cache_hits += 1
@@ -718,16 +840,14 @@ def _parallel_synthesize_missing(
 
     def _synthesize(key: str) -> None:
         spec = specs[key]
-        synthesize_to_file(
+        _synthesize_cue(
+            config,
             text=spec["text"],
+            speed=spec["tts_speed"],
             voice_id=spec["voice_id"],
-            language_code=config.language_code,
-            api_key=api_key,
             out_path=spec["temp_path"],
-            sample_rate=config.sample_rate,
-            codec=config.codec,
-            tts_speed=spec["tts_speed"],
-            text_normalization=config.text_normalization,
+            api_key=api_key,
+            fish_api_key=fish_api_key,
         )
 
     def _cache_result(key: str, _result: None) -> None:
@@ -772,16 +892,22 @@ def run_build(
     config: BuildConfig,
     *,
     api_key: str,
+    fish_api_key: str = "",
     progress_cb: ProgressCallback | None = None,
     cancel_token: CancellationToken | None = None,
 ) -> dict[str, Any]:
-    """Full pipeline: parse → TTS(+cache) → fit → timeline → report."""
+    """Full pipeline: parse → TTS(+cache) → fit → timeline → report.
+
+    Only the keys named by :func:`required_api_keys` are needed.
+    """
     config.validate()
     source_token, track_stem, source_id = _source_output_names(
         config.srt_path, config.lang
     )
-    if not api_key or not api_key.strip():
-        raise ValueError("api_key is required for full build")
+    keys = {"XAI_API_KEY": api_key, "FISH_API_KEY": fish_api_key}
+    for name in required_api_keys(config.srt_path, config.voice_id, limit=config.limit):
+        if not (keys[name] or "").strip():
+            raise ValueError(_("{name} is not set").format(name=name))
     # Before any paid request.
     base_format = _base_wav_format(config.base_wav) if config.base_wav else (1, 0, 2)
 
@@ -792,15 +918,10 @@ def run_build(
 
     if config.strip_emoticons:
         warnings.append("strip_emoticons: kaomoji stripped for TTS only; emoji kept (SRT unchanged)")
-    if config.ja_yomi and config.lang == "ja":
-        if api_key:
-            warnings.append("ja_yomi: kanji converted to hiragana via xAI Responses API")
-        else:
-            warnings.append("ja_yomi: enabled but no api_key; skipping conversion")
-
     voice_id = resolve_voice_id(config.voice_id)
     try:
-        validate_voice_id(voice_id, known_ids=builtin_voice_ids())
+        if not is_fish_voice(voice_id):
+            validate_voice_id(voice_id, known_ids=builtin_voice_ids())
     except ValueError:
         # custom voice: allow only if user explicitly set; still try API later
         warnings.append(f"voice_id {voice_id!r} not in builtin catalog; relying on API")
@@ -822,11 +943,18 @@ def run_build(
     )
     cues, reading_cues = _apply_readings(cues, config)
     track_suffix = _limit_suffix(config.limit, len(parsed_cues))
-    notices = _base_wav_notices(config, cues)
+    grok_cues, fish_cues = _split_by_service(cues, speech_profiles, voice_id)
+    use_yomi = config.ja_yomi and config.lang == "ja" and bool(grok_cues)
+    if use_yomi:
+        warnings.append("ja_yomi: kanji converted to hiragana via xAI Responses API")
+    notices = [
+        *_base_wav_notices(config, cues),
+        *_fish_notices(config, fish_cues, speech_profiles),
+    ]
     unknown_voices = {
         effective_voice_id(speech_profiles.get(c.index), voice_id) for c in cues
     } - {voice_id, *builtin_voice_ids()}
-    for unknown in sorted(unknown_voices):
+    for unknown in sorted(v for v in unknown_voices if not is_fish_voice(v)):
         warnings.append(
             f"cue voice_id {unknown!r} not in builtin catalog; relying on API"
         )
@@ -835,16 +963,20 @@ def run_build(
     if progress_cb is not None:
         overall = _YomiProgress(progress_cb)
         yomi_progress_cb, progress_cb = overall.yomi, overall.rest
-    cues = apply_ja_yomi(
+    # Fish Audio reads kanji itself, and hiragana would cost more bytes.
+    cues = _merge_cues(
         cues,
-        enabled=config.ja_yomi,
-        lang=config.lang,
-        api_key=api_key,
-        work_dir=_work_lang_dir(config),
-        cancel_token=token,
-        progress_cb=yomi_progress_cb,
-        no_cache=bool(config.no_cache),
-        parallel_requests=config.parallel_requests,
+        apply_ja_yomi(
+            grok_cues,
+            enabled=use_yomi,
+            lang=config.lang,
+            api_key=api_key,
+            work_dir=_work_lang_dir(config),
+            cancel_token=token,
+            progress_cb=yomi_progress_cb,
+            no_cache=bool(config.no_cache),
+            parallel_requests=config.parallel_requests,
+        ),
     )
     emit(
         progress_cb,
@@ -899,6 +1031,7 @@ def run_build(
                 config,
                 voice_id=voice_id,
                 api_key=api_key,
+                fish_api_key=fish_api_key,
                 speech_profiles=speech_profiles,
                 work_dir=work_dir,
                 raw_dir=raw_dir,
@@ -924,16 +1057,7 @@ def run_build(
             speak_text, cue_speed, cue_voice = _cue_tts_settings(
                 cue, config, speech_profiles, voice_id=voice_id
             )
-            key = cache_key_hex(
-                provider=config.provider,
-                voice_id=cue_voice,
-                language_code=config.language_code,
-                text=speak_text,
-                sample_rate=config.sample_rate,
-                codec=config.codec,
-                tts_speed=cue_speed,
-                text_normalization=config.text_normalization,
-            )
+            key = _tts_cache_key(config, speak_text, cue_speed, cue_voice)
             cpath = cache_path(work_dir, key)
             raw_path = raw_dir / f"{cue.index:04d}.wav"
             cue_out = cues_dir / f"{cue.index:04d}.wav"
@@ -950,16 +1074,14 @@ def run_build(
             elif key in parallel_tts_paths:
                 shutil.copyfile(parallel_tts_paths[key], raw_path)
             else:
-                synthesize_to_file(
+                _synthesize_cue(
+                    config,
                     text=speak_text,
+                    speed=cue_speed,
                     voice_id=cue_voice,
-                    language_code=config.language_code,
-                    api_key=api_key,
                     out_path=raw_path,
-                    sample_rate=config.sample_rate,
-                    codec=config.codec,
-                    tts_speed=cue_speed,
-                    text_normalization=config.text_normalization,
+                    api_key=api_key,
+                    fish_api_key=fish_api_key,
                 )
                 _store_in_cache(raw_path, cpath)
 
@@ -1170,7 +1292,8 @@ def run_build(
         "source_encoding": srt_encoding,
         "sample_rate": effective_sr,
         "short_mode": config.short_mode,
-        "ja_yomi": bool(config.ja_yomi and config.lang == "ja"),
+        "ja_yomi": use_yomi,
+        "fish_model": config.fish_model if fish_cues else None,
         "strip_emoticons": bool(config.strip_emoticons),
         "readings_path": str(config.readings_path) if config.readings_path else None,
         "reading_cues": reading_cues,
@@ -1218,11 +1341,13 @@ class BuildService:
         config: BuildConfig,
         *,
         api_key: str | None = None,
+        fish_api_key: str | None = None,
         progress_cb: ProgressCallback | None = None,
         cancel_token: CancellationToken | None = None,
     ) -> None:
         self.config = config
         self.api_key = api_key
+        self.fish_api_key = fish_api_key
         self.progress_cb = progress_cb
         self.cancel_token = cancel_token or CancellationToken()
 
@@ -1233,11 +1358,10 @@ class BuildService:
                 progress_cb=self.progress_cb,
                 cancel_token=self.cancel_token,
             )
-        if not self.api_key:
-            raise ValueError("XAI_API_KEY is not set")
         return run_build(
             self.config,
-            api_key=self.api_key,
+            api_key=self.api_key or "",
+            fish_api_key=self.fish_api_key or "",
             progress_cb=self.progress_cb,
             cancel_token=self.cancel_token,
         )

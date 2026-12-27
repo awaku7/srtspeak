@@ -1,4 +1,4 @@
-"""Shared retry policy for xAI HTTP requests."""
+"""Shared retry policy for the HTTP requests to xAI and Fish Audio."""
 
 from __future__ import annotations
 

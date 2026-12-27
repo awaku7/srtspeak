@@ -66,6 +66,7 @@ def main(locale: str | None = None) -> int:
         has_api_key_secure,
         normalize_api_key,
         resolve_api_key,
+        resolve_fish_api_key,
         save_api_key_secure,
         secure_store_available,
         secure_store_backend_label,
@@ -89,6 +90,7 @@ def main(locale: str | None = None) -> int:
     from srtspeak.core.srt_translate import TranslateError, run_translate
     from srtspeak.gui.settings import load_settings, save_settings
     from srtspeak.gui.result_links import set_linked_text
+    from srtspeak.gui.fish_dialog import FishVoicesDialog
     from srtspeak.gui.readings_dialog import ReadingsDialog
     from srtspeak.gui.srt_editor import SrtEditorDialog
     from srtspeak.gui.voice_preview import VoicePreviewButton
@@ -101,7 +103,20 @@ def main(locale: str | None = None) -> int:
     )
     from srtspeak.core.util import resolve_out_dir, DEFAULT_OUT_ROOT, DEFAULT_WORK_DIR, DEFAULT_SRT_GEN_DIR
     from srtspeak.core.voice_preview import PreviewRequest
-    from srtspeak.core.voices import DEFAULT_VOICE_ID, list_builtin_voices, voice_label
+    from srtspeak.core.fish_audio import (
+        DEFAULT_FISH_MODEL,
+        FISH_MODELS,
+        load_fish_voices,
+        registered_voices,
+        voice_name,
+    )
+    from srtspeak.core.pipeline import required_api_keys
+    from srtspeak.core.voices import (
+        DEFAULT_VOICE_ID,
+        is_fish_voice,
+        list_builtin_voices,
+        voice_label,
+    )
     from srtspeak.core.xai_responses import (
         DEFAULT_GROK_MODEL,
         DEFAULT_REASONING_EFFORT,
@@ -242,9 +257,11 @@ def main(locale: str | None = None) -> int:
             config: BuildConfig,
             api_key: str | None,
             token: CancellationToken,
+            fish_api_key: str | None = None,
         ) -> None:
             self.config = config
             self.api_key = api_key
+            self.fish_api_key = fish_api_key
             self.token = token
 
         def run(self) -> None:
@@ -252,6 +269,7 @@ def main(locale: str | None = None) -> int:
                 svc = BuildService(
                     self.config,
                     api_key=self.api_key,
+                    fish_api_key=self.fish_api_key,
                     progress_cb=self._emit_progress,
                     cancel_token=self.token,
                 )
@@ -438,6 +456,8 @@ def main(locale: str | None = None) -> int:
             self._thread: threading.Thread | None = None
             self._worker: JobWorker | None = None
             self._session_key: str | None = None
+            self._fish_session_key: str | None = None
+            self._fish_model = DEFAULT_FISH_MODEL
             self._key_override_enabled = False
             self._job_kind: str | None = None
             self._last_result_kind: str = "build"
@@ -736,7 +756,7 @@ def main(locale: str | None = None) -> int:
                 self.voice_combo.setCurrentIndex(idx)
             self.voice_combo.currentIndexChanged.connect(self._save_current_settings)
             self.preview_btn = VoicePreviewButton(
-                self._preview_request, self._current_api_key
+                self._preview_request, self._preview_api_key
             )
             self.preview_btn.failed.connect(self._on_preview_failed)
             row_voice = QHBoxLayout()
@@ -746,6 +766,12 @@ def main(locale: str | None = None) -> int:
             wrap_voice = QWidget()
             wrap_voice.setLayout(row_voice)
             form.addRow(_("Voice"), wrap_voice)
+            fish_btn = QPushButton(_("Fish Audio voices…"))
+            fish_btn.setToolTip(
+                _("Register voices made on Fish Audio, such as a copy of your own voice")
+            )
+            fish_btn.clicked.connect(self._edit_fish_voices)
+            form.addRow("", fish_btn)
             # A sample of the previous choice would be misleading.
             for changed in (
                 self.voice_combo.currentIndexChanged,
@@ -805,13 +831,13 @@ def main(locale: str | None = None) -> int:
             self.tts_speed_spin.setValue(1.0)
             self.tts_speed_spin.setSuffix("×")
             self.tts_speed_spin.setToolTip(
-                _("Grok speaking speed. Speech is fitted to the cue times separately.")
+                _("Speaking speed. Speech is fitted to the cue times separately.")
             )
             self.tts_speed_spin.valueChanged.connect(self._save_current_settings)
             self.tts_speed_spin.valueChanged.connect(
                 lambda *_args: self.preview_btn.stop()
             )
-            form.addRow(_("Grok speed (0.7–1.5)"), self.tts_speed_spin)
+            form.addRow(_("Speaking speed (0.7–1.5)"), self.tts_speed_spin)
             self.readings_btn = QPushButton()
             self.readings_btn.setToolTip(
                 _("Register how names and other words are read aloud")
@@ -841,12 +867,37 @@ def main(locale: str | None = None) -> int:
         def _refresh_voice_options(self, *_args) -> None:
             selected_voice = self.voice_combo.currentData() or DEFAULT_VOICE_ID
             gender = self.voice_gender_combo.currentData()
-            voices = list_builtin_voices(None if gender == "all" else gender)
+            voices = [
+                *registered_voices(gender),
+                *list_builtin_voices(None if gender == "all" else gender),
+            ]
             self.voice_combo.clear()
             for voice in voices:
                 self.voice_combo.addItem(voice_label(voice), voice.voice_id)
             idx = self.voice_combo.findData(selected_voice)
             self.voice_combo.setCurrentIndex(idx if idx >= 0 else 0)
+
+        def _edit_fish_voices(self, *_args: object) -> None:
+            self.preview_btn.stop()
+            try:
+                voices = load_fish_voices()
+            except ValueError as exc:
+                # Saving would replace what the file holds.
+                QMessageBox.warning(self, _("Fish Audio voices"), str(exc))
+                return
+            dialog = FishVoicesDialog(
+                voices, self._fish_model, self._fish_session_key, self
+            )
+            dialog.exec()
+            self._fish_model = dialog.model
+            self._fish_session_key = dialog.session_key
+            self._refresh_voice_options()
+            self._save_current_settings()
+
+        def _preview_api_key(self) -> str:
+            if is_fish_voice(str(self.voice_combo.currentData() or "")):
+                return resolve_fish_api_key(session_key=self._fish_session_key) or ""
+            return self._current_api_key()
 
         def _refresh_readings_button(self, *_args: object) -> None:
             count = 0
@@ -884,6 +935,7 @@ def main(locale: str | None = None) -> int:
                 voice_id=str(self.voice_combo.currentData() or DEFAULT_VOICE_ID),
                 language_code=resolve_language_code(lang=code, explicit=code),
                 tts_speed=float(self.tts_speed_spin.value()),
+                fish_model=self._fish_model,
             )
 
         def _on_preview_failed(self, message: str) -> None:
@@ -1308,6 +1360,8 @@ def main(locale: str | None = None) -> int:
             code = s.get("language_code", "")
             if code:
                 self._select_language_code(self.lang_combo, code)
+            if s.get("fish_model") in FISH_MODELS:
+                self._fish_model = s["fish_model"]
             voice = s.get("voice_id", "")
             if voice:
                 idx = self.voice_combo.findData(voice)
@@ -1410,6 +1464,7 @@ def main(locale: str | None = None) -> int:
                 "srt_path": self.srt_edit.text().strip(),
                 "language_code": self._current_code(self.lang_combo),
                 "voice_id": self.voice_combo.currentData() or "",
+                "fish_model": self._fish_model,
                 "out_dir": self._abs_dir_text(self.out_edit.text(), str(DEFAULT_OUT_ROOT)),
                 "base_wav": self.base_wav_edit.text().strip(),
                 "volume_target_lufs": self.lufs_spin.value(),
@@ -1939,16 +1994,23 @@ def main(locale: str | None = None) -> int:
             limit = self.limit_spin.value() or None
             dry = self.dry_run_cb.isChecked()
             api_key = self._current_api_key()
-            if not dry and not api_key:
-                QMessageBox.critical(
-                    self,
-                    _("Error"),
-                    _(
+            fish_api_key = resolve_fish_api_key(session_key=self._fish_session_key)
+            if not dry:
+                try:
+                    needed = required_api_keys(srt, str(voice_id), limit=limit)
+                except (ValueError, OSError):
+                    needed = []  # the build stops for the same reason and explains it
+                message = ""
+                if "XAI_API_KEY" in needed and not api_key:
+                    message = _(
                         "XAI_API_KEY is not set.\n"
                         "Set the environment variable or enter the key above."
-                    ),
-                )
-                return
+                    )
+                elif "FISH_API_KEY" in needed and not fish_api_key:
+                    message = _("Enter the API key in “Fish Audio voices…” first.")
+                if message:
+                    QMessageBox.critical(self, _("Error"), message)
+                    return
             cfg = BuildConfig(
                 srt_path=srt,
                 lang=lang,
@@ -1957,6 +2019,7 @@ def main(locale: str | None = None) -> int:
                     self._abs_dir_text(self.out_edit.text(), str(DEFAULT_OUT_ROOT)), lang
                 ),
                 voice_id=str(voice_id),
+                fish_model=self._fish_model,
                 limit=limit,
                 dry_run=dry,
                 parallel_requests=int(self.build_parallel_spin.value()),
@@ -1976,7 +2039,7 @@ def main(locale: str | None = None) -> int:
             )
             self._begin_job(
                 kind="build",
-                worker=BuildWorker(cfg, api_key, CancellationToken()),
+                worker=BuildWorker(cfg, api_key, CancellationToken(), fish_api_key),
             )
 
         def _start_translate(self) -> None:
@@ -2127,7 +2190,7 @@ def main(locale: str | None = None) -> int:
             total = report.get("cue_count", cues)
             lang = report.get("lang", "?")
             language_code = report.get("language_code", "?")
-            voice_id = report.get("voice_id", "?")
+            voice_id = voice_name(str(report.get("voice_id", "?")))
             out_dir = report.get("out_dir") or ""
             track_path = report.get("track_path") or report.get("track") or ""
             report_path = ""

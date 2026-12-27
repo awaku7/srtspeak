@@ -264,8 +264,8 @@ msgid "work directory root (default: out/work)"
 msgstr "作業ディレクトリのルート（既定: out/work）"
 
 #: src/srtspeak/cli.py:724
-msgid "voice id or lang=voice (repeatable)"
-msgstr "voice id または lang=voice（繰り返し可）"
+msgid "voice id or lang=voice (repeatable); fish:<ID> for a Fish Audio voice"
+msgstr "声のIDまたは lang=声（繰り返し可）。Fish Audioの声は fish:<ID>"
 
 #: src/srtspeak/cli.py:730
 msgid "short cue fit mode (default: pad)"
@@ -1544,8 +1544,8 @@ msgstr "歌う <singing>"
 msgid "Emphasis <emphasis>"
 msgstr "強調 <emphasis>"
 
-msgid "Edit subtitle text and timing. The settings below for Grok speech are not shown in subtitles; they are saved in a .srtspeak.json file next to the SRT.\nTTS text accepts tags such as [pause] and [laugh]."
-msgstr "字幕本文と時間を編集できます。Grok向けの音声設定は字幕に表示されず、同名の .srtspeak.json に保存されます。\nTTS本文には [pause] / [laugh] などのタグを使えます。"
+msgid "Edit subtitle text and timing. The speech settings below are not shown in subtitles; they are saved in a .srtspeak.json file next to the SRT.\nTTS text accepts tags such as [pause] and [laugh]."
+msgstr "字幕本文と時間を編集できます。下の音声設定は字幕に表示されず、同名の .srtspeak.json に保存されます。\nTTS本文には [pause] / [laugh] などのタグを使えます。"
 
 msgid "Use Ctrl / Shift to select several cues."
 msgstr "Ctrl / Shift を使って複数の字幕を選択できます。"
@@ -1642,8 +1642,8 @@ msgid "Cue {number}: {detail}"
 msgstr "字幕 {number}: {detail}"
 
 #, python-brace-format
-msgid "SRT editor / Grok speech — {name}"
-msgstr "SRT編集・Grok音声表現 — {name}"
+msgid "SRT editor / speech — {name}"
+msgstr "SRT編集・音声表現 — {name}"
 
 #, python-brace-format
 msgid "Cue {number} of {total}"
@@ -1859,11 +1859,11 @@ msgstr "同時に実行するAPIリクエスト数。日本語よみ変換とTTS
 msgid "Parallel API requests"
 msgstr "並列APIリクエスト数"
 
-msgid "Grok speaking speed. Speech is fitted to the cue times separately."
-msgstr "Grokの音声合成速度。字幕時間への最終フィットは別途行います。"
+msgid "Speaking speed. Speech is fitted to the cue times separately."
+msgstr "音声合成の話速。字幕時間への最終フィットは別途行います。"
 
-msgid "Grok speed (0.7–1.5)"
-msgstr "Grok話速 (0.7–1.5)"
+msgid "Speaking speed (0.7–1.5)"
+msgstr "話速 (0.7–1.5)"
 
 msgid "Add WAV files or drop them here. Selected files are measured or adjusted one by one. Adjusting keeps the original files."
 msgstr "WAVを追加、またはここにドラッグ＆ドロップしてください。選択したファイルを1件ずつ測定・調整します。調整時は元ファイルを残します。"
@@ -1955,8 +1955,8 @@ msgstr "出力フォルダ（言語別フォルダを作成。WAV: <SRT名>_<入
 msgid "normalize final audio to integrated loudness (e.g. -16 LUFS; off by default)"
 msgstr "完成音声の統合ラウドネスを調整（例: -16 LUFS、既定: オフ）"
 
-msgid "Grok speech speed multiplier (0.7–1.5; default: 1.0)"
-msgstr "Grokの話速の倍率（0.7〜1.5、既定: 1.0）"
+msgid "speech speed multiplier (0.7–1.5; default: 1.0)"
+msgstr "話速の倍率（0.7〜1.5、既定: 1.0）"
 
 msgid "maximum concurrent API requests for TTS and Japanese yomi (default: 2)"
 msgstr "TTSと日本語よみの同時APIリクエスト数の上限（既定: 2）"
@@ -2149,3 +2149,113 @@ msgstr "登録…（ファイルを読めません）"
 
 msgid "Register… ({n} words)"
 msgstr "登録…（{n}語）"
+
+#, python-brace-format
+msgid "This is not a Fish Audio voice ID: {voice_id}"
+msgstr "Fish Audioの声のIDではありません: {voice_id}"
+
+#, python-brace-format
+msgid "unknown Fish Audio model: {model}"
+msgstr "不明なFish Audioのモデルです: {model}"
+
+msgid "The Fish Audio API key is not accepted. Check FISH_API_KEY."
+msgstr "Fish AudioのAPIキーが受け付けられませんでした。FISH_API_KEY を確認してください。"
+
+msgid "Fish Audio has no API credit for this model. Add credit on the Fish Audio website, or choose the model s3-pro-free."
+msgstr "このモデルを使うためのFish AudioのAPI残高がありません。Fish Audioのサイトで残高を追加するか、モデル s3-pro-free を選んでください。"
+
+msgid "This Fish Audio API key may not do this. Check its permissions."
+msgstr "このFish AudioのAPIキーでは、この操作が許可されていません。キーの権限を確認してください。"
+
+msgid "This voice was not found on Fish Audio."
+msgstr "この声はFish Audioで見つかりませんでした。"
+
+msgid "This voice cannot be used for reading text aloud."
+msgstr "この声は読み上げに使えません。"
+
+#, python-brace-format
+msgid "The file of Fish Audio voices cannot be read: {path} ({error})"
+msgstr "Fish Audioの声のファイルを読めません: {path}（{error}）"
+
+#, python-brace-format
+msgid "The file of Fish Audio voices has an unusable entry: {path}"
+msgstr "Fish Audioの声のファイルに、使えない項目があります: {path}"
+
+#, python-brace-format
+msgid "The speech speed was not used for Fish Audio voices: the model {model} only speaks at the normal speed."
+msgstr "Fish Audioの声には話速の設定を使いませんでした。モデル {model} は標準の速さでだけ話せます。"
+
+#, python-brace-format
+msgid "{name} is not set"
+msgstr "{name} が設定されていません"
+
+msgid "This Fish Audio account has no voices of its own."
+msgstr "このFish Audioのアカウントには、自分の声がありません。"
+
+#, python-brace-format
+msgid "FISH_API_KEY: {status}"
+msgstr "FISH_API_KEY: {status}"
+
+msgid "model for Fish Audio voices (default: s3-pro; s3-pro-free is for trials)"
+msgstr "Fish Audioの声に使うモデル（既定: s3-pro、s3-pro-free は試作用）"
+
+msgid "list the voices of your Fish Audio account (FISH_API_KEY)"
+msgstr "自分のFish Audioのアカウントにある声を一覧する（FISH_API_KEY）"
+
+msgid "s3-pro — paid ($15 per 1M bytes, about 330,000 Japanese characters)"
+msgstr "s3-pro — 有料（日本語およそ33万文字で15ドル）"
+
+msgid "s3-pro-free — free, for trials (normal speed only)"
+msgstr "s3-pro-free — 無料、試作用（標準の速さのみ）"
+
+msgid "Fish Audio voices"
+msgstr "Fish Audioの声"
+
+msgid "Fish Audio voices…"
+msgstr "Fish Audioの声…"
+
+msgid "Read subtitles with voices from Fish Audio, also with a copy of your own voice. Make the voice and the API key on the Fish Audio website first, then register the voice here."
+msgstr "Fish Audioの声で字幕を読み上げます。自分の声を複製したものも使えます。先にFish Audioのサイトで声とAPIキーを作り、ここに登録してください。"
+
+msgid "API key (FISH_API_KEY)"
+msgstr "APIキー (FISH_API_KEY)"
+
+msgid "Address or ID of a voice page"
+msgstr "声のページのURLまたはID"
+
+msgid "Load my voices"
+msgstr "自分の声を読み込む"
+
+msgid "Add a voice"
+msgstr "声を追加"
+
+msgid "Enter the Fish Audio API key first."
+msgstr "先にFish AudioのAPIキーを入力してください。"
+
+msgid "Paste the address of a voice page on Fish Audio, or its ID (32 letters and digits)."
+msgstr "Fish Audioの声のページのURLか、ID（32文字の英数字）を貼り付けてください。"
+
+msgid "Asking Fish Audio…"
+msgstr "Fish Audioに問い合わせています…"
+
+#, python-brace-format
+msgid "{n} voices were added. Press Save to keep them."
+msgstr "{n} 件の声を追加しました。「保存」を押すと登録されます。"
+
+msgid "Already in the list."
+msgstr "すでに一覧にあります。"
+
+msgid "Cannot save the voices"
+msgstr "声を保存できません"
+
+msgid "Register voices made on Fish Audio, such as a copy of your own voice"
+msgstr "自分の声の複製など、Fish Audioで作った声を登録します"
+
+msgid "Enter the API key in “Fish Audio voices…” first."
+msgstr "先に「Fish Audioの声…」でAPIキーを入力してください。"
+
+msgid "Model"
+msgstr "モデル"
+
+msgid "Name"
+msgstr "名前"

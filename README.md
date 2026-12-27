@@ -1,6 +1,6 @@
 # srtspeak
 
-Multilingual SRT TTS. Forces each cue into its exact start/end window (xAI Grok TTS + ffmpeg).
+Multilingual SRT TTS. Forces each cue into its exact start/end window (xAI Grok or Fish Audio TTS + ffmpeg).
 
 Also includes **SRT→SRT translation** (`translate`) and **glossary suggestion** (`glossary-suggest`) via xAI's **Responses REST API** (default model `grok-4.7`, same `XAI_API_KEY`).
 
@@ -18,7 +18,7 @@ Translate design: `docs/SRT_TRANSLATE_DESIGN.md`.
 | OS | Windows / macOS / Linux (developed and verified on Windows) |
 | Python | 3.11+ |
 | ffmpeg / ffprobe | Prefer on `PATH`; optional fallback via `imageio-ffmpeg` |
-| API key | `XAI_API_KEY` only for real TTS / translate / glossary / ja_yomi (dry-run makes no text-model request) |
+| API key | `XAI_API_KEY` only for real TTS / translate / glossary / ja_yomi (dry-run makes no text-model request). `FISH_API_KEY` for Fish Audio voices |
 
 Package version: **0.1.11** (`pyproject.toml`).
 
@@ -134,7 +134,7 @@ srtspeak doctor
 
 ## xAI (Grok TTS / Responses API) signup and API key
 
-TTS is **xAI Grok only** (`POST https://api.x.ai/v1/tts`).  
+TTS uses **xAI Grok** by default (`POST https://api.x.ai/v1/tts`). For Fish Audio voices see [below](#fish-audio-voices).  
 Japanese yomi, SRT translate, glossary-suggest, and language detection use Grok 4.7 via the Responses REST API (`POST /v1/responses`, `store: false`). TTS remains on the separate `/v1/tts` endpoint. Create the key in the console.
 
 ### 1. Account
@@ -230,9 +230,9 @@ srtspeak glossary-suggest --help
 
 | Command | Purpose |
 |---------|---------|
-| `doctor` | Check `XAI_API_KEY`, ffmpeg/ffprobe, ja_yomi, translate, glossary-suggest, PySide6 |
+| `doctor` | Check `XAI_API_KEY`, `FISH_API_KEY`, ffmpeg/ffprobe, ja_yomi, translate, glossary-suggest, PySide6 |
 | `languages` | Language codes sendable to the API |
-| `voices` | Grok voices (API if key present, else builtin). `--voice-filter female` filters by gender, name or description |
+| `voices` | Grok voices (API if key present, else builtin). `--voice-filter female` filters by gender, name or description. `--fish` lists your own Fish Audio voices |
 | `dry-run` | Parse + char count + TTS cost estimate (no ffmpeg) |
 | `build` | Generate one language (TTS) |
 | `build-all` | Generate multiple languages in sequence |
@@ -340,10 +340,11 @@ Main options:
 | `--language-code` | BCP-47 sent to API | lang default (`pt`→`pt-BR`) |
 | `--out` | Output root (lang appended) | `out` |
 | `--work-dir` | Work root | `out/work` |
-| `--voice-id` | Voice ID (or `lang=id` for build-all). A voice set per cue takes priority | `leo` |
+| `--voice-id` | Voice ID (or `lang=id` for build-all). A voice set per cue takes priority. `fish:<ID>` for a Fish Audio voice | `leo` |
+| `--fish-model` | Model for Fish Audio voices: `s3-pro` (paid) or `s3-pro-free` (trials) | `s3-pro` |
 | `--short-mode` | `pad` / `stretch` | `pad` |
 | `--max-speed` | Cap on atempo product (1 or more); over → hard_trim | none |
-| `--tts-speed` | Grok synthesis speed multiplier (`0.7`–`1.5`); final cue-window fitting still applies | `1.0` |
+| `--tts-speed` | Synthesis speed multiplier (`0.7`–`1.5`); final cue-window fitting still applies | `1.0` |
 | `--tail-pad-ms` | Silence after last cue end (no base_wav) | `0` |
 | `--base-wav` | Mix narration onto this WAV (keeps base rate/ch). Narration past its end is cut off, with a warning | none |
 | `--ja-yomi` / `--no-ja-yomi` | JA kanji→hiragana via Grok 4.7 Responses REST API | **on** |
@@ -525,9 +526,36 @@ Correct misread names and other words in all cues at once. On the Build tab, pre
 - In languages with spaces, only whole words match (`Go` does not match `Google`). In Japanese and similar languages, a word also matches inside a longer one, so register the longer word too if it is read differently.
 - Changing a reading creates only the audio of the cues with that word again (paid). Characters and cost are counted after the replacement.
 
+#### Fish Audio voices
+
+Voices of [Fish Audio](https://fish.audio/) can read the subtitles too, including a copy of your own voice made on its website. They can be mixed with Grok voices cue by cue.
+
+1. Prepare the voice and an API key on the Fish Audio website. Voices are made there, not in srtspeak.
+2. On the Build tab, press **Fish Audio voices…** and set the API key and the model.
+3. Press **Load my voices**, or paste the address or ID of a voice page and press **Add**. Then press **Save**.
+4. Registered voices appear in the voice lists of the Build tab and the SRT editor.
+
+| Item | Detail |
+|------|--------|
+| API key | `FISH_API_KEY`. The key typed in the window comes first, then the environment, then the one saved on this PC. `XAI_API_KEY` is not needed when all voices are from Fish Audio |
+| `s3-pro` | Paid: $15 per 1M bytes (December 2026). A Japanese character is about 3 bytes |
+| `s3-pro-free` | Free, for trials. It only speaks at the normal speed; speech is still fitted to the cue times |
+| Japanese yomi | Cues with Fish Audio voices are sent with their kanji. Correct misread words with **Readings** |
+| Styles and tags | Whisper, emphasis and a few others use the same tags; the rest become directions such as `[speaking loudly]`. Text in `[…]` is taken as a direction, not read aloud |
+
+Registered voices are saved in `fish_voices.json` in the folder the app was started from. It never contains the key.
+
+```bat
+set "FISH_API_KEY=..."
+srtspeak voices --fish
+srtspeak build --srt talk_ja.srt --lang ja --voice-id fish:<voice ID> --fish-model s3-pro-free
+```
+
+Do not copy another person's voice without their permission. Check the terms of Fish Audio and your plan before publishing or commercial use.
+
 #### Voice preview
 
-Plays a short fixed sentence in the selected voice, language, and Grok speed.
+Plays a short fixed sentence in the selected voice, language, and speed.
 
 - Only the first preview of each combination uses the paid TTS API. After that the sample is played from `out/work/voice_preview/`.
 - The button changes to **Cancel** while loading and **Stop** while playing.
@@ -546,7 +574,7 @@ Choose an SRT in the Build tab and press **Edit SRT / speech**.
 | Insert a pause or sound into the TTS text | Puts one of 14 tags, such as a sigh or laugh, at the cursor in the TTS text. If the TTS text is empty, the subtitle text is copied there first |
 | Delivery style | 12 styles such as whisper and emphasis. **Normal** sets none |
 | Voice | **Voice chosen for the build** uses the voice of the Build tab or `--voice-id` |
-| Speed | `0.7`–`1.5`. Unchecked cues use the overall speed (Grok speed / `--tts-speed`) |
+| Speed | `0.7`–`1.5`. Unchecked cues use the overall speed (Build tab / `--tts-speed`) |
 
 The list shows a voice set for a cue as `[eve]`.
 
@@ -627,7 +655,7 @@ Choose the source SRT, source language, one or more targets, and an output folde
 ### TTS build
 
 - Pipeline: parse → limit → **ja_yomi** (ja) → TTS/cache → normalize → fit → timeline → report
-- TTS: xAI Grok unary REST only (`speed` from `--tts-speed` / per-cue settings, default 1.0)
+- TTS: xAI Grok unary REST, or Fish Audio REST for voices named `fish:<ID>` (`speed` from `--tts-speed` / per-cue settings, default 1.0)
 - ja_yomi: Grok 4.7 Responses REST structured JSON, batch 10, cached by text under `out/work/{lang}/` (only changed cues are converted again)
 - strip_emoticons: kaomoji stripped for **TTS speak text only**; emoji kept; stored SRT cues unchanged; default **on**
 - Inline speech tags: xAI tags can be written directly in SRT cue text, e.g. `<whisper>It is a secret.</whisper>[pause]`; also `[long-pause]`, `[breath]`, `[inhale]`, `[exhale]`, `[sigh]`, `[laugh]`, `[chuckle]`, `[giggle]`, `[cry]`, `[tsk]`, `[tongue-click]`, `[lip-smack]`, and `[hum-tune]`. The Japanese yomi pass protects these tags and restores them after conversion. Some players show tags written in cue text, so setting them in the SRT editor is recommended.

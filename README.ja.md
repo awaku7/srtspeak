@@ -1,6 +1,6 @@
 # srtspeak
 
-SRT 多言語 TTS。各キューの開始・終了時刻へ音声を強制フィットしたナレーションを生成する（xAI Grok TTS + ffmpeg）。
+SRT 多言語 TTS。各キューの開始・終了時刻へ音声を強制フィットしたナレーションを生成する（xAI Grok または Fish Audio の TTS + ffmpeg）。
 
 加えて **SRT→SRT 翻訳**（`translate`）と **用語集提案**（`glossary-suggest`）を xAI **Responses REST API**（既定モデル `grok-4.7`、同一 `XAI_API_KEY`）で提供する。
 
@@ -18,7 +18,7 @@ SRT 多言語 TTS。各キューの開始・終了時刻へ音声を強制フィ
 | OS | Windows / macOS / Linux（開発・検証は Windows） |
 | Python | 3.11 以上 |
 | ffmpeg / ffprobe | PATH 上を推奨。無ければ optional `imageio-ffmpeg` |
-| API キー | 実 TTS / 翻訳 / 用語集 / ja_yomi 時のみ `XAI_API_KEY`（dry-run ではテキストモデルを呼ばない） |
+| API キー | 実 TTS / 翻訳 / 用語集 / ja_yomi 時のみ `XAI_API_KEY`（dry-run ではテキストモデルを呼ばない）。Fish Audio の声を使うときは `FISH_API_KEY` |
 
 パッケージ版: **0.1.11**（`pyproject.toml`）。
 
@@ -134,7 +134,7 @@ srtspeak doctor
 
 ## xAI（Grok TTS / Responses API）アカウントと API キー
 
-TTS は **xAI Grok のみ**（`POST https://api.x.ai/v1/tts`）。  
+TTS は、既定で **xAI Grok**（`POST https://api.x.ai/v1/tts`）を使う。Fish Audio の声は[下の説明](#fish-audio-の声)を参照。  
 日本語よみ・SRT 翻訳・用語集提案・言語検出は Grok 4.7 の Responses REST API（`POST /v1/responses`、`store: false`）を使用する。TTS は独立した `/v1/tts` endpoint を使用する。キーはコンソールで作成する。
 
 ### 1. アカウント
@@ -163,7 +163,7 @@ TTS は **xAI Grok のみ**（`POST https://api.x.ai/v1/tts`）。
 
 | 規則 | 内容 |
 |------|------|
-| 変数 | **`XAI_API_KEY` のみ** |
+| 変数 | **`XAI_API_KEY`**（Fish Audio は `FISH_API_KEY`） |
 | CLI フラグ | `--api-key` なし（シェル履歴回避） |
 | 永続化 | `.env` なし。report/ログ/`gui_settings.json` に平文キーを書かない |
 | 解決順 | CLI: env → **OS keyring** → 旧 Windows DPAPI（移行） → `getpass`。GUI: 画面で入力したキー → env → **OS keyring** → 旧 Windows DPAPI |
@@ -230,9 +230,9 @@ srtspeak glossary-suggest --help
 
 | コマンド | 用途 |
 |----------|------|
-| `doctor` | `XAI_API_KEY`、ffmpeg/ffprobe、ja_yomi、translate、glossary-suggest、PySide6 |
+| `doctor` | `XAI_API_KEY`、`FISH_API_KEY`、ffmpeg/ffprobe、ja_yomi、translate、glossary-suggest、PySide6 |
 | `languages` | API に送れる言語コード候補 |
-| `voices` | Grok ボイス一覧（キーがあれば API、無ければ builtin）。`--voice-filter female` のように、性別・名前・特徴で絞り込める |
+| `voices` | Grok ボイス一覧（キーがあれば API、無ければ builtin）。`--voice-filter female` のように、性別・名前・特徴で絞り込める。`--fish` は Fish Audio の自分の声を一覧する |
 | `dry-run` | パース + 文字数・TTS 概算コストのみ（ffmpeg 不要） |
 | `build` | 1 言語を生成（TTS） |
 | `build-all` | 複数言語を順に生成 |
@@ -340,10 +340,11 @@ srtspeak build --srt GRAN_TENKU_Portugus.srt --lang pt --voice-id leo
 | `--language-code` | API へ送る BCP-47 | lang のデフォルト（`pt`→`pt-BR`） |
 | `--out` | 出力ルート（lang を付与） | `out` |
 | `--work-dir` | 作業ルート | `out/work` |
-| `--voice-id` | ボイス ID（build-all は `lang=id` 可）。字幕ごとに設定した声が優先される | `leo` |
+| `--voice-id` | ボイス ID（build-all は `lang=id` 可）。字幕ごとに設定した声が優先される。Fish Audio の声は `fish:<ID>` | `leo` |
+| `--fish-model` | Fish Audio の声に使うモデル。`s3-pro`（有料）または `s3-pro-free`（試作用） | `s3-pro` |
 | `--short-mode` | `pad` / `stretch` | `pad` |
 | `--max-speed` | atempo 積の上限（1 以上）。超過は hard_trim | なし |
-| `--tts-speed` | Grok の音声合成話速（`0.7`〜`1.5`）。字幕時間への最終フィットは別途適用 | `1.0` |
+| `--tts-speed` | 音声合成の話速（`0.7`〜`1.5`）。字幕時間への最終フィットは別途適用 | `1.0` |
 | `--tail-pad-ms` | 最終キュー end 後の無音（base_wav 無し時） | `0` |
 | `--base-wav` | 既存 WAV にナレーションをミックス（base の rate/ch 維持）。SRT より短いと、はみ出した音声は入らず、警告する | なし |
 | `--ja-yomi` / `--no-ja-yomi` | 日本語 漢字→ひらがな（Grok 4.7 Responses REST API） | **オン** |
@@ -525,9 +526,36 @@ srtspeak gui
 - 英語などは単語全体が一致したときだけ置き換える（`Go` は `Google` に一致しない）。日本語などは語の途中でも一致する。「山」のような短い語は「山田」にも効くので、読み方が違う語は一緒に登録する。
 - 読み方を変えると、その語を含む字幕だけ音声を作り直す（料金がかかる）。文字数と料金は、置き換えたあとの本文で数える。
 
+#### Fish Audio の声
+
+[Fish Audio](https://fish.audio/ja/) の声でも読み上げられる。Fish Audio のサイトで自分の声を複製すれば、その声も使える。Grok の声と、字幕ごとに混ぜてもよい。
+
+1. Fish Audio のサイトで、使う声と API キーを用意する。声の作成は Fish Audio の画面で行う。
+2. ビルドタブの「Fish Audioの声…」を押し、API キーとモデルを設定する。
+3. 「自分の声を読み込む」を押すか、声のページの URL または ID を貼って「追加」を押し、「保存」する。
+4. 登録した声は、ビルドタブと SRT編集画面の「声」の一覧に出る。
+
+| 項目 | 内容 |
+|------|------|
+| API キー | `FISH_API_KEY`。画面の入力 → 環境変数 → このPCに保存したキーの順に使う。Fish Audio の声だけなら `XAI_API_KEY` は不要 |
+| `s3-pro` | 有料。100 万バイトあたり 15 ドル（2026-12 時点）。日本語は 1 文字がおよそ 3 バイトなので、約 33 万文字分 |
+| `s3-pro-free` | 無料、試作用。話速は変えられない（標準の速さで作り、字幕時間には合わせる） |
+| 日本語よみ | Fish Audio の声の字幕は、漢字のまま送る。読み間違いは「読み方の登録」で直す |
+| 抑揚・タグ | ささやく、強調などは同じタグで送り、ほかは `[speaking loudly]` のような英語の指示に置き換える。本文の `[…]` は、読み上げずに指示として扱われる |
+
+登録した声は、起動したフォルダの `fish_voices.json` に保存する。キーは入らない。
+
+```bat
+set "FISH_API_KEY=..."
+srtspeak voices --fish
+srtspeak build --srt talk_ja.srt --lang ja --voice-id fish:<声のID> --fish-model s3-pro-free
+```
+
+他人の声は、本人の許可なく複製しないこと。公開や商用での利用条件は、Fish Audio の規約と契約中のプランで確認すること。
+
 #### 声の試聴
 
-選択中の声・言語・Grok話速で、短い定型文を再生する。
+選択中の声・言語・話速で、短い定型文を再生する。
 
 - 組み合わせごとに、初回だけ TTS API の料金がかかる。2 回目以降は `out/work/voice_preview/` に保存した音声を再生する。
 - 生成中は「中止」、再生中は「停止」に変わる。
@@ -546,7 +574,7 @@ srtspeak gui
 | 間や音をTTS本文に入れる | ため息や笑いなど 14 種のタグを、TTS本文のカーソルの位置に入れる。TTS本文が空なら、先に字幕本文を写す |
 | 抑揚・スタイル | ささやく、強調など 12 種。「通常」は指定なし |
 | 声 | 「ビルドで選んだ声」なら、ビルドタブまたは `--voice-id` の声を使う |
-| 話速 | `0.7`〜`1.5`。チェックを外すと全体の話速（Grok話速 / `--tts-speed`）を使う |
+| 話速 | `0.7`〜`1.5`。チェックを外すと全体の話速（ビルドタブの話速 / `--tts-speed`）を使う |
 
 一覧には、個別に設定した声が `[eve]` のように表示される。
 
@@ -629,7 +657,7 @@ srtspeak gui
 ### TTS ビルド
 
 - パイプライン: parse → limit → **ja_yomi**（ja）→ TTS/cache → 正規化 → fit → timeline → report
-- TTS: xAI Grok unary REST のみ（`speed` は `--tts-speed` / 字幕別設定、既定 1.0）
+- TTS: xAI Grok の unary REST、声が `fish:<ID>` なら Fish Audio の REST（`speed` は `--tts-speed` / 字幕別設定、既定 1.0）
 - ja_yomi: Grok 4.7 Responses REST の structured JSON、バッチ 10、`out/work/{lang}/` に本文ごとにキャッシュ（変更した字幕だけを変換し直す）
 - strip_emoticons: **TTS 発話テキストのみ**顔文字除去。絵文字は保持。SRT キュー本文は変更しない。既定 **オン**
 - インライン音声タグ: SRT本文に xAI のタグを記述できます。例: `<whisper>秘密です。</whisper>[pause]`。`[long-pause]`、`[breath]`、`[inhale]`、`[exhale]`、`[sigh]`、`[laugh]`、`[chuckle]`、`[giggle]`、`[cry]`、`[tsk]`、`[tongue-click]`、`[lip-smack]`、`[hum-tune]` など。日本語読み変換ではタグを保護し、読み変換後に元のタグを戻します。本文のタグはプレーヤーによっては字幕に表示されるため、編集画面での設定を推奨します。

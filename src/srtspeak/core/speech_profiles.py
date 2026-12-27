@@ -19,7 +19,7 @@ from srtspeak.core.voices import normalize_voice_id
 PROFILE_SCHEMA_VERSION = 1
 MIN_TTS_SPEED = 0.7
 MAX_TTS_SPEED = 1.5
-_VOICE_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
+_VOICE_ID_RE = re.compile(r"(?:fish:)?[A-Za-z0-9_-]{1,64}", re.IGNORECASE)
 
 
 class SpeechProfileMismatchError(ValueError):
