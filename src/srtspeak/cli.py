@@ -395,10 +395,10 @@ def cmd_build_all(args: argparse.Namespace) -> int:
 
     out_root = Path(args.out) if args.out else DEFAULT_OUT_ROOT
     # summary.json stays at out root; per-lang artifacts under {root}/{lang}/
-    reports: dict[str, str] = {}
-    langs: list[str] = []
-    overall_status = "ok"
-
+    # Validate the complete batch before starting the first build.  A missing
+    # later SRT or invalid language must not leave the earlier languages
+    # partially generated or charge an API request.
+    prepared: list[tuple[str, Path, str, str, Path]] = []
     for lang, srt in mapping.items():
         if not srt.is_file():
             print(
@@ -414,6 +414,13 @@ def cmd_build_all(args: argparse.Namespace) -> int:
             return 2
         voice_id = _voice_for_lang(voice_spec, lang)
         out_dir = resolve_out_dir(out_root, lang)
+        prepared.append((lang, srt, language_code, voice_id, out_dir))
+
+    reports: dict[str, str] = {}
+    langs: list[str] = []
+    overall_status = "ok"
+
+    for lang, srt, language_code, voice_id, out_dir in prepared:
         report = _build_one(
             srt_path=srt,
             lang=lang,
