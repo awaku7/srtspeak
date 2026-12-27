@@ -2384,3 +2384,49 @@ msgstr "{text} — 早口（{ratio} 倍）"
 #, python-brace-format
 msgid "Likely too fast ({n})"
 msgstr "早口になりそうな字幕（{n}）"
+
+msgid "Build several languages"
+msgstr "複数の言語をまとめて作る"
+
+msgid "Build several languages…"
+msgstr "複数の言語をまとめて作る…"
+
+msgid "Create the audio of several SRTs, each with its language and voice"
+msgstr "複数のSRTの音声を、それぞれの言語と声で作ります"
+
+msgid "Creates the audio of all these SRTs one after another. The other settings, such as speed, base WAV, max cues and dry-run, come from the Build tab. Voices set for single cues take priority."
+msgstr "一覧のSRTの音声を、上から順に作ります。話速、ベースWAV、最大キュー数、ドライランなど、ほかの設定はビルドタブのものを使います。字幕ごとに設定した声が優先されます。"
+
+msgid "(choose)"
+msgstr "（選んでください）"
+
+msgid "Add SRTs…"
+msgstr "SRTを追加…"
+
+msgid "Add SRTs"
+msgstr "SRTを追加"
+
+#, python-brace-format
+msgid "Choose the language of {name}."
+msgstr "{name} の言語を選んでください。"
+
+msgid "Build finished."
+msgstr "音声の作成が終わりました。"
+
+msgid "Result of all languages"
+msgstr "まとめて作った結果"
+
+#, python-brace-format
+msgid "Dry-run: {n} SRTs, ~${cost} USD in total"
+msgstr "ドライラン: SRT {n} 件、合計 約 ${cost} USD"
+
+#, python-brace-format
+msgid "Finished {done} of {total} SRTs: {status}"
+msgstr "SRT {total} 件のうち {done} 件が完了: {status}"
+
+msgid "not started"
+msgstr "未実行"
+
+#, python-brace-format
+msgid "{cues} cues, {chars} chars, ~${cost} USD"
+msgstr "字幕 {cues} 件、{chars} 文字、約 ${cost} USD"

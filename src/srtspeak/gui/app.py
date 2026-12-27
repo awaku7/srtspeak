@@ -91,7 +91,13 @@ def main(locale: str | None = None) -> int:
         load_speech_profiles,
     )
     from srtspeak.core.srt_translate import TranslateError, run_translate
+    from srtspeak.core.multi_build import run_builds
     from srtspeak.gui.cue_preview import PreviewJob
+    from srtspeak.gui.multi_build_dialog import (
+        BuildItem,
+        MultiBuildDialog,
+        guess_language_code,
+    )
     from srtspeak.gui.settings import load_settings, save_settings
     from srtspeak.gui.result_links import set_linked_text
     from srtspeak.gui.fish_dialog import FishVoicesDialog
@@ -287,6 +293,36 @@ def main(locale: str | None = None) -> int:
                 _log_crash(traceback.format_exc())
                 self._fail(str(exc))
 
+    class MultiBuildWorker(JobWorker):
+        def __init__(
+            self,
+            configs: list[BuildConfig],
+            api_key: str,
+            fish_api_key: str,
+            token: CancellationToken,
+        ) -> None:
+            self.configs = configs
+            self.api_key = api_key
+            self.fish_api_key = fish_api_key
+            self.token = token
+
+        def run(self) -> None:
+            try:
+                self._succeed(
+                    run_builds(
+                        self.configs,
+                        api_key=self.api_key,
+                        fish_api_key=self.fish_api_key,
+                        progress_cb=self._emit_progress,
+                        cancel_token=self.token,
+                    )
+                )
+            except Exception as exc:  # noqa: BLE001
+                import traceback
+
+                _log_crash(traceback.format_exc())
+                self._fail(str(exc))
+
     class VolumeWorker(JobWorker):
         def __init__(
             self,
@@ -462,6 +498,7 @@ def main(locale: str | None = None) -> int:
             self._session_key: str | None = None
             self._fish_session_key: str | None = None
             self._fish_model = DEFAULT_FISH_MODEL
+            self._multi_items: list[BuildItem] = []  # kept while the app runs
             self._key_override_enabled = False
             self._job_kind: str | None = None
             self._last_result_kind: str = "build"
@@ -725,6 +762,12 @@ def main(locale: str | None = None) -> int:
             )
             copy_styles_btn.clicked.connect(self._copy_speech_styles)
             form.addRow("", copy_styles_btn)
+            multi_btn = QPushButton(_("Build several languages…"))
+            multi_btn.setToolTip(
+                _("Create the audio of several SRTs, each with its language and voice")
+            )
+            multi_btn.clicked.connect(self._start_multi_build)
+            form.addRow("", multi_btn)
 
             self.cue_count_label = QLabel(_("Cues: —"))
             form.addRow("", self.cue_count_label)
@@ -1991,9 +2034,11 @@ def main(locale: str | None = None) -> int:
             else:
                 self._start_build()
 
-        def _build_config(self, srt: Path) -> BuildConfig:
+        def _build_config(
+            self, srt: Path, language_code: str = "", voice_id: str = ""
+        ) -> BuildConfig:
             """Return the settings of the Build tab; raises ValueError."""
-            language_code = self._current_code(self.lang_combo)
+            language_code = language_code or self._current_code(self.lang_combo)
             language_code = resolve_language_code(
                 lang=language_code, explicit=language_code
             )
@@ -2006,7 +2051,8 @@ def main(locale: str | None = None) -> int:
                 out_dir=resolve_out_dir(
                     self._abs_dir_text(self.out_edit.text(), str(DEFAULT_OUT_ROOT)), lang
                 ),
-                voice_id=str(self.voice_combo.currentData() or DEFAULT_VOICE_ID),
+                voice_id=voice_id
+                or str(self.voice_combo.currentData() or DEFAULT_VOICE_ID),
                 fish_model=self._fish_model,
                 limit=self.limit_spin.value() or None,
                 dry_run=self.dry_run_cb.isChecked(),
@@ -2059,6 +2105,77 @@ def main(locale: str | None = None) -> int:
                 cancel_token=token,
             )
 
+        def _missing_key(self, names: list[str]) -> str:
+            """Return what to do when a needed API key is missing, else ""."""
+            if "XAI_API_KEY" in names and not self._current_api_key():
+                return _(
+                    "XAI_API_KEY is not set.\n"
+                    "Set the environment variable or enter the key above."
+                )
+            if "FISH_API_KEY" in names and not resolve_fish_api_key(
+                session_key=self._fish_session_key
+            ):
+                return _("Enter the API key in “Fish Audio voices…” first.")
+            return ""
+
+        def _check_multi_build(self, items: list[BuildItem]) -> str:
+            """Check every SRT before the first paid request."""
+            names: list[str] = []
+            for item in items:
+                try:
+                    config = self._build_config(
+                        item.srt_path, item.language_code, item.voice_id
+                    )
+                    config.validate()
+                    names += required_api_keys(
+                        config.srt_path, config.voice_id, limit=config.limit
+                    )
+                except (ValueError, OSError) as exc:
+                    return f"{item.srt_path.name}: {exc}"
+            return "" if self.dry_run_cb.isChecked() else self._missing_key(names)
+
+        def _start_multi_build(self, *_args: object) -> None:
+            self.preview_btn.stop()
+            voice_id = str(self.voice_combo.currentData() or DEFAULT_VOICE_ID)
+            srt = Path(self.srt_edit.text().strip())
+            items = self._multi_items
+            if not items and srt.is_file():
+                code = guess_language_code(srt) or self._current_code(self.lang_combo)
+                items = [BuildItem(srt, code, voice_id)]
+            # Translations are saved here.
+            folder = Path(
+                self._abs_dir_text(self.tr_out_edit.text(), str(DEFAULT_SRT_GEN_DIR))
+            )
+            dialog = MultiBuildDialog(
+                items,
+                voice_id,
+                folder if folder.is_dir() else srt.parent,
+                self._check_multi_build,
+                self,
+            )
+            accepted = dialog.exec() == QDialog.DialogCode.Accepted
+            items = self._multi_items = dialog.items()
+            dialog.deleteLater()
+            if not accepted:
+                return
+            try:
+                configs = [
+                    self._build_config(i.srt_path, i.language_code, i.voice_id)
+                    for i in items
+                ]
+            except ValueError as exc:
+                QMessageBox.critical(self, _("Error"), str(exc))
+                return
+            self._begin_job(
+                kind="multi_build",
+                worker=MultiBuildWorker(
+                    configs,
+                    self._current_api_key() or "",
+                    resolve_fish_api_key(session_key=self._fish_session_key) or "",
+                    CancellationToken(),
+                ),
+            )
+
         def _start_build(self) -> None:
             srt = Path(self.srt_edit.text().strip())
             if not srt.is_file():
@@ -2080,14 +2197,7 @@ def main(locale: str | None = None) -> int:
                     needed = required_api_keys(srt, cfg.voice_id, limit=cfg.limit)
                 except (ValueError, OSError):
                     needed = []  # the build stops for the same reason and explains it
-                message = ""
-                if "XAI_API_KEY" in needed and not api_key:
-                    message = _(
-                        "XAI_API_KEY is not set.\n"
-                        "Set the environment variable or enter the key above."
-                    )
-                elif "FISH_API_KEY" in needed and not fish_api_key:
-                    message = _("Enter the API key in “Fish Audio voices…” first.")
+                message = self._missing_key(needed)
                 if message:
                     QMessageBox.critical(self, _("Error"), message)
                     return
@@ -2337,6 +2447,59 @@ def main(locale: str | None = None) -> int:
                 body_lines += ["", notice]
             return title, label, "\n".join(body_lines)
 
+        def _format_multi_build_summary(self, report: object) -> tuple[str, str, str]:
+            if not isinstance(report, dict):
+                body = _("Build finished.")
+                return _("Done"), body, body
+            status = str(report.get("status", "?"))
+            builds = report.get("builds") or []
+            dry_run = status == "dry_run"
+            title = _("Dry-run result") if dry_run else _("Result of all languages")
+            done = sum(
+                e["status"] not in ("error", "cancelled", "skipped") for e in builds
+            )
+            if dry_run:
+                cost = sum(
+                    float(e["report"].get("estimated_cost_usd") or 0) for e in builds
+                )
+                label = _("Dry-run: {n} SRTs, ~${cost} USD in total").format(
+                    n=len(builds), cost=f"{cost:.4f}"
+                )
+            else:
+                label = _("Finished {done} of {total} SRTs: {status}").format(
+                    done=done, total=len(builds), status=_status_text(status)
+                )
+            lines = [label]
+            for entry in builds:
+                name = f"{entry['lang']}  {Path(entry['srt_path']).name}"
+                result = entry.get("report") or {}
+                lines.append("")
+                if entry["status"] == "error":
+                    lines += [f"✗ {name}", f"  {entry['error']}"]
+                    continue
+                if entry["status"] in ("cancelled", "skipped"):
+                    text = (
+                        _("cancelled")
+                        if entry["status"] == "cancelled"
+                        else _("not started")
+                    )
+                    lines.append(f"– {name}: {text}")
+                else:
+                    lines.append(f"✓ {name}")
+                if entry["status"] == "dry_run":
+                    lines.append(
+                        "  "
+                        + _("{cues} cues, {chars} chars, ~${cost} USD").format(
+                            cues=result.get("cue_count", "?"),
+                            chars=result.get("total_chars", "?"),
+                            cost=f"{float(result.get('estimated_cost_usd') or 0):.4f}",
+                        )
+                    )
+                if result.get("track_path"):
+                    lines.append(f"  {result['track_path']}")
+                lines += [f"  ⚠ {text}" for text in result.get("notices") or []]
+            return title, label, "\n".join(lines)
+
         def _format_translate_summary(self, report: object) -> tuple[str, str, str]:
             if not isinstance(report, dict):
                 body = _("Translate finished.")
@@ -2432,6 +2595,8 @@ def main(locale: str | None = None) -> int:
                     title, _label, body = self._format_glossary_summary(payload)
                 elif self._last_result_kind == "translate":
                     title, _label, body = self._format_translate_summary(payload)
+                elif self._last_result_kind == "multi_build":
+                    title, _label, body = self._format_multi_build_summary(payload)
                 elif self._last_result_kind.startswith("volume_"):
                     title, _label, body = self._format_volume_summary(payload)
                 else:
@@ -2507,6 +2672,8 @@ def main(locale: str | None = None) -> int:
                         self.tr_glossary_edit.setText(str(payload["path"]))
                 elif result_kind == "translate":
                     _t, label, _b = self._format_translate_summary(payload)
+                elif result_kind == "multi_build":
+                    _t, label, _b = self._format_multi_build_summary(payload)
                 else:
                     _t, label, _b = self._format_build_summary(payload)
                 if not (

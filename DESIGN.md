@@ -609,6 +609,7 @@ src/srtspeak/
     settings.py            # gui_settings.json の検証と保存
     srt_editor.py
     cue_preview.py         # 「この字幕を聴く」ボタン
+    multi_build_dialog.py  # 複数の SRT、言語、声の選択
     background.py          # 画面に触れない作業用スレッド
     fish_dialog.py         # Fish Audio のキー・モデル・声の登録
     fish_search_dialog.py  # 公開されている声の検索
@@ -628,6 +629,7 @@ src/srtspeak/
     text_sanitize.py       # strip_emoticons / tts_speak_text
     tts_xai.py
     cue_preview.py         # 字幕 1 件の音声
+    multi_build.py         # 複数の SRT を続けてビルド（GUI）
     fish_audio.py          # Fish Audio の TTS と声の一覧
     voice_preview.py
     xai_responses.py
