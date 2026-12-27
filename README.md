@@ -668,7 +668,7 @@ Measures finished WAV files and adjusts them to a target loudness (requires ffmp
 2. Set the **Target loudness** (default `-14` LUFS)
 3. Press **Measure selected** or **Adjust selected**
 
-Adjusted audio is saved next to the original under a name such as `{name}_lufs_-14.wav`. The original is not changed.
+Adjusted audio is saved next to the original under a name such as `{name}_lufs_-14.wav`. The original is not changed. Click the path in the result window to open it.
 
 #### Translate
 

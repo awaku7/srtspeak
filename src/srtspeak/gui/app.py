@@ -357,10 +357,15 @@ def main(locale: str | None = None) -> int:
                 ffmpeg = resolve_ffmpeg().ffmpeg
                 results: list[dict[str, object]] = []
                 total = len(self.paths)
+                status = ""
                 for index, source in enumerate(self.paths, start=1):
-                    self.token.check()
+                    if self.token.cancelled:
+                        status = "cancelled"  # show the files that are done
+                        break
                     result: dict[str, object] = {"path": str(source)}
                     try:
+                        if not source.is_file():
+                            raise FileNotFoundError(_("File not found."))
                         if self.action == "measure":
                             result["stats"] = measure_loudness(
                                 source,
@@ -388,15 +393,17 @@ def main(locale: str | None = None) -> int:
                             message=f"{self.action}: {source.name}",
                         )
                     )
+                failed = sum("error" in result for result in results)
+                if not status and failed:
+                    status = "error" if failed == len(results) else "partial"
                 self._succeed(
                     {
+                        "status": status or "ok",
                         "action": self.action,
                         "target_lufs": self.target_lufs,
                         "results": results,
                     }
                 )
-            except BuildCancelled:
-                self._fail("cancelled")
             except Exception as exc:  # noqa: BLE001
                 self._fail(str(exc))
 
@@ -1152,7 +1159,6 @@ def main(locale: str | None = None) -> int:
                 Path(str(item.data(Qt.ItemDataRole.UserRole)))
                 for item in self.volume_files.selectedItems()
             ]
-            paths = [path for path in paths if path.is_file()]
             if not paths:
                 QMessageBox.information(
                     self, _("Volume"), _("Select the WAV files to process.")
@@ -1225,6 +1231,8 @@ def main(locale: str | None = None) -> int:
                 if action == "measure"
                 else _("Volume adjusted")
             )
+            if report.get("status") == "cancelled":
+                title = _("Cancelled")
             label = _("{title}: {ok}/{total} succeeded").format(
                 title=title, ok=len(results) - errors, total=len(results)
             )
@@ -1237,10 +1245,11 @@ def main(locale: str | None = None) -> int:
                 if isinstance(result, dict) and result.get("error"):
                     details.append(f"\n{Path(str(result.get('path', ''))).name}: {result['error']}")
                 elif isinstance(result, dict) and action == "normalize":
+                    details.append(f"\n✓ {result.get('output_path', '')}")
                     notice = loudness_notice(result.get("stats") or {})
                     if notice:
                         name = Path(str(result.get("path", ""))).name
-                        details.append(f"\n⚠ {name}: {notice}")
+                        details.append(f"  ⚠ {name}: {notice}")
             return title, label, "\n".join(details)
 
         # ----- Translate tab -----
@@ -1691,6 +1700,10 @@ def main(locale: str | None = None) -> int:
             dialog.exec()
             if dialog.saved_path:
                 self.srt_edit.setText(str(dialog.saved_path))
+                if dialog.saved_path.name != path.name:
+                    self._apply_filename_lang_guess(
+                        dialog.saved_path, self.lang_combo
+                    )
                 self._last_browse_dir = str(dialog.saved_path.parent)
                 self._refresh_cue_count(self.srt_edit, self.cue_count_label)
                 self._save_current_settings()
@@ -1722,7 +1735,7 @@ def main(locale: str | None = None) -> int:
                 self,
                 _("Select the translated SRTs to change (one or more)"),
                 str(source.parent),
-                "SRT files (*.srt)",
+                _("SRT files (*.srt);;All files (*.*)"),
             )
             targets = [
                 item
@@ -2742,7 +2755,6 @@ def main(locale: str | None = None) -> int:
     app.setQuitOnLastWindowClosed(False)
     win = MainWindow()
     win.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
-    win.resize(640, 720)
     win.show()
     return int(app.exec())
 
