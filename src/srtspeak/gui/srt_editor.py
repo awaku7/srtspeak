@@ -1,9 +1,11 @@
-"""Small SRT editor with per-cue xAI delivery controls."""
+"""Small SRT editor with per-cue speech settings."""
 
 from __future__ import annotations
 
 import re
 from collections import Counter
+from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtGui import QAction, QTextCursor
@@ -46,6 +48,7 @@ from srtspeak.core.srt_parser import (
 )
 from srtspeak.core.fish_audio import registered_voices, voice_name
 from srtspeak.core.voices import list_builtin_voices, voice_label
+from srtspeak.gui.cue_preview import CuePreviewButton, PreviewJob
 from srtspeak.i18n import _
 
 NEW_CUE_MS = 2_000
@@ -128,8 +131,10 @@ class SrtEditorDialog(QDialog):
         encoding: str = "utf-8",
         formatting_dropped: bool = False,
         profiles_unsaved: bool = False,
+        make_preview: Callable[[Cue, CueSpeechProfile], PreviewJob] | None = None,
     ) -> None:
         """
+        *make_preview*: returns the job that speaks one cue, or raises ValueError.
         *formatting_dropped*: the file has tags or positions that *cues* lack.
         *profiles_unsaved*: *profiles* do not match the stored ones, so a build
         fails until the SRT is saved here.
@@ -141,6 +146,7 @@ class SrtEditorDialog(QDialog):
         self._encoding = encoding
         self._formatting_dropped = formatting_dropped
         self._profiles_unsaved = profiles_unsaved
+        self._make_preview = make_preview
         self._rows: list[dict[str, object]] = []
         for cue in sorted(cues, key=lambda c: (c.start_ms, c.index)):
             profile = profiles.get(cue.index, CueSpeechProfile())
@@ -200,7 +206,7 @@ class SrtEditorDialog(QDialog):
 
         self.caption_edit = QPlainTextEdit()
         self.caption_edit.setPlaceholderText(_("Text shown as the subtitle"))
-        self.caption_edit.setMinimumHeight(110)
+        self.caption_edit.setMinimumHeight(90)
         form.addRow(_("Subtitle text"), self.caption_edit)
 
         self.tts_text_edit = QPlainTextEdit()
@@ -210,7 +216,7 @@ class SrtEditorDialog(QDialog):
                 "Example: <whisper>It is a secret.</whisper> [pause]"
             )
         )
-        self.tts_text_edit.setMinimumHeight(100)
+        self.tts_text_edit.setMinimumHeight(80)
         form.addRow(_("TTS text (optional)"), self.tts_text_edit)
 
         # A menu, not a combo box: the mouse wheel or an arrow key must not insert.
@@ -243,6 +249,10 @@ class SrtEditorDialog(QDialog):
         speed_widget = QWidget()
         speed_widget.setLayout(speed_row)
         form.addRow(_("Speed"), speed_widget)
+
+        self.listen_btn = CuePreviewButton(self._preview_job, self)
+        self.listen_btn.setVisible(make_preview is not None)
+        form.addRow("", self.listen_btn)
 
         body.addLayout(form, 1)
         root.addLayout(body, 1)
@@ -278,6 +288,7 @@ class SrtEditorDialog(QDialog):
         self.status_label = QLabel("")
         self.status_label.setWordWrap(True)
         root.addWidget(self.status_label)
+        self.listen_btn.message.connect(self.status_label.setText)
 
         actions = QHBoxLayout()
         actions.addWidget(
@@ -354,6 +365,7 @@ class SrtEditorDialog(QDialog):
             self.style_combo,
             self.voice_combo,
             self.speed_override,
+            self.listen_btn,
             self.delete_btn,
         ):
             widget.setEnabled(enabled)
@@ -392,6 +404,7 @@ class SrtEditorDialog(QDialog):
         self._refresh_match_combo()
 
     def _select_row(self, row: int) -> None:
+        self.listen_btn.stop()  # it would no longer match the shown cue
         self._store_current()
         if row < 0 or row >= len(self._rows):
             self._active_row = None
@@ -645,6 +658,52 @@ class SrtEditorDialog(QDialog):
             "delays their start, or fails if a cue lies entirely within an earlier one."
         ).format(n=len(rows), numbers=numbers)
 
+    def _checked_row(self, row: int) -> tuple[Cue, CueSpeechProfile]:
+        """Return one row as it would be saved, or raise CueInputError."""
+        data = self._rows[row]
+        start_ms = self._time_ms(row, "start")
+        end_ms = self._time_ms(row, "end")
+        # Formatting is removed when an SRT is opened; do the same when saving.
+        text = strip_tags(str(data["text"]), keep_speech_tags=True).strip()
+        if end_ms <= start_ms:
+            raise CueInputError(row, _("the end time must be after the start time."))
+        if not strip_tags(text, keep_speech_tags=False).strip():
+            raise CueInputError(row, _("the subtitle text is empty."))
+        if _BLANK_LINE_RE.search(text):
+            raise CueInputError(
+                row, _("the subtitle text cannot contain a blank line.")
+            )
+        profile = CueSpeechProfile(
+            tts_text=str(data["tts_text"]).strip() or None,
+            style=str(data["style"]) or None,
+            speed=float(data["speed"]) if data["speed"] is not None else None,
+            voice_id=str(data["voice_id"]) or None,
+        )
+        try:
+            profile.validate()
+        except ValueError as exc:
+            raise CueInputError(row, str(exc)) from exc
+        return Cue(index=row + 1, start_ms=start_ms, end_ms=end_ms, text=text), profile
+
+    def _preview_job(self) -> PreviewJob:
+        self._store_current()
+        row = self._active_row
+        if row is None or self._make_preview is None:
+            raise ValueError(_("Select a cue to listen to."))
+        cue, profile = self._checked_row(row)
+        # The text as a build reads it back from the saved file.
+        cue = parse_srt(format_srt([cue]), fix_overlap=False)[0]
+        try:
+            # A build delays the start until the earlier cues have ended.
+            free_from = max(
+                (self._time_ms(earlier, "end") for earlier in range(row)), default=0
+            )
+        except CueInputError:
+            free_from = 0  # that row is reported when saving
+        if cue.start_ms < free_from < cue.end_ms:
+            cue = replace(cue, start_ms=free_from)
+        return self._make_preview(cue, profile)
+
     def _collect(self) -> tuple[list[Cue], dict[int, CueSpeechProfile]]:
         self._store_current()
         if not self._rows:
@@ -653,41 +712,18 @@ class SrtEditorDialog(QDialog):
         profiles: dict[int, CueSpeechProfile] = {}
         previous_start = -1
         latest_end = -1
-        for row, data in enumerate(self._rows):
-            start_ms = self._time_ms(row, "start")
-            end_ms = self._time_ms(row, "end")
-            # Formatting is removed when an SRT is opened; do the same when saving.
-            text = strip_tags(str(data["text"]), keep_speech_tags=True).strip()
-            if end_ms <= start_ms:
-                raise CueInputError(row, _("the end time must be after the start time."))
-            if start_ms < previous_start:
+        for row in range(len(self._rows)):
+            cue, profile = self._checked_row(row)
+            if cue.start_ms < previous_start:
                 raise CueInputError(row, _("it starts before the previous cue starts."))
-            if end_ms <= latest_end:
+            if cue.end_ms <= latest_end:
                 # A partial overlap can be shifted by the build; this one cannot.
                 raise CueInputError(row, _("it lies entirely within an earlier cue."))
-            if not strip_tags(text, keep_speech_tags=False).strip():
-                raise CueInputError(row, _("the subtitle text is empty."))
-            if _BLANK_LINE_RE.search(text):
-                raise CueInputError(
-                    row, _("the subtitle text cannot contain a blank line.")
-                )
-            previous_start = start_ms
-            latest_end = end_ms
-            index = row + 1
-            cues.append(Cue(index=index, start_ms=start_ms, end_ms=end_ms, text=text))
-
-            profile = CueSpeechProfile(
-                tts_text=str(data["tts_text"]).strip() or None,
-                style=str(data["style"]) or None,
-                speed=float(data["speed"]) if data["speed"] is not None else None,
-                voice_id=str(data["voice_id"]) or None,
-            )
-            try:
-                profile.validate()
-            except ValueError as exc:
-                raise CueInputError(row, str(exc)) from exc
+            previous_start = cue.start_ms
+            latest_end = cue.end_ms
+            cues.append(cue)
             if not profile.is_empty:
-                profiles[index] = profile
+                profiles[cue.index] = profile
 
         # Run the same validation as normal builds without shifting edited timings.
         parse_srt(format_srt(cues), fix_overlap=False)
@@ -863,4 +899,5 @@ class SrtEditorDialog(QDialog):
                     return
             elif answer != buttons.Discard:
                 return
+        self.listen_btn.stop()
         super().reject()

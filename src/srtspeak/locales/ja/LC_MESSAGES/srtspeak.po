@@ -2339,3 +2339,29 @@ msgstr "無料のモデル s3-pro-free が断られました。無料の提供�
 #, python-brace-format
 msgid "Fish Audio leaves {n} cues silent because they only have symbols (cue {numbers})."
 msgstr "記号だけの字幕はFish Audioが読めないため、{n} 件を無音にします（字幕 {numbers}）。"
+
+msgid "Listen to this cue"
+msgstr "この字幕を聴く"
+
+msgid "Plays this cue as it is now, also before saving. New text uses the paid API; a build then reuses the result."
+msgstr "保存前でも、今の内容でこの字幕を再生します。新しい文はAPIの料金がかかりますが、音声を作るときに使い回します。"
+
+msgid "Making the speech…"
+msgstr "音声を作っています…"
+
+msgid "This cue only has symbols, so Fish Audio leaves it silent."
+msgstr "記号だけの字幕なので、Fish Audioでは無音になります。"
+
+#, python-brace-format
+msgid "Speech {speech} s, cue {window} s: it fits."
+msgstr "音声 {speech} 秒、字幕 {window} 秒: 時間内に収まります。"
+
+#, python-brace-format
+msgid "Speech {speech} s, cue {window} s: played {ratio}× faster to fit."
+msgstr "音声 {speech} 秒、字幕 {window} 秒: 収まるように {ratio} 倍に速めています。"
+
+msgid "Select a cue to listen to."
+msgstr "聴く字幕を選んでください。"
+
+msgid "Wait until the running job has finished."
+msgstr "実行中の処理が終わるまで待ってください。"

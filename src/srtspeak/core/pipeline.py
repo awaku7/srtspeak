@@ -8,6 +8,7 @@ import math
 import os
 import shutil
 import subprocess
+import threading
 import wave
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -59,6 +60,17 @@ from srtspeak.core.voices import (
     validate_voice_id,
 )
 from srtspeak.i18n import _
+
+
+# Held while the editor makes the speech of one cue (see cue_preview.py).
+preview_lock = threading.Lock()
+
+
+def _wait_for_preview(token: CancellationToken) -> None:
+    """Let a preview finish, so that its paid result is found in the cache."""
+    while not preview_lock.acquire(timeout=0.1):
+        token.check()
+    preview_lock.release()
 
 
 def _utc_now_iso() -> str:
@@ -801,7 +813,8 @@ def dry_run_build(
 def _store_in_cache(src: Path, dst: Path) -> None:
     """Copy into the cache atomically so a partial file is never a cache hit."""
     dst.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dst.with_name(dst.name + ".tmp")
+    # A preview in the editor may store the same speech at the same time.
+    tmp = dst.with_name(f"{dst.name}.{threading.get_ident()}.tmp")
     try:
         shutil.copyfile(src, tmp)
         os.replace(tmp, dst)
@@ -992,6 +1005,7 @@ def run_build(
     if progress_cb is not None:
         overall = _YomiProgress(progress_cb)
         yomi_progress_cb, progress_cb = overall.yomi, overall.rest
+    _wait_for_preview(token)
     # Fish Audio reads kanji itself, and hiragana would cost more bytes.
     cues = _merge_cues(
         cues,

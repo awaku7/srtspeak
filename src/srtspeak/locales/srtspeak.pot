@@ -2282,3 +2282,29 @@ msgstr ""
 #, python-brace-format
 msgid "Fish Audio leaves {n} cues silent because they only have symbols (cue {numbers})."
 msgstr ""
+
+msgid "Listen to this cue"
+msgstr ""
+
+msgid "Plays this cue as it is now, also before saving. New text uses the paid API; a build then reuses the result."
+msgstr ""
+
+msgid "Making the speech…"
+msgstr ""
+
+msgid "This cue only has symbols, so Fish Audio leaves it silent."
+msgstr ""
+
+#, python-brace-format
+msgid "Speech {speech} s, cue {window} s: it fits."
+msgstr ""
+
+#, python-brace-format
+msgid "Speech {speech} s, cue {window} s: played {ratio}× faster to fit."
+msgstr ""
+
+msgid "Select a cue to listen to."
+msgstr ""
+
+msgid "Wait until the running job has finished."
+msgstr ""
