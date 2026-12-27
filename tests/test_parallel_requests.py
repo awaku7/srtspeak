@@ -102,7 +102,7 @@ def test_failure_stops_requests_and_keeps_successes(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("mode", ["cancel", "fail"])
 def test_ja_yomi_stops_requests_and_keeps_successes(tmp_path: Path, mode: str) -> None:
-    cues = [Cue(i, i * 1000, (i + 1) * 1000, "漢字") for i in range(1, 101)]
+    cues = [Cue(i, i * 1000, (i + 1) * 1000, f"漢字{i}") for i in range(1, 201)]
     token = CancellationToken()
     calls = 0
     lock = threading.Lock()
@@ -135,5 +135,4 @@ def test_ja_yomi_stops_requests_and_keeps_successes(tmp_path: Path, mode: str) -
 
     assert calls <= 3 + WORKERS  # of 20 batches
     cache = json.loads((tmp_path / "ja_yomi_cache.json").read_text(encoding="utf-8"))
-    converted = [key for key in cache if key.isdigit()]
-    assert len(converted) == 5 * (calls - (mode == "fail"))
+    assert len(cache["readings"]) == 10 * (calls - (mode == "fail"))

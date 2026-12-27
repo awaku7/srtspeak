@@ -38,7 +38,7 @@ def test_glossary_chat_uses_responses_structured_output() -> None:
     assert request.call_args.kwargs["model"] == "grok-4.7"
     assert request.call_args.kwargs["schema_name"] == "glossary"
     assert request.call_args.kwargs["strict"] is False
-    assert request.call_args.kwargs["max_output_tokens"] == 6000
+    assert request.call_args.kwargs["max_output_tokens"] == 16000
 
 
 def test_load_save_roundtrip(tmp_path: Path) -> None:
@@ -55,7 +55,9 @@ def test_load_save_roundtrip(tmp_path: Path) -> None:
 
 
 def test_load_missing_returns_empty(tmp_path: Path) -> None:
-    assert load_glossary(tmp_path / "nope.json") == {}
+    assert load_glossary(None) == {}
+    with pytest.raises(GlossaryError, match="not found"):
+        load_glossary(tmp_path / "nope.json")
 
 
 def test_load_invalid_raises(tmp_path: Path) -> None:

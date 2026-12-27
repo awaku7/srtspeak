@@ -1795,3 +1795,45 @@ msgstr "抑揚: {name}（{n}件）"
 #, python-brace-format
 msgid "Selected {n} cues."
 msgstr "{n} 件の字幕を選択しました。"
+
+msgid "cues per Responses request (default: 20)"
+msgstr "1 回の Responses リクエストの字幕数（既定: 20）"
+
+msgid "maximum concurrent requests over all target languages (default: 4)"
+msgstr "同時リクエスト数の上限。全言語の合計（既定: 4）"
+
+msgid "how deeply the model thinks; higher is slower and costs more (default: low)"
+msgstr "モデルが考える深さ。深いほど遅く、料金も増える（既定: low）"
+
+msgid "time={seconds}s requests={requests}"
+msgstr "時間={seconds}秒 リクエスト={requests}"
+
+msgid "spoken length [{tgt}]: about {ratio}x the source (estimate)"
+msgstr "読み上げの長さ [{tgt}]: 元の約{ratio}倍（見積もり）"
+
+msgid "Maximum concurrent API requests over all target languages; 1 = serial"
+msgstr "同時に送るAPIリクエスト数の上限（全言語の合計）。1は直列"
+
+msgid "Low (fast, default)"
+msgstr "浅い（速い・既定）"
+
+msgid "Medium"
+msgstr "ふつう"
+
+msgid "High (slow, costs more)"
+msgstr "深い（遅い・料金増）"
+
+msgid "How deeply the model thinks before it translates"
+msgstr "翻訳の前にモデルが考える深さ"
+
+msgid "Thinking depth"
+msgstr "考える深さ"
+
+msgid "Time: {seconds}s  API requests: {requests}"
+msgstr "時間: {seconds}秒  APIリクエスト: {requests}回"
+
+msgid "Spoken length: about {ratio}x the source (estimate)"
+msgstr "読み上げの長さ: 元の約{ratio}倍（見積もり）"
+
+msgid "Glossary file not found:\n{path}"
+msgstr "用語集ファイルが見つかりません:\n{path}"

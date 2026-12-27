@@ -412,9 +412,11 @@ srtspeak translate ^
 | `--out` | Output root | `out/srt_gen` |
 | `--work-dir` | Work root | `out/work` |
 | `--glossary` | Glossary JSON path | none |
-| `--length-mode` | `off`: ignore length / `hint`: pass it as a guide / `enforce`: shorten translations that are too long / `report-only`: only report cues that are too long | `hint` |
+| `--length-mode` | `off`: ignore length / `hint`: ask for a length that takes as long to say as the source / `enforce`: also shorten translations that are too long / `report-only`: only report cues that are too long | `hint` |
 | `--on-empty` | `fail` / `keep-source` | `fail` |
-| `--batch-size` | Cues per Responses request | `8` |
+| `--batch-size` | Cues per Responses request | `20` |
+| `--parallel-requests` | Maximum concurrent requests (1–4) over all targets. Targets are translated side by side, or one at a time with `--fail-fast` | `4` |
+| `--reasoning-effort` | How deeply the model thinks (`low` / `medium` / `high`); higher is slower and costs more | `low` |
 | `--model` | Grok model id | `grok-4.7` |
 | `--limit N` | First N cues only | all |
 | `--dry-run` | Cue/character counts, budget-over estimate and batch count only; no API or token/cost estimate | off |
@@ -569,7 +571,7 @@ Adjusted audio is saved next to the original under a name such as `{name}_lufs_-
 
 #### Translate
 
-Choose the source SRT, source language, one or more targets, and an output folder, then press **Translate**. **Suggest** creates a glossary from the SRT. See the table in “Translate (SRT→SRT)” for each setting.
+Choose the source SRT, source language, one or more targets, and an output folder, then press **Translate**. **Suggest** creates a glossary from the SRT. **Length mode** controls how closely the spoken length follows the source; choose **Enforce** for a closer match. See the table in “Translate (SRT→SRT)” for each setting.
 
 #### Settings and logs
 
@@ -583,7 +585,7 @@ Choose the source SRT, source language, one or more targets, and an output folde
 
 - Pipeline: parse → limit → **ja_yomi** (ja) → TTS/cache → normalize → fit → timeline → report
 - TTS: xAI Grok unary REST only (`speed` from `--tts-speed` / per-cue settings, default 1.0)
-- ja_yomi: Grok 4.7 Responses REST structured JSON, batch 5, cache under `out/work/{lang}/`
+- ja_yomi: Grok 4.7 Responses REST structured JSON, batch 10, cached by text under `out/work/{lang}/` (only changed cues are converted again)
 - strip_emoticons: kaomoji stripped for **TTS speak text only**; emoji kept; stored SRT cues unchanged; default **on**
 - Inline speech tags: xAI tags can be written directly in SRT cue text, e.g. `<whisper>It is a secret.</whisper>[pause]`; also `[long-pause]`, `[laugh]`, `[chuckle]`, `[giggle]`, `[cry]`, `[tsk]`, `[tongue-click]`, and `[hum-tune]`. The Japanese yomi pass protects these tags and restores them after conversion. Some players show tags written in cue text, so setting them in the SRT editor is recommended.
 - Fit: ffmpeg CLI only (`atempo` 0.5–2.0 multi-stage; short cues default to pad)
@@ -599,8 +601,11 @@ Choose the source SRT, source language, one or more targets, and an output folde
 - Pipeline: parse → limit → per target: cache → Responses API batches → structure lock → write SRT → `translate_report.json`
 - Structure lock: cue count / index / start_ms / end_ms identical to source
 - Glossary optional (`terms` / `do_not_translate` / `tone`)
-- length_mode `hint` (default) injects budget into prompt; `enforce` may run a 2nd compress pass
-- Model default `grok-4.7`; batch_size default 8
+- length_mode `hint` (default) estimates how long the source takes to say and passes the matching number of characters for each cue, limited by its display time; `enforce` also shortens translations that are too long
+- "Spoken length" in the result is relative to the source. It is estimated from average speaking rates, not measured from audio
+- Translated cues come from the cache. To translate again after changing the length mode, model, glossary or thinking depth, use `--no-cache` (GUI: ignore existing translate caches)
+- Translating an SRT of the same name from another folder does not overwrite the earlier translation: it is saved as `{source_stem}_{id}_{lang}.srt` with a warning
+- Model default `grok-4.7`; batch_size default 20
 
 ## Exit codes
 

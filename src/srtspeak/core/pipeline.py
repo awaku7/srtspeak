@@ -8,6 +8,7 @@ import math
 import os
 import shutil
 import subprocess
+import wave
 from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -65,6 +66,19 @@ def _use_tts_text(
         [replace(c, text=spoken[c.index]) if c.index in spoken else c for c in cues],
         {index: replace(p, tts_text=None) for index, p in profiles.items()},
     )
+
+
+def _base_wav_format(path: Path) -> tuple[int, int, int]:
+    """Return (channels, sample rate, sample width); reject unusable files early."""
+    try:
+        with wave.open(str(path), "rb") as wav_file:
+            return (
+                wav_file.getnchannels(),
+                wav_file.getframerate(),
+                wav_file.getsampwidth(),
+            )
+    except (OSError, EOFError, wave.Error) as exc:
+        raise ValueError(f"cannot read the base WAV {path}: {exc}") from exc
 
 
 def _cue_tts_settings(
@@ -394,8 +408,6 @@ def normalize_loudness_file(
     ffmpeg: str | None = None,
 ) -> dict[str, Any]:
     """Normalize one PCM WAV independently and save a separate WAV copy."""
-    import wave
-
     source = Path(wav_path)
     destination = Path(output_path)
     if destination.suffix.lower() != ".wav":
@@ -665,6 +677,8 @@ def run_build(
     )
     if not api_key or not api_key.strip():
         raise ValueError("api_key is required for full build")
+    # Before any paid request.
+    base_format = _base_wav_format(config.base_wav) if config.base_wav else (1, 0, 2)
 
     token = cancel_token or CancellationToken()
     started_at = _utc_now_iso()
@@ -734,12 +748,7 @@ def run_build(
         warnings.append("ffmpeg resolved via imageio-ffmpeg fallback")
 
     if config.base_wav:
-        import wave as _wav
-
-        with _wav.open(str(config.base_wav), "rb") as _wf:
-            base_channels = _wf.getnchannels()
-            effective_sr = _wf.getframerate()
-            base_sampwidth = _wf.getsampwidth()
+        base_channels, effective_sr, base_sampwidth = base_format
         base_wav_used = config.base_wav
         sw_label = {1: "u8", 2: "s16le", 3: "s24le", 4: "s32le"}.get(
             base_sampwidth, f"{base_sampwidth*8}bit"

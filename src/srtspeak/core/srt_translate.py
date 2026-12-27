@@ -5,13 +5,17 @@ Uses xAI Responses REST structured JSON, same pattern as ja_yomi.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import math
+import os
 import queue
+import re
 import threading
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -30,11 +34,24 @@ from srtspeak.core.srt_parser import (
     parse_srt,
     read_srt_text,
 )
+from srtspeak.core.speech_length import (
+    chars_per_second,
+    matching_chars,
+    max_matching_chars,
+    spoken_seconds,
+)
 from srtspeak.core.util import DEFAULT_WORK_DIR
-from srtspeak.core.xai_responses import ResponsesAPIError, request_responses_text
+from srtspeak.core.xai_responses import (
+    DEFAULT_REASONING_EFFORT,
+    ResponsesAPIError,
+    request_responses_text,
+)
 
 ProgressCb = Callable[[ProgressEvent], None]
 ChatFn = Callable[..., dict[str, Any]]
+
+_NEWLINE_RE = re.compile(r"\r\n?|[\u2028\u2029]")
+_BLANK_LINES_RE = re.compile(r"\n(?:[^\S\n]*\n)+")
 
 
 class TranslateError(ValueError):
@@ -64,27 +81,32 @@ _JSON_SCHEMA: dict[str, Any] = {
 }
 
 # chars/sec heuristics (design §4.4)
-_CHARS_PER_SEC: dict[str, float] = {
-    "ja": 8.0,
-    "en": 16.0,
-    "pt": 15.0,
-    "es": 15.0,
-    "fr": 15.0,
-    "de": 15.0,
-    "it": 15.0,
-    "zh": 6.5,
-    "ko": 6.5,
-    "default": 14.0,
-}
 _SAFETY = 0.85
 
 
 def budget_chars(window_ms: int, language_code: str, *, safety: float = _SAFETY) -> int:
     """Estimate max characters for a cue window."""
-    primary = language_code.split("-", 1)[0].lower()
-    cps = _CHARS_PER_SEC.get(primary, _CHARS_PER_SEC["default"])
+    cps = chars_per_second(language_code)
     raw = (max(window_ms, 0) / 1000.0) * cps * safety
     return max(8, math.floor(raw))
+
+
+def _length_goal(cue: Cue, source_lang: str, target: str) -> tuple[int, int]:
+    """Return (ideal, maximum) characters: as long to say as the source, and
+    short enough for the display time."""
+    window = budget_chars(cue.window_ms, target)
+    ideal = min(matching_chars(cue.text, source_lang, target), window)
+    return ideal, min(window, max_matching_chars(ideal))
+
+
+def speech_length_ratio(
+    src: Sequence[Cue], out: Sequence[Cue], source_lang: str, target: str
+) -> float | None:
+    """Estimated spoken time of the translation divided by that of the source."""
+    source = sum(spoken_seconds(cue.text, source_lang) for cue in src)
+    if source <= 0:
+        return None
+    return round(sum(spoken_seconds(cue.text, target) for cue in out) / source, 2)
 
 
 def validate_structure_lock(src: Sequence[Cue], out: Sequence[Cue]) -> None:
@@ -182,7 +204,8 @@ def merge_translated_cues(
                 out.append(cue)
                 continue
             raise TranslateError(f"empty translated text at index {cue.index}")
-        cleaned = str(text).strip()
+        # A blank line would end the cue when the SRT is read again.
+        cleaned = _BLANK_LINES_RE.sub("\n", _NEWLINE_RE.sub("\n", str(text))).strip()
         if len(cleaned) > 15_000:
             raise TranslateError(
                 f"text exceeds 15000 characters at index {cue.index}"
@@ -229,56 +252,37 @@ def _save_out_cache(
     *,
     out_name: str,
     target: str,
+    source: Path,
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     payload: dict[str, object] = {
         "_version": 2,
         "_out_name": out_name,
         "_target": normalize_language_code(target),
+        "_source": str(Path(source).resolve()),
     }
     for k, v in cache.items():
         if str(k).startswith("_"):
             continue
         if isinstance(v, dict) and "src" in v and "tgt" in v:
             payload[str(k)] = {"src": v["src"], "tgt": v["tgt"]}
-    path.write_text(
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
+    tmp.replace(path)
 
 
-def _seed_cache_from_output_srt(
-    cache: dict[str, dict[str, str]],
-    *,
-    src_cues: list[Cue],
-    out_path: Path,
-) -> int:
-    """Seed cache entries from an existing output SRT (structure-lock required).
-
-    Only fills missing indexes (or matching src). Returns number of seeded entries.
-    """
-    if not out_path.is_file():
-        return 0
+def _belongs_to_other_source(cache_path: Path, source: Path) -> bool:
+    """Return True when this output name was last used for another existing SRT."""
     try:
-        out_cues = parse_srt(
-            out_path.read_text(encoding="utf-8"),
-            fix_overlap=False,
-            keep_speech_tags=False,
-        )
-        validate_structure_lock(src_cues, out_cues)
-    except (OSError, UnicodeError, TranslateError, ValueError):
-        return 0
-    seeded = 0
-    for sc, oc in zip(src_cues, out_cues, strict=True):
-        key = str(sc.index)
-        tgt_text = (oc.text or "").strip()
-        if not tgt_text:
-            continue
-        prev = cache.get(key)
-        if prev is None or prev.get("src") == sc.text and not (prev.get("tgt") or "").strip():
-            cache[key] = {"src": sc.text, "tgt": tgt_text}
-            seeded += 1
-    return seeded
+        data = json.loads(cache_path.read_text(encoding="utf-8"))
+        other = Path(data["_source"])
+        # A moved or deleted source no longer needs its translation protected.
+        return other.is_file() and not other.samefile(source)
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
 
 
 def _load_glossary(path: Path | None) -> dict[str, Any]:
@@ -334,6 +338,7 @@ def default_chat_fn(
     glossary: dict[str, Any] | None = None,
     length_mode: str = "off",
     context_items: list[dict[str, Any]] | None = None,
+    reasoning_effort: str = DEFAULT_REASONING_EFFORT,
 ) -> dict[str, Any]:
     """Call Grok Responses with structured JSON (index+text only)."""
     glossary = glossary or {}
@@ -341,8 +346,10 @@ def default_chat_fn(
     length_note = ""
     if length_mode in ("hint", "enforce"):
         length_note = (
-            "Each item may include max_chars; do not exceed it. "
-            "Compress meaning without dropping key facts.\n"
+            "7. The translation is read aloud in the time of the original. "
+            "target_chars is the length that takes as long to say as the source: "
+            "stay close to it by choosing shorter or fuller wording. "
+            "Never exceed max_chars. Do not drop key facts or add new ones.\n"
         )
     system = (
         f"You translate subtitle cues from {source_lang} to {target_lang}.\n"
@@ -374,8 +381,9 @@ def default_chat_fn(
             schema=_JSON_SCHEMA,
             strict=True,
             temperature=0.2,
-            max_output_tokens=8000,
+            max_output_tokens=32000,
             timeout=_TIMEOUT_S,
+            reasoning_effort=reasoning_effort,
         )
         result = json.loads(text)
         if not isinstance(result, dict):
@@ -450,43 +458,73 @@ def _measure_chat_call(
     model: str,
     batch: str,
     items: list[dict[str, Any]],
+    gate: Callable[[], contextlib.AbstractContextManager[None]] = contextlib.nullcontext,
 ) -> tuple[dict[str, Any], float]:
     """Time one model request and log counts only (never subtitle text)."""
-    started = time.perf_counter()
-    status = "ok"
-    error_type: str | None = None
-    try:
-        result = call()
-    except BuildCancelled:
-        status = "cancelled"
-        raise
-    except Exception as exc:
-        status = "error"
-        error_type = type(exc).__name__
-        raise
-    finally:
-        elapsed = time.perf_counter() - started
-        event: dict[str, Any] = {
-            "event": "api_call",
-            "operation": operation,
-            "target": target,
-            "model": model,
-            "batch": batch,
-            "cue_count": len(items),
-            "cue_chars": sum(len(str(item.get("text", ""))) for item in items),
-            "elapsed_s": round(elapsed, 3),
-            "status": status,
-        }
-        if error_type:
-            event["error_type"] = error_type
-        log_perf(**event)
+    # Wait for a free request slot first, so the time is only the request itself.
+    with gate():
+        started = time.perf_counter()
+        status = "ok"
+        error_type: str | None = None
+        try:
+            result = call()
+        except BuildCancelled:
+            status = "cancelled"
+            raise
+        except Exception as exc:
+            status = "error"
+            error_type = type(exc).__name__
+            raise
+        finally:
+            elapsed = time.perf_counter() - started
+            event: dict[str, Any] = {
+                "event": "api_call",
+                "operation": operation,
+                "target": target,
+                "model": model,
+                "batch": batch,
+                "cue_count": len(items),
+                "cue_chars": sum(len(str(item.get("text", ""))) for item in items),
+                "elapsed_s": round(elapsed, 3),
+                "status": status,
+            }
+            if error_type:
+                event["error_type"] = error_type
+            log_perf(**event)
     return result, elapsed
+
+
+class _RequestSlots:
+    """Limit requests in flight over all targets."""
+
+    def __init__(self, count: int, cancel_token: CancellationToken | None) -> None:
+        self._slots = threading.BoundedSemaphore(count)
+        self._cancel_token = cancel_token
+
+    @contextlib.contextmanager
+    def hold(self, abandoned: threading.Event) -> Iterator[None]:
+        """Wait for a slot; never start a request nobody waits for any more."""
+
+        def check() -> None:
+            if self._cancel_token is not None:
+                self._cancel_token.check()
+            if abandoned.is_set():
+                raise BuildCancelled("translation target stopped")
+
+        while not self._slots.acquire(timeout=0.1):
+            check()
+        try:
+            check()
+            yield
+        finally:
+            self._slots.release()
 
 
 def _run_parallel_chat_queue(
     plans: list[dict[str, Any]],
     *,
     max_workers: int,
+    gate: Callable[[], contextlib.AbstractContextManager[None]],
     chat_fn: ChatFn,
     target: str,
     source_lang: str,
@@ -530,6 +568,7 @@ def _run_parallel_chat_queue(
         try:
             raw, elapsed = _measure_chat_call(
                 call,
+                gate=gate,
                 operation="translate",
                 target=target,
                 model=model,
@@ -695,7 +734,8 @@ def _translate_one_target(
     progress_cb: ProgressCb,
     cancel_token: CancellationToken | None,
     chat_fn: ChatFn,
-    done_base: int,
+    report_done: Callable[[int], int],
+    gate: Callable[[], contextlib.AbstractContextManager[None]],
     total_all: int,
 ) -> dict[str, Any]:
     del gloss_hash  # retained at call site for report; entry key is out file + src text
@@ -704,7 +744,6 @@ def _translate_one_target(
     cache: dict[str, dict[str, str]] = {}
     if not cfg.no_cache:
         cache = _load_out_cache(cache_path)
-        _seed_cache_from_output_srt(cache, src_cues=src_cues, out_path=out_path)
 
     translated_map: dict[int, str] = {}
     pending: list[Cue] = []
@@ -740,9 +779,9 @@ def _translate_one_target(
     )
     _emit(
         progress_cb,
-        percent=(done_base + processed) / max(total_all, 1) * 100.0,
+        percent=report_done(processed) / max(total_all, 1) * 100.0,
         stage="translate",
-        current=done_base + processed,
+        current=report_done(processed),
         total=total_all,
         message=f"cache hit {processed}/{len(src_cues)}",
         lang=target,
@@ -764,7 +803,9 @@ def _translate_one_target(
         for cue in batch:
             item: dict[str, Any] = {"index": cue.index, "text": cue.text}
             if cfg.length_mode in ("hint", "enforce"):
-                item["max_chars"] = budget_chars(cue.window_ms, target)
+                item["target_chars"], item["max_chars"] = _length_goal(
+                    cue, source_lang, target
+                )
             items.append(item)
         batch_plans.append(
             {
@@ -791,7 +832,7 @@ def _translate_one_target(
 
         cues_out = result.get("cues", []) if isinstance(result, dict) else []
         if len(cues_out) != len(batch):
-            batch_pct = (done_base + processed) / max(total_all, 1) * 100.0
+            batch_pct = report_done(processed) / max(total_all, 1) * 100.0
             try:
                 api_calls += 1
                 retry_result, retry_elapsed = _measure_chat_call(
@@ -811,11 +852,12 @@ def _translate_one_target(
                         percent=batch_pct,
                         current_batch=batch_number,
                         total_batches=total_batches,
-                        done_base=done_base,
+                        done_base=0,
                         processed=processed,
                         total_all=total_all,
                         cancel_token=cancel_token,
                     ),
+                    gate=gate,
                     operation="translate_retry",
                     target=target,
                     model=cfg.model,
@@ -860,61 +902,73 @@ def _translate_one_target(
                     f"missing index in API response: {cue.index}; "
                     f"expected_indexes={batch_indexes} got_indexes={sorted(index_map)}"
                 )
-            text = index_map[cue.index]
-            max_c = None
-            if cfg.length_mode in ("hint", "enforce"):
-                max_c = budget_chars(cue.window_ms, target)
-            if (
-                cfg.length_mode == "enforce"
-                and max_c is not None
-                and len(text.strip()) > max_c
-            ):
-                if cancel_token is not None:
-                    cancel_token.check()
-                _emit(
-                    progress_cb,
-                    percent=(done_base + processed) / max(total_all, 1) * 100.0,
-                    stage="translate_compress",
-                    current=done_base + processed,
-                    total=total_all,
-                    message=f"{target} compress index {cue.index}",
-                    lang=target,
-                )
-                comp_items = [{"index": cue.index, "text": text, "max_chars": max_c}]
-                compress_calls += 1
-                api_calls += 1
-                comp, comp_elapsed = _measure_chat_call(
-                    partial(
-                        chat_fn,
-                        comp_items,
-                        target_lang=target,
-                        source_lang=source_lang,
-                        api_key=api_key,
-                        model=cfg.model,
-                        glossary=glossary,
-                        length_mode="enforce",
-                        context_items=None,
-                    ),
-                    operation="translate_compress",
-                    target=target,
-                    model=cfg.model,
-                    batch=f"{batch_number}/{total_batches}:cue{cue.index}",
-                    items=comp_items,
-                )
-                api_seconds += comp_elapsed
-                comp_cues = comp.get("cues") or []
-                if comp_cues:
-                    text = str(comp_cues[0].get("text", text))
 
+        too_long: list[dict[str, Any]] = []
+        if cfg.length_mode == "enforce":
+            for cue in batch:
+                goal, max_c = _length_goal(cue, source_lang, target)
+                if len(index_map[cue.index].strip()) > max_c:
+                    too_long.append(
+                        {
+                            "index": cue.index,
+                            "text": index_map[cue.index],
+                            "target_chars": goal,
+                            "max_chars": max_c,
+                        }
+                    )
+        if too_long:
+            if cancel_token is not None:
+                cancel_token.check()
+            indexes = [item["index"] for item in too_long]
+            _emit(
+                progress_cb,
+                percent=report_done(processed) / max(total_all, 1) * 100.0,
+                stage="translate_compress",
+                current=report_done(processed),
+                total=total_all,
+                message=f"{target} compress index {', '.join(map(str, indexes))}",
+                lang=target,
+            )
+            compress_calls += 1
+            api_calls += 1
+            comp, comp_elapsed = _measure_chat_call(
+                partial(
+                    chat_fn,
+                    too_long,
+                    target_lang=target,
+                    source_lang=source_lang,
+                    api_key=api_key,
+                    model=cfg.model,
+                    glossary=glossary,
+                    length_mode="enforce",
+                    context_items=None,
+                ),
+                gate=gate,
+                operation="translate_compress",
+                target=target,
+                model=cfg.model,
+                batch=f"{batch_number}/{total_batches}",
+                items=too_long,
+            )
+            api_seconds += comp_elapsed
+            for entry in comp.get("cues") or []:
+                shorter = str(entry.get("text") or "").strip()
+                if entry.get("index") in indexes and shorter:
+                    index_map[entry["index"]] = shorter
+
+        for cue in batch:
+            text = index_map[cue.index]
             translated_map[cue.index] = text
             cache[str(cue.index)] = {"src": cue.text, "tgt": text.strip()}
             processed += 1
 
         completed_batches += 1
-        _save_out_cache(cache_path, cache, out_name=out_name, target=target)
+        _save_out_cache(
+            cache_path, cache, out_name=out_name, target=target, source=cfg.srt_path
+        )
         _emit(
             progress_cb,
-            percent=(done_base + processed) / max(total_all, 1) * 100.0,
+            percent=report_done(processed) / max(total_all, 1) * 100.0,
             stage="translate",
             current=completed_batches,
             total=total_batches,
@@ -929,7 +983,7 @@ def _translate_one_target(
             if cancel_token is not None:
                 cancel_token.check()
             batch_number = int(plan["batch_number"])
-            batch_pct = (done_base + processed) / max(total_all, 1) * 100.0
+            batch_pct = report_done(processed) / max(total_all, 1) * 100.0
             _emit(
                 progress_cb,
                 percent=batch_pct,
@@ -957,11 +1011,12 @@ def _translate_one_target(
                         percent=batch_pct,
                         current_batch=batch_number,
                         total_batches=total_batches,
-                        done_base=done_base,
+                        done_base=0,
                         processed=processed,
                         total_all=total_all,
                         cancel_token=cancel_token,
                     ),
+                    gate=gate,
                     operation="translate",
                     target=target,
                     model=cfg.model,
@@ -981,7 +1036,7 @@ def _translate_one_target(
             batch_number = int(plan["batch_number"])
             _emit(
                 progress_cb,
-                percent=(done_base + processed) / max(total_all, 1) * 100.0,
+                percent=report_done(processed) / max(total_all, 1) * 100.0,
                 stage="translate",
                 current=min(completed_batches + 1, total_batches),
                 total=total_batches,
@@ -1013,6 +1068,7 @@ def _translate_one_target(
         _run_parallel_chat_queue(
             batch_plans,
             max_workers=parallel_requests,
+            gate=gate,
             chat_fn=chat_fn,
             target=target,
             source_lang=source_lang,
@@ -1023,15 +1079,16 @@ def _translate_one_target(
             progress_cb=progress_cb,
             heartbeat_s=heartbeat_s,
             total_batches=total_batches,
-            current_percent=lambda: (
-                done_base + processed
-            ) / max(total_all, 1) * 100.0,
+            current_percent=lambda: report_done(processed) / max(total_all, 1) * 100.0,
             current_completed=lambda: completed_batches,
             on_submit=_on_submit,
             on_result=_on_result,
             cancel_token=cancel_token,
         )
 
+    _save_out_cache(
+        cache_path, cache, out_name=out_name, target=target, source=cfg.srt_path
+    )
     out_cues = merge_translated_cues(
         src_cues, translated_map, on_empty=cfg.on_empty
     )
@@ -1062,6 +1119,9 @@ def _translate_one_target(
         "wall_seconds": round(wall_seconds, 3),
         "compress_calls": compress_calls,
         "warnings": warnings,
+        "speech_length_ratio": speech_length_ratio(
+            src_cues, out_cues, source_lang, target
+        ),
     }
 
 
@@ -1082,7 +1142,20 @@ def run_translate(
     if not api_key and not config.dry_run:
         raise TranslateError("api_key is required")
 
-    chat = chat_fn or default_chat_fn
+    run_started = time.perf_counter()
+    send = chat_fn or partial(
+        default_chat_fn, reasoning_effort=config.reasoning_effort
+    )
+    request_lock = threading.Lock()
+    request_count = 0
+
+    def chat(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        # Counted here so that requests of failed targets are included.
+        nonlocal request_count
+        with request_lock:
+            request_count += 1
+        return send(*args, **kwargs)
+
     source_lang = normalize_language_code(config.source_lang)
     targets, skipped = _normalize_targets(config.targets, source_lang)
     if not targets and not skipped:
@@ -1183,13 +1256,47 @@ def run_translate(
         )
         return report
 
-    for tgt in targets:
+    done: dict[str, int] = {}
+    progress_lock = threading.Lock()
+    highest_percent = 0.0
+    user_progress = progress_cb
+
+    def shared_progress(event: ProgressEvent) -> None:
+        # Targets run side by side; keep the overall percentage from going back.
+        nonlocal highest_percent
+        with progress_lock:
+            highest_percent = max(highest_percent, event.percent)
+            user_progress(replace(event, percent=highest_percent))
+
+    slots = _RequestSlots(config.parallel_requests, cancel_token)
+    stop = threading.Event()
+
+    def run_target(tgt: str) -> dict[str, Any] | None:
         if cancel_token is not None:
             cancel_token.check()
+        if stop.is_set():
+            return None
+
+        def report_done(count: int) -> int:
+            done[tgt] = count
+            return sum(list(done.values()))
+
+        abandoned = threading.Event()
         try:
             tgt_dir = out_root / _target_dir_name(tgt)
             tgt_dir.mkdir(parents=True, exist_ok=True)
             out_name = _output_srt_name(config, tgt, source_stem)
+            notes: list[str] = []
+            if (tgt_dir / out_name).is_file() and _belongs_to_other_source(
+                work_root / _cache_file_token(tgt, out_name), config.srt_path
+            ):
+                canonical = os.path.normcase(str(Path(config.srt_path).resolve()))
+                source_id = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:8]
+                taken = out_name
+                out_name = f"{source_stem}_{source_id}_{_target_dir_name(tgt)}.srt"
+                notes.append(
+                    f"{taken} is the translation of another SRT; saved as {out_name}"
+                )
             out_path = tgt_dir / out_name
             one = _translate_one_target(
                 src_cues=src_cues,
@@ -1202,19 +1309,20 @@ def run_translate(
                 out_name=out_name,
                 out_path=out_path,
                 work_root=work_root,
-                progress_cb=progress_cb,
+                progress_cb=shared_progress,
                 cancel_token=cancel_token,
                 chat_fn=chat,
-                done_base=done_base,
+                report_done=report_done,
+                gate=partial(slots.hold, abandoned),
                 total_all=total_all,
             )
             out_cues: list[Cue] = one["cues"]
             # write + re-parse verify
             _emit(
-                progress_cb,
-                percent=(done_base + len(src_cues)) / max(total_all, 1) * 100.0,
+                shared_progress,
+                percent=report_done(len(src_cues)) / max(total_all, 1) * 100.0,
                 stage="translate_write",
-                current=done_base + len(src_cues),
+                current=sum(list(done.values())),
                 total=total_all,
                 message=f"write {out_path.name}",
                 lang=tgt,
@@ -1223,8 +1331,7 @@ def run_translate(
             out_path.write_text(srt_text, encoding="utf-8")
             reparsed = parse_srt(out_path.read_text(encoding="utf-8"), fix_overlap=False)
             validate_structure_lock(src_cues, reparsed)
-            warns = list(one.get("warnings") or [])
-            target_results[tgt] = {
+            result = {
                 "ok": True,
                 "path": str(out_path),
                 "cues": len(out_cues),
@@ -1235,19 +1342,22 @@ def run_translate(
                 "api_seconds": one["api_seconds"],
                 "wall_seconds": one["wall_seconds"],
                 "compress_calls": one["compress_calls"],
-                "warnings": warns,
+                "speech_length_ratio": one["speech_length_ratio"],
+                "warnings": notes + list(one.get("warnings") or []),
                 "errors": [],
             }
-            ok_n += 1
         except BuildCancelled:
+            stop.set()
             raise
         except Exception as exc:  # noqa: BLE001
+            if config.fail_fast:
+                stop.set()
             err_s = str(exc)
             detail: dict[str, Any] = {"message": err_s}
             # best-effort parse batch marker from message
             if "batch " in err_s and "target=" in err_s:
                 detail["kind"] = "batch_failure"
-            target_results[tgt] = {
+            result = {
                 "ok": False,
                 "path": None,
                 "cues": 0,
@@ -1255,20 +1365,33 @@ def run_translate(
                 "errors": [err_s],
                 "error_detail": detail,
             }
-            fail_n += 1
-            if config.fail_fast:
-                done_base += len(src_cues)
-                break
-        done_base += len(src_cues)
+        finally:
+            abandoned.set()
+        overall = report_done(len(src_cues))
         _emit(
-            progress_cb,
-            percent=done_base / max(total_all, 1) * 100.0,
+            shared_progress,
+            percent=overall / max(total_all, 1) * 100.0,
             stage="translate",
-            current=min(done_base, total_all),
+            current=min(overall, total_all),
             total=total_all,
             message=f"{tgt} finished",
             lang=tgt,
         )
+        return result
+
+    # "Stop at the first failure" needs one target at a time.
+    workers = 1 if config.fail_fast else min(len(targets), config.parallel_requests)
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = {tgt: executor.submit(run_target, tgt) for tgt in targets}
+    for tgt, future in futures.items():
+        result = future.result()
+        if result is None:
+            continue
+        target_results[tgt] = result
+        if result["ok"]:
+            ok_n += 1
+        else:
+            fail_n += 1
 
     status = "ok" if fail_n == 0 else ("partial" if ok_n else "error")
     warn_n = 0
@@ -1285,6 +1408,7 @@ def run_translate(
         "source_encoding": srt_encoding,
         "out_dir": str(out_root),
         "report_path": str(report_path),
+        "elapsed_seconds": round(time.perf_counter() - run_started, 1),
         "cue_count": len(src_cues),
         "skipped_targets": skipped,
         "targets": target_results,
@@ -1292,6 +1416,7 @@ def run_translate(
             "ok": ok_n,
             "failed": fail_n,
             "skipped": len(skipped),
+            "api_calls": request_count,
             "warnings": warn_n,
         },
     }

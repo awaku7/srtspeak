@@ -88,14 +88,14 @@ _TOP_DROP_KEYS = frozenset({"meta"})
 
 
 def load_glossary(path: Path | None) -> dict[str, Any]:
-    """Load glossary JSON. Missing path → empty dict."""
+    """Load glossary JSON; ``None`` means no glossary."""
     if path is None:
         return {}
     if not path.is_file():
-        return {}
+        raise GlossaryError(f"glossary file not found: {path}")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         raise GlossaryError(f"glossary load failed: {exc}") from exc
     if not isinstance(data, dict):
         raise GlossaryError("glossary must be a JSON object")
@@ -325,7 +325,7 @@ def _call_glossary_chat(
             schema=_JSON_SCHEMA,
             strict=False,
             temperature=0.2,
-            max_output_tokens=6000,
+            max_output_tokens=16000,
             timeout=_TIMEOUT_S,
         )
         result = json.loads(text)

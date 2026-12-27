@@ -69,7 +69,7 @@ def test_translate_parser_accepts_parallel_requests() -> None:
             "en",
         ]
     )
-    assert args.parallel_requests == 2
+    assert args.parallel_requests == 4
 
 
 def test_build_parser_accepts_parallel_requests() -> None:

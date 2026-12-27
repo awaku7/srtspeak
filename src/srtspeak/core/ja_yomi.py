@@ -2,6 +2,7 @@ from __future__ import annotations
 
 """Japanese kanji to hiragana preprocessing via xAI Responses API."""
 
+import hashlib
 import json
 import math
 import os
@@ -134,7 +135,7 @@ def _call_chat_json(items, api_key):
             schema_name="hiragana_cues",
             schema=_JSON_SCHEMA,
             strict=True,
-            max_output_tokens=8000,
+            max_output_tokens=16000,
             timeout=_TIMEOUT_S,
         )
         result = json.loads(text)
@@ -155,7 +156,7 @@ def _has_kanji(text: str) -> bool:
         if 0x4E00 <= ord(ch) <= 0x9FFF:
             return True
     return False
-BATCH_SIZE = 5
+BATCH_SIZE = 10
 
 
 def convert_cues_batch(cues, api_key):
@@ -199,6 +200,50 @@ def convert_cues_batch(cues, api_key):
     return out
 
 
+def _load_readings(cache_path, cues):
+    """Return known readings by text, so an edit re-converts only that text."""
+    if not cache_path:
+        return {}
+    try:
+        with open(cache_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}
+    if (
+        not isinstance(data, dict)
+        or data.get("_model") != _GROK_MODEL
+        or data.get("_cache_version") != _CACHE_VERSION
+    ):
+        return {}
+    readings = data.get("readings")
+    if isinstance(readings, dict):
+        return {k: v for k, v in readings.items() if isinstance(v, str)}
+    # Older files are keyed by cue index and valid only for one exact SRT.
+    srt_hash = hashlib.sha256("|".join(c.text for c in cues).encode("utf-8"))
+    if data.get("_srt_hash") != srt_hash.hexdigest()[:16]:
+        return {}
+    return {
+        c.text: data[str(c.index)]
+        for c in cues
+        if isinstance(data.get(str(c.index)), str)
+    }
+
+
+def _save_readings(cache_path, readings):
+    data = {
+        "_model": _GROK_MODEL,
+        "_cache_version": _CACHE_VERSION,
+        "readings": readings,
+    }
+    tmp_path = f"{cache_path}.tmp"
+    try:
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False)
+        os.replace(tmp_path, cache_path)
+    except OSError:
+        pass
+
+
 def apply_ja_yomi(cues, *, enabled, lang, api_key=None, progress_cb=None, cancel_token=None, work_dir=None, no_cache=False, parallel_requests=2):
     """Return cues with ja_yomi applied, using cache for resumability."""
     if not 1 <= parallel_requests <= 4:
@@ -209,32 +254,10 @@ def apply_ja_yomi(cues, *, enabled, lang, api_key=None, progress_cb=None, cancel
         return list(cues)
 
     stage_started = time.perf_counter()
-    # Load cache
-    import json as _json
-    cache = {}
-    import hashlib as _hashlib
-    input_hash = _hashlib.sha256("|".join(c.text for c in cues).encode("utf-8")).hexdigest()[:16]
-    cache_path = None
-    if work_dir:
-        import os as _os
-        cache_path = _os.path.join(str(work_dir), "ja_yomi_cache.json")
-        if not no_cache:
-            try:
-                with open(cache_path, "r", encoding="utf-8") as _f:
-                    cache = _json.load(_f)
-                    cache_hash = cache.pop("_srt_hash", "")
-                    cache_model = cache.pop("_model", None)
-                    cache_version = cache.pop("_cache_version", 0)
-                    if (
-                        cache_hash != input_hash
-                        or cache_model != _GROK_MODEL
-                        or cache_version != _CACHE_VERSION
-                    ):
-                        cache = {}
-                        _log("SRT, model, or yomi rules changed; cache invalidated")
-                _log(f"Loaded {len(cache)} cached ja_yomi entries")
-            except (FileNotFoundError, _json.JSONDecodeError):
-                cache = {}
+    cache_path = os.path.join(str(work_dir), "ja_yomi_cache.json") if work_dir else None
+    readings = _load_readings(cache_path, cues)
+    if readings:
+        _log(f"Loaded {len(readings)} cached ja_yomi entries")
 
     out = []
     pending = []  # cues that need API call (index, cue)
@@ -243,7 +266,7 @@ def apply_ja_yomi(cues, *, enabled, lang, api_key=None, progress_cb=None, cancel
     no_kanji_skips = 0
     for cue in cues:
         key = str(cue.index)
-        cached = cache.get(key)
+        cached = None if no_cache else readings.get(cue.text)
         if cached is not None:
             out.append(replace(cue, text=cached))
             cache_hits += 1
@@ -317,19 +340,12 @@ def apply_ja_yomi(cues, *, enabled, lang, api_key=None, progress_cb=None, cancel
         _current_batch, batch_items, _batch, converted, elapsed = result
         api_calls += 1
         api_seconds += elapsed
-        for cv, (key, orig_cue) in zip(converted, batch_items):
+        for cv, (_key, orig_cue) in zip(converted, batch_items):
             if cv.text != orig_cue.text:
-                cache[key] = cv.text
+                readings[orig_cue.text] = cv.text
             out.append(cv)
         if cache_path:
-            try:
-                with open(cache_path, "w", encoding="utf-8") as _f:
-                    cache["_srt_hash"] = input_hash
-                    cache["_model"] = _GROK_MODEL
-                    cache["_cache_version"] = _CACHE_VERSION
-                    _json.dump(cache, _f, ensure_ascii=False)
-            except OSError:
-                pass
+            _save_readings(cache_path, readings)
 
     if parallel_requests == 1:
         for plan in batch_plans:

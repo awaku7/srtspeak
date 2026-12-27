@@ -15,12 +15,14 @@ from srtspeak.core.ffmpeg_resolve import (
     ffmpeg_version,
     resolve_ffmpeg,
 )
+from srtspeak.core.ja_yomi import JaYomiError
 from srtspeak.core.languages import (
     guess_lang_from_filename,
     list_language_options,
     resolve_language_code,
 )
 from srtspeak.core.models import BuildConfig
+from srtspeak.core.perf import set_perf_logging
 from srtspeak.core.pipeline import BuildService
 from srtspeak.core.progress import ProgressEvent
 from srtspeak.core.report import write_json
@@ -33,7 +35,11 @@ from srtspeak.core.voices import (
     resolve_voice_id,
     validate_voice_id,
 )
-from srtspeak.core.xai_responses import DEFAULT_GROK_MODEL
+from srtspeak.core.xai_responses import (
+    DEFAULT_GROK_MODEL,
+    DEFAULT_REASONING_EFFORT,
+    REASONING_EFFORTS,
+)
 from srtspeak.i18n import _, setup_i18n
 from srtspeak.progress_i18n import localize_message, localize_stage
 
@@ -306,7 +312,11 @@ def _build_one(
         _finish_progress_line()
         print(_("TTS error: {exc}").format(exc=exc), file=sys.stderr)
         raise SystemExit(1) from None
-    except (ValueError, FileNotFoundError, FFmpegNotFoundError) as exc:
+    except JaYomiError as exc:  # API failure, not wrong usage
+        _finish_progress_line()
+        print(_("error: {exc}").format(exc=exc), file=sys.stderr)
+        raise SystemExit(1) from None
+    except (ValueError, FileNotFoundError, FFmpegNotFoundError, RuntimeError) as exc:
         _finish_progress_line()
         print(_("error: {exc}").format(exc=exc), file=sys.stderr)
         code = 2 if isinstance(exc, (ValueError, FFmpegNotFoundError)) else 1
@@ -461,6 +471,7 @@ def cmd_translate(args: argparse.Namespace) -> int:
     from srtspeak.core.languages import normalize_language_code
     from srtspeak.core.models import TranslateConfig
     from srtspeak.core.srt_translate import TranslateError, run_translate
+    from srtspeak.core.translate_glossary import load_glossary
 
     srt = Path(args.srt)
     if not srt.is_file():
@@ -491,8 +502,9 @@ def cmd_translate(args: argparse.Namespace) -> int:
             out_dir=out_dir,
             work_dir=work_dir,
             model=str(getattr(args, "model", None) or DEFAULT_GROK_MODEL),
-            batch_size=int(getattr(args, "batch_size", 8) or 8),
-            parallel_requests=int(getattr(args, "parallel_requests", 2) or 2),
+            batch_size=int(args.batch_size),
+            parallel_requests=int(args.parallel_requests),
+            reasoning_effort=args.reasoning_effort,
             glossary_path=glossary,
             length_mode=str(getattr(args, "length_mode", "hint") or "hint"),
             on_empty=str(getattr(args, "on_empty", "fail") or "fail"),
@@ -503,6 +515,7 @@ def cmd_translate(args: argparse.Namespace) -> int:
             no_cache=bool(getattr(args, "no_cache", False)),
         )
         cfg.validate()
+        load_glossary(glossary)  # report a bad path before asking for an API key
     except ValueError as exc:
         print(_("error: {exc}").format(exc=exc), file=sys.stderr)
         return 2
@@ -549,11 +562,24 @@ def cmd_translate(args: argparse.Namespace) -> int:
             report=str(report.get("report_path") or (out_dir / "translate_report.json")),
         )
     )
+    if not _STATE.quiet and report.get("elapsed_seconds") is not None:
+        print(
+            _("time={seconds}s requests={requests}").format(
+                seconds=report["elapsed_seconds"], requests=summary.get("api_calls", 0)
+            )
+        )
     targets = report.get("targets") or {}
     if isinstance(targets, dict):
         for tgt, info in targets.items():
             if not isinstance(info, dict):
                 continue
+            ratio = info.get("speech_length_ratio")
+            if ratio is not None and not _STATE.quiet:
+                print(
+                    _("spoken length [{tgt}]: about {ratio}x the source (estimate)").format(
+                        tgt=tgt, ratio=ratio
+                    )
+                )
             for w in info.get("warnings") or []:
                 print(
                     _("warning [{tgt}]: {msg}").format(tgt=tgt, msg=w),
@@ -618,6 +644,14 @@ def cmd_glossary_suggest(args: argparse.Namespace) -> int:
             return 2
         seen_t.add(code)
         targets.append(code)
+
+    if getattr(args, "merge", None) and not Path(args.merge).is_file():
+        # Before the paid request.
+        print(
+            _("error: {exc}").format(exc=f"glossary file not found: {args.merge}"),
+            file=sys.stderr,
+        )
+        return 2
 
     out_path = Path(args.out) if args.out else Path("glossary.json")
     api_key = resolve_api_key(prompt=True)
@@ -889,15 +923,21 @@ def build_parser() -> argparse.ArgumentParser:
     sp_tr.add_argument(
         "--batch-size",
         type=int,
-        default=8,
-        help=_("cues per Responses request (default: 8)"),
+        default=20,
+        help=_("cues per Responses request (default: 20)"),
     )
     sp_tr.add_argument(
         "--parallel-requests",
         type=int,
         choices=(1, 2, 3, 4),
-        default=2,
-        help=_("maximum concurrent translation requests (default: 2)"),
+        default=4,
+        help=_("maximum concurrent requests over all target languages (default: 4)"),
+    )
+    sp_tr.add_argument(
+        "--reasoning-effort",
+        choices=REASONING_EFFORTS,
+        default=DEFAULT_REASONING_EFFORT,
+        help=_("how deeply the model thinks; higher is slower and costs more (default: low)"),
     )
     sp_tr.add_argument(
         "--model",
@@ -1023,6 +1063,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv_list)
     _STATE.quiet = bool(getattr(args, "quiet", False))
     _STATE.verbose = bool(getattr(args, "verbose", False))
+    set_perf_logging(_STATE.verbose)
     # Re-apply in case parse defaults differ (should match peek).
     setup_i18n(getattr(args, "locale", None))
     if getattr(args, "jobs", 1) not in (1, None) and int(args.jobs) != 1:

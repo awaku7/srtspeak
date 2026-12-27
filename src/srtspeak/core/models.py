@@ -6,7 +6,11 @@ import math
 from dataclasses import dataclass
 from pathlib import Path
 
-from srtspeak.core.xai_responses import DEFAULT_GROK_MODEL
+from srtspeak.core.xai_responses import (
+    DEFAULT_GROK_MODEL,
+    DEFAULT_REASONING_EFFORT,
+    REASONING_EFFORTS,
+)
 
 
 @dataclass(frozen=True)
@@ -57,6 +61,12 @@ class BuildConfig:
             or not 0.7 <= float(self.tts_speed) <= 1.5
         ):
             raise ValueError("tts_speed must be between 0.7 and 1.5")
+        if self.max_speed is not None and not (
+            math.isfinite(self.max_speed) and self.max_speed >= 1.0
+        ):
+            raise ValueError("max_speed must be 1 or more")
+        if self.tail_pad_ms < 0:
+            raise ValueError("tail_pad_ms must be >= 0")
         if self.limit is not None and self.limit < 1:
             raise ValueError("limit must be >= 1")
         if self.target_lufs is not None and not -36.0 <= self.target_lufs <= -5.0:
@@ -74,8 +84,9 @@ class TranslateConfig:
     out_dir: Path
     work_dir: Path | None = None
     model: str = DEFAULT_GROK_MODEL
-    batch_size: int = 8
-    parallel_requests: int = 2  # max concurrent translation API calls
+    batch_size: int = 20
+    parallel_requests: int = 4  # max concurrent API calls over all targets
+    reasoning_effort: str = DEFAULT_REASONING_EFFORT
     glossary_path: Path | None = None
     length_mode: str = "hint"  # off|hint|enforce|report-only
     on_empty: str = "fail"  # fail|keep-source
@@ -98,6 +109,8 @@ class TranslateConfig:
             raise ValueError("heartbeat_s must be >= 0")
         if self.length_mode not in ("off", "hint", "enforce", "report-only"):
             raise ValueError(f"invalid length_mode: {self.length_mode}")
+        if self.reasoning_effort not in REASONING_EFFORTS:
+            raise ValueError(f"invalid reasoning_effort: {self.reasoning_effort}")
         if self.on_empty not in ("fail", "keep-source"):
             raise ValueError(f"invalid on_empty: {self.on_empty}")
         if self.limit is not None and self.limit < 1:

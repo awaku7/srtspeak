@@ -80,6 +80,7 @@ def main() -> int:
         load_speech_profiles,
     )
     from srtspeak.core.srt_translate import TranslateError, run_translate
+    from srtspeak.gui.settings import load_settings, save_settings
     from srtspeak.gui.srt_editor import SrtEditorDialog
     from srtspeak.gui.voice_preview import VoicePreviewButton
     from srtspeak.core.translate_glossary import (
@@ -92,7 +93,11 @@ def main() -> int:
     from srtspeak.core.util import resolve_out_dir, DEFAULT_OUT_ROOT, DEFAULT_WORK_DIR, DEFAULT_SRT_GEN_DIR
     from srtspeak.core.voice_preview import PreviewRequest
     from srtspeak.core.voices import DEFAULT_VOICE_ID, list_builtin_voices, voice_label
-    from srtspeak.core.xai_responses import DEFAULT_GROK_MODEL, request_responses_text
+    from srtspeak.core.xai_responses import (
+        DEFAULT_GROK_MODEL,
+        DEFAULT_REASONING_EFFORT,
+        request_responses_text,
+    )
     from srtspeak.i18n import _, setup_i18n
     from srtspeak.progress_i18n import format_gui_progress_label, localize_message, localize_stage
 
@@ -101,12 +106,7 @@ def main() -> int:
     _SETTINGS_FILE = Path("gui_settings.json")
 
     def _load_settings() -> dict:
-        try:
-            with open(_SETTINGS_FILE, encoding="utf-8") as f:
-                data = json.load(f)
-            return data if isinstance(data, dict) else {}
-        except (FileNotFoundError, json.JSONDecodeError):
-            return {}
+        return load_settings(_SETTINGS_FILE)
 
     class WavDropListWidget(QListWidget):
         files_dropped = Signal(list)
@@ -160,11 +160,7 @@ def main() -> int:
             super().keyPressEvent(event)
 
     def _save_settings(data: dict) -> None:
-        try:
-            with open(_SETTINGS_FILE, "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=2)
-        except OSError:
-            pass
+        save_settings(_SETTINGS_FILE, data)
 
     def _diag_log_dir() -> Path:
         """Fixed diagnostic log dir under out/work (not process cwd)."""
@@ -1180,16 +1176,31 @@ def main() -> int:
 
             self.tr_batch_spin = QSpinBox()
             self.tr_batch_spin.setRange(1, 50)
-            self.tr_batch_spin.setValue(8)
+            self.tr_batch_spin.setValue(20)
             form.addRow(_("Batch size"), self.tr_batch_spin)
 
             self.tr_parallel_spin = QSpinBox()
             self.tr_parallel_spin.setRange(1, 4)
-            self.tr_parallel_spin.setValue(2)
+            self.tr_parallel_spin.setValue(4)
             self.tr_parallel_spin.setToolTip(
-                _("Maximum concurrent translation API requests; 1 = serial")
+                _(
+                    "Maximum concurrent API requests over all target languages; "
+                    "1 = serial"
+                )
             )
             form.addRow("並列APIリクエスト数", self.tr_parallel_spin)
+
+            self.tr_effort_combo = QComboBox()
+            for effort, label in (
+                ("low", _("Low (fast, default)")),
+                ("medium", _("Medium")),
+                ("high", _("High (slow, costs more)")),
+            ):
+                self.tr_effort_combo.addItem(label, effort)
+            self.tr_effort_combo.setToolTip(
+                _("How deeply the model thinks before it translates")
+            )
+            form.addRow(_("Thinking depth"), self.tr_effort_combo)
 
             self.tr_dry_run_cb = QCheckBox(_("Dry-run (estimate only, no API request)"))
             form.addRow("", self.tr_dry_run_cb)
@@ -1335,6 +1346,11 @@ def main() -> int:
                 self.tr_batch_spin.setValue(int(s["tr_batch_size"]))
             if "tr_parallel_requests" in s:
                 self.tr_parallel_spin.setValue(int(s["tr_parallel_requests"]))
+            idx = self.tr_effort_combo.findData(
+                s.get("tr_reasoning_effort", DEFAULT_REASONING_EFFORT)
+            )
+            if idx >= 0:
+                self.tr_effort_combo.setCurrentIndex(idx)
             if "tr_dry_run" in s:
                 self.tr_dry_run_cb.setChecked(bool(s["tr_dry_run"]))
             if "tr_fail_fast" in s:
@@ -1385,6 +1401,7 @@ def main() -> int:
                 "tr_glossary": self.tr_glossary_edit.text().strip(),
                 "tr_length_mode": self.tr_length_combo.currentData() or "hint",
                 "tr_limit": self.tr_limit_spin.value(),
+                "tr_reasoning_effort": self.tr_effort_combo.currentData(),
                 "tr_batch_size": self.tr_batch_spin.value(),
                 "tr_parallel_requests": self.tr_parallel_spin.value(),
                 "tr_dry_run": self.tr_dry_run_cb.isChecked(),
@@ -1967,6 +1984,13 @@ def main() -> int:
                 )
                 return
             gloss = self.tr_glossary_edit.text().strip()
+            if gloss and not Path(gloss).is_file():
+                QMessageBox.critical(
+                    self,
+                    _("Error"),
+                    _("Glossary file not found:\n{path}").format(path=gloss),
+                )
+                return
             limit = self.tr_limit_spin.value() or None
             try:
                 cfg = TranslateConfig(
@@ -1977,6 +2001,7 @@ def main() -> int:
                     work_dir=DEFAULT_WORK_DIR,
                     batch_size=int(self.tr_batch_spin.value()),
                     parallel_requests=int(self.tr_parallel_spin.value()),
+                    reasoning_effort=str(self.tr_effort_combo.currentData()),
                     glossary_path=Path(gloss) if gloss else None,
                     length_mode=str(self.tr_length_combo.currentData() or "hint"),
                     limit=limit,
@@ -1986,6 +2011,7 @@ def main() -> int:
                     no_cache=self.tr_no_cache_cb.isChecked(),
                 )
                 cfg.validate()
+                load_glossary(cfg.glossary_path)
             except ValueError as exc:
                 QMessageBox.critical(self, _("Error"), str(exc))
                 return
@@ -2216,8 +2242,15 @@ def main() -> int:
                 _("OK: {ok}  Failed: {failed}  Skipped: {skipped}").format(
                     ok=ok, failed=failed, skipped=skipped
                 ),
-                "",
             ]
+            if report.get("elapsed_seconds") is not None:
+                lines.append(
+                    _("Time: {seconds}s  API requests: {requests}").format(
+                        seconds=report["elapsed_seconds"],
+                        requests=summary.get("api_calls", 0),
+                    )
+                )
+            lines.append("")
             targets = report.get("targets") or {}
             if isinstance(targets, dict):
                 for tgt, info in targets.items():
@@ -2226,6 +2259,14 @@ def main() -> int:
                     if info.get("ok"):
                         path = info.get("path") or _("(dry-run)")
                         lines.append(f"✓ {tgt}: {path}")
+                        ratio = info.get("speech_length_ratio")
+                        if ratio is not None:
+                            lines.append(
+                                "  "
+                                + _(
+                                    "Spoken length: about {ratio}x the source (estimate)"
+                                ).format(ratio=ratio)
+                            )
                         for w in info.get("warnings") or []:
                             lines.append(f"  ! {w}")
                     else:

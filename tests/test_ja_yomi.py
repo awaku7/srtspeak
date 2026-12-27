@@ -35,7 +35,7 @@ def test_ja_yomi_uses_responses_structured_output() -> None:
     assert request.call_args.kwargs["model"] == "grok-4.7"
     assert request.call_args.kwargs["schema_name"] == "hiragana_cues"
     assert request.call_args.kwargs["strict"] is True
-    assert request.call_args.kwargs["max_output_tokens"] == 8000
+    assert request.call_args.kwargs["max_output_tokens"] == 16000
 
 
 def test_ja_yomi_rejects_non_object_json_response() -> None:

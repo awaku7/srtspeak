@@ -38,7 +38,7 @@ def test_default_chat_fn_uses_responses_json_schema() -> None:
     assert request.call_args.kwargs["model"] == "grok-4.7"
     assert request.call_args.kwargs["schema_name"] == "translated_cues"
     assert request.call_args.kwargs["strict"] is True
-    assert request.call_args.kwargs["max_output_tokens"] == 8000
+    assert request.call_args.kwargs["max_output_tokens"] == 32000
 
 
 def _cues() -> list[Cue]:
@@ -151,8 +151,8 @@ def test_run_translate_multi_target_mock_chat(tmp_path: Path) -> None:
 
 
 
-def test_run_translate_cache_seeds_from_output_srt(tmp_path: Path) -> None:
-    """Existing out SRT with matching structure seeds cache → zero API."""
+def test_run_translate_does_not_trust_an_output_without_cache(tmp_path: Path) -> None:
+    """The output may belong to an older source text with the same timing."""
     src_cues = _cues()
     srt_path = tmp_path / "src.srt"
     srt_path.write_text(format_srt(src_cues), encoding="utf-8")
@@ -191,9 +191,9 @@ def test_run_translate_cache_seeds_from_output_srt(tmp_path: Path) -> None:
     report = run_translate(
         cfg, api_key="k", progress_cb=lambda _e: None, chat_fn=fake_chat
     )
-    assert calls["n"] == 0
-    assert report["targets"]["en"]["cache_hits"] == 3
-    assert report["targets"]["en"]["api_cues"] == 0
+    assert calls["n"] == 1
+    assert report["targets"]["en"]["cache_hits"] == 0
+    assert "T1" in (en_dir / "src_en.srt").read_text(encoding="utf-8")
 
 
 def test_run_translate_cache_by_out_name_file(tmp_path: Path) -> None:

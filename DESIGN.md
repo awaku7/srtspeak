@@ -200,7 +200,9 @@ GUI は **BCP-47 を1つ選ぶ** UI。内部 `lang` は `internal_lang_from_code
 | `out_dir` | 必須 | 出力ルート（CLI 既定 `out/srt_gen`） |
 | `work_dir` | `None`→`out/work` | 作業ルート。実体 `out/work/translate/by_out/`（出力ファイル名キー） |
 | `model` | `grok-4.7` | Responses API モデル |
-| `batch_size` | `8` | Responses API 1 リクエストのキュー数 |
+| `batch_size` | `20` | Responses API 1 リクエストのキュー数 |
+| `parallel_requests` | `4` | 同時リクエスト数の上限（全ターゲット合計） |
+| `reasoning_effort` | `low` | `low` \| `medium` \| `high` |
 | `glossary_path` | `None` | 用語集 JSON |
 | `length_mode` | `hint` | `off` \| `hint` \| `enforce` \| `report-only` |
 | `on_empty` | `fail` | `fail` \| `keep-source` |
@@ -224,8 +226,8 @@ GUI は **BCP-47 を1つ選ぶ** UI。内部 `lang` は `internal_lang_from_code
 |------|------|
 | 条件 | `ja_yomi=True` かつ `lang=="ja"` かつ API キーあり |
 | 手段 | Grok 4.7 Responses REST `POST /v1/responses`、structured JSON、`store: false` |
-| 単位 | 漢字を含む cue のみ。バッチサイズ 5 |
-| キャッシュ | `out/work/{lang}/ja_yomi_cache.json`（SRT テキストハッシュまたは Responses モデル ID 変更で無効化） |
+| 単位 | 漢字を含む cue のみ。バッチサイズ 10 |
+| キャッシュ | `out/work/{lang}/ja_yomi_cache.json`（本文 → よみ。Responses モデル ID 変更で無効化。旧形式は SRT が同一なら引き継ぐ） |
 | ログ | `out/work/{lang}/srtspeak_ja_yomi.log`（任意） |
 | CLI | `--ja-yomi` / `--no-ja-yomi`（既定オン） |
 | GUI | チェックボックス（既定オン、`gui_settings.json` に保存可） |
@@ -495,7 +497,9 @@ srtspeak [--locale en|ja] [--verbose|--quiet] <command>
 | `--glossary` | なし | |
 | `--length-mode` | `hint` | off\|hint\|enforce\|report-only |
 | `--on-empty` | `fail` | fail\|keep-source |
-| `--batch-size` | `8` | |
+| `--batch-size` | `20` | |
+| `--parallel-requests` | `4` | 全ターゲット合計 |
+| `--reasoning-effort` | `low` | low\|medium\|high |
 | `--model` | `grok-4.7` | |
 | `--limit` | 全件 | |
 | `--dry-run` | off | |
@@ -611,9 +615,9 @@ optional extras（`pyproject.toml`）:
 1. validate TranslateConfig
 2. parse SRT → apply limit
 3. load glossary（任意）
-4. for each target:
-   a. resolve out_path / out_name
-   b. load by_out cache + 既存 out SRT シード（no_cache なら読込・シード無視）
+4. ターゲットごとに並行（fail_fast は直列。リクエスト数の上限は全体で共有）:
+   a. resolve out_path / out_name（別の SRT の翻訳があれば別名）
+   b. load by_out cache（no_cache なら読込しない。既存の出力 SRT からは補わない）
    c. pending を batch_size で Chat（structured JSON）
    d. merge + structure lock → by_out 保存
    e. length_mode=enforce なら compress pass（同一 index 上書き）
