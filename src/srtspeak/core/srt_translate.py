@@ -217,7 +217,7 @@ def quality_warnings(
         at = (a.text or "").strip()
         if not bt:
             empty_idx.append(a.index)
-        elif bt == at:
+        elif bt == at and without_tags(at):  # [laugh] alone stays as it is
             identical_idx.append(a.index)
     n = max(len(src), 1)
     if empty_idx:

@@ -109,3 +109,10 @@ def test_words_replaced_by_a_tag_are_not_a_translation(tmp_path, mode: str) -> N
         "[laugh]",
     ]
     assert answers == []
+
+
+def test_cues_with_only_a_tag_are_not_reported_as_untranslated() -> None:
+    cues = [Cue(i, i * 1000, i * 1000 + 900, "[laugh]") for i in range(1, 5)]
+    assert srt_translate.quality_warnings(cues, cues) == []
+    words = [Cue(c.index, c.start_ms, c.end_ms, "Hello") for c in cues]
+    assert len(srt_translate.quality_warnings(words, words)) == 1
