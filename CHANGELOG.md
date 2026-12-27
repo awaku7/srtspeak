@@ -4,6 +4,9 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+### Changed
+- Show each voice's gender in the GUI voice list, and add the gender of the 10 voices that had none so the gender filter and `voices --voice-filter` find them.
+
 ### Fixed
 - Stop sending parallel TTS / Japanese-reading requests after cancellation or an error, and cache results already received so a rerun does not pay for them again.
 - Place narration correctly when mixing into a mono `--base-wav` (it could start late and play at half speed).

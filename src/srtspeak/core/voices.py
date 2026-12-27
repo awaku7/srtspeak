@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from srtspeak.i18n import _
+
 
 def N_(message: str) -> str:
     """Mark message for gettext extraction (no runtime translation)."""
@@ -18,6 +20,8 @@ class VoiceOption:
     tags: tuple[str, ...] = ()
 
 
+# Genders follow xAI's own listing, as reproduced at
+# https://signalwire.com/docs/platform/voice/tts/grok (checked 2026-12-27).
 BUILTIN_VOICES: list[VoiceOption] = [
     VoiceOption("leo", "Leo", N_("Authoritative and strong"), ("male", "narration")),
     VoiceOption("rex", "Rex", N_("Confident and clear"), ("male", "clear")),
@@ -52,68 +56,83 @@ BUILTIN_VOICES: list[VoiceOption] = [
         "altair",
         "Altair",
         N_("Elegant, refined, and effortlessly premium"),
-        ("advertising", "narration"),
+        ("male", "advertising", "narration"),
     ),
     VoiceOption(
         "zenith",
         "Zenith",
         N_("Sharp, focused, and driven"),
-        ("sales", "advertising"),
+        ("male", "sales", "advertising"),
     ),
     VoiceOption(
         "helios",
         "Helios",
         N_("Upbeat, energetic, and endlessly versatile"),
-        ("assistant", "wellness"),
+        ("male", "assistant", "wellness"),
     ),
     VoiceOption(
         "cosmo",
         "Cosmo",
         N_("Bright, curious, and easy to follow"),
-        ("education", "podcast"),
+        ("male", "education", "podcast"),
     ),
     VoiceOption(
         "celeste",
         "Celeste",
         N_("Compassionate, confident, and reassuring"),
-        ("support", "assistant"),
+        ("female", "support", "assistant"),
     ),
     VoiceOption(
         "ursa",
         "Ursa",
         N_("Friendly, warm, and steadfast"),
-        ("assistant", "podcast"),
+        ("female", "assistant", "podcast"),
     ),
     VoiceOption(
         "sirius",
         "Sirius",
         N_("Quick-witted, clever, and playful"),
-        ("commentary", "characters"),
+        ("male", "commentary", "characters"),
     ),
     VoiceOption(
         "lumen",
         "Lumen",
         N_("Warm, articulate, and engaging"),
-        ("education", "advertising"),
+        ("male", "education", "advertising"),
     ),
-    # xAI docs describe tone and use case but don't specify gender.
     VoiceOption(
         "aurora",
         "Aurora",
         N_("Serene, steady, and radiant"),
-        ("support", "assistant"),
+        ("female", "support", "assistant"),
     ),
     VoiceOption(
         "liora",
         "Liora",
         N_("Calm, grounded, and luminous"),
-        ("wellness", "assistant"),
+        ("female", "wellness", "assistant"),
     ),
 ]
 
 DEFAULT_VOICE_ID = "leo"
 
 _BUILTIN_IDS = frozenset(v.voice_id for v in BUILTIN_VOICES)
+
+
+def voice_gender(voice: VoiceOption) -> str | None:
+    """Return ``male`` / ``female`` when known, otherwise None."""
+    return next((tag for tag in voice.tags if tag in {"male", "female"}), None)
+
+
+def voice_label(voice: VoiceOption) -> str:
+    """Localized picker label, e.g. ``leo (Male) — Authoritative and strong``."""
+    gender = voice_gender(voice)
+    label = voice.voice_id
+    if gender is not None:
+        label += f" ({_('Male') if gender == 'male' else _('Female')})"
+    if voice.description:
+        label += f" — {_(voice.description)}"
+    return label
 
 
 def list_builtin_voices(gender: str | None = None) -> list[VoiceOption]:

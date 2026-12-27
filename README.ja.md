@@ -502,7 +502,7 @@ srtspeak gui
 - トラック長: 最終キュー end + `tail_pad_ms`。`--base-wav` 時は base の長さ
 - 音声（base 無し）: mono s16le 48 kHz WAV。base 有り時は base の rate/ch を維持
 - 料金目安（dry-run）: $15 / 1M chars（TTS 文字。Chat よみ分は含まない）
-- ボイス: xAI公式カタログの声質・用途を表示（未記載の性別は推測しない）。既定 `leo`
+- ボイス: xAI公式カタログの声質・用途と性別を表示（一覧にない声の性別は推測しない）。既定 `leo`
 - `--no-cache`: TTS/ja_yomi キャッシュ読みをスキップ。成功後は書き込む
 
 ### 翻訳

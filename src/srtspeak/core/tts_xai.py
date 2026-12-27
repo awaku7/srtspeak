@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from srtspeak.core.http_retry import TRANSPORT_ERRORS, send_with_retry
-from srtspeak.core.voices import VoiceOption, normalize_voice_id
+from srtspeak.core.voices import VoiceOption, normalize_voice_id, voice_gender
 
 API_BASE = "https://api.x.ai/v1"
 TTS_URL = f"{API_BASE}/tts"
@@ -256,10 +256,14 @@ def merge_voice_catalog(
             name = voice.name
             if name.casefold() == voice.voice_id.casefold():
                 name = previous.name
+            tags = voice.tags or previous.tags
+            gender = voice_gender(previous)
+            if gender is not None and voice_gender(voice) is None and voice.tags:
+                tags = (gender, *tags)
             by_id[voice.voice_id] = VoiceOption(
                 voice_id=voice.voice_id,
                 name=name,
                 description=voice.description or previous.description,
-                tags=voice.tags or previous.tags,
+                tags=tags,
             )
     return sorted(by_id.values(), key=lambda v: v.voice_id)
