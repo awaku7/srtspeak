@@ -258,7 +258,8 @@ out/{lang}/
   {output_stem}_{source_id}_{lang}.mp3 # --also-mp3 時
   *_first{N}.wav             # --limit で一部だけ処理した結果
   *_partial.wav              # 途中で中止したときの音声
-  report_{source_token}.json # 入力SRTごとのレポート
+  report_{source_token}.json # 入力SRTごとのレポート（完成した音声）
+  report_{source_token}_*.json # _dry_run / _first{N} / _partial のレポート
   report.json            # 最新実行の互換レポート
 out/work/{lang}/
   raw/{source_token}/

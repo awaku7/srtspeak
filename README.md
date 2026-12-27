@@ -258,7 +258,8 @@ out/{lang}/
   {output_stem}_{source_id}_{lang}.mp3 # if --also-mp3
   *_first{N}.wav             # result of --limit
   *_partial.wav              # audio of a cancelled build
-  report_{source_token}.json # report for this input SRT
+  report_{source_token}.json # report for this input SRT (complete audio)
+  report_{source_token}_*.json # reports of _dry_run / _first{N} / _partial
   report.json            # latest-run compatibility report
 out/work/{lang}/
   raw/{source_token}/

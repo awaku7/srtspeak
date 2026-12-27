@@ -33,7 +33,7 @@ from srtspeak.core.speech_profiles import (
     save_srt_with_profiles,
     speech_profile_path,
 )
-from srtspeak.core.speech_tags import strip_tags
+from srtspeak.core.speech_tags import has_removable_tags, strip_tags
 from srtspeak.core.srt_parser import (
     Cue,
     SrtParseError,
@@ -610,7 +610,8 @@ class SrtEditorDialog(QDialog):
         for row, data in enumerate(self._rows):
             start_ms = self._time_ms(row, "start")
             end_ms = self._time_ms(row, "end")
-            text = str(data["text"]).strip()
+            # Formatting is removed when an SRT is opened; do the same when saving.
+            text = strip_tags(str(data["text"]), keep_speech_tags=True).strip()
             if end_ms <= start_ms:
                 raise CueInputError(row, _("the end time must be after the start time."))
             if start_ms < previous_start:
@@ -679,7 +680,9 @@ class SrtEditorDialog(QDialog):
                     "longer be copied to translated SRTs that keep the old numbers."
                 )
             )
-        if self._formatting_dropped:
+        if self._formatting_dropped or any(
+            has_removable_tags(str(data["text"])) for data in self._rows
+        ):
             notes.append(
                 _(
                     "Formatting tags such as <i> and positions written after the "
@@ -724,6 +727,9 @@ class SrtEditorDialog(QDialog):
         self._profiles_unsaved = False
         for row, data in enumerate(self._rows):
             data["index"] = row + 1
+            data["text"] = cues[row].text
+        if self._active_row is not None:
+            self._load_fields(self._active_row)
         self._saved_rows = self._snapshot()
         self._refresh_title()
         self.status_label.setText(_("Saved: {path}").format(path=target))

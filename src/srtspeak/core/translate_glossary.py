@@ -19,6 +19,7 @@ from srtspeak.core.xai_responses import (
     ResponsesAPIError,
     request_responses_text,
 )
+from srtspeak.i18n import _
 
 ProgressCb = Callable[[ProgressEvent], None]
 
@@ -93,7 +94,7 @@ def load_glossary(path: Path | None) -> dict[str, Any]:
     if path is None:
         return {}
     if not path.is_file():
-        raise GlossaryError(f"glossary file not found: {path}")
+        raise GlossaryError(_("glossary file not found: {path}").format(path=path))
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as exc:

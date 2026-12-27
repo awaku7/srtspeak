@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import getpass
 import os
 import signal
 import sys
@@ -94,6 +95,22 @@ def _install_sigint() -> None:
         signal.signal(signal.SIGINT, _handler)
     except Exception:
         pass
+
+
+def _resolve_api_key() -> str | None:
+    """Find the API key, asking for it when it is not set."""
+
+    def ask() -> str:
+        # The usual handler only sets a flag, which cannot stop the input.
+        previous = signal.signal(signal.SIGINT, signal.default_int_handler)
+        try:
+            return getpass.getpass("XAI_API_KEY: ")
+        except EOFError:
+            return ""  # no terminal to ask on
+        finally:
+            signal.signal(signal.SIGINT, previous)
+
+    return resolve_api_key(prompt=True, prompt_fn=ask)
 
 
 def _parse_voice_map(values: list[str] | None) -> dict[str, str] | str | None:
@@ -289,7 +306,11 @@ def _build_one(
         base_wav=Path(args.base_wav) if getattr(args, "base_wav", None) else None,
         no_cache=bool(getattr(args, "no_cache", False)),
     )
-    cfg.validate()
+    try:
+        cfg.validate()
+    except ValueError as exc:
+        print(_("error: {exc}").format(exc=exc), file=sys.stderr)
+        raise SystemExit(2) from None
     # validate voice against builtin when dry-run or no live list
     try:
         validate_voice_id(voice_id, known_ids=builtin_voice_ids())
@@ -360,7 +381,7 @@ def cmd_build(args: argparse.Namespace) -> int:
 
     api_key = None
     if not args.dry_run:
-        api_key = resolve_api_key(prompt=True)
+        api_key = _resolve_api_key()
         if not api_key:
             print(_("XAI_API_KEY is not set"), file=sys.stderr)
             return 2
@@ -425,7 +446,7 @@ def cmd_build_all(args: argparse.Namespace) -> int:
 
     api_key = None
     if not args.dry_run:
-        api_key = resolve_api_key(prompt=True)
+        api_key = _resolve_api_key()
         if not api_key:
             print(_("XAI_API_KEY is not set"), file=sys.stderr)
             return 2
@@ -548,7 +569,7 @@ def cmd_translate(args: argparse.Namespace) -> int:
 
     api_key = ""
     if not cfg.dry_run:
-        resolved = resolve_api_key(prompt=True)
+        resolved = _resolve_api_key()
         if not resolved:
             print(_("XAI_API_KEY is not set"), file=sys.stderr)
             return 2
@@ -680,7 +701,7 @@ def cmd_glossary_suggest(args: argparse.Namespace) -> int:
         return 2
 
     out_path = Path(args.out) if args.out else Path("glossary.json")
-    api_key = resolve_api_key(prompt=True)
+    api_key = _resolve_api_key()
     if not api_key:
         print(_("XAI_API_KEY is not set"), file=sys.stderr)
         return 2

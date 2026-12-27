@@ -55,6 +55,7 @@ def main() -> int:
     from srtspeak.core.pipeline import (
         BuildService,
         measure_loudness,
+        loudness_notice,
         normalize_loudness_file,
     )
     from srtspeak.core.progress import ProgressEvent
@@ -162,6 +163,15 @@ def main() -> int:
 
     def _save_settings(data: dict) -> None:
         save_settings(_SETTINGS_FILE, data)
+
+    def _status_text(status: str) -> str:
+        return {
+            "ok": _("succeeded"),
+            "ok_with_warnings": _("succeeded, with warnings"),
+            "partial": _("partly failed"),
+            "error": _("failed"),
+            "cancelled": _("cancelled"),
+        }.get(status, status)
 
     def _diag_log_dir() -> Path:
         """Fixed diagnostic log dir under out/work (not process cwd)."""
@@ -1052,6 +1062,7 @@ def main() -> int:
                     measured_text = _("not measured") if measured is None else f"{measured:.1f} LUFS"
                     item.setText(
                         f"{Path(source).name} → {Path(output).name} — {measured_text}"
+                        + (" ⚠" if loudness_notice(stats) else "")
                     )
 
         def _format_volume_summary(self, report: object) -> tuple[str, str, str]:
@@ -1080,6 +1091,11 @@ def main() -> int:
             for result in results:
                 if isinstance(result, dict) and result.get("error"):
                     details.append(f"\n{Path(str(result.get('path', ''))).name}: {result['error']}")
+                elif isinstance(result, dict) and action == "normalize":
+                    notice = loudness_notice(result.get("stats") or {})
+                    if notice:
+                        name = Path(str(result.get("path", ""))).name
+                        details.append(f"\n⚠ {name}: {notice}")
             return title, label, "\n".join(details)
 
         # ----- Translate tab -----
@@ -2215,10 +2231,20 @@ def main() -> int:
                 )
                 return title, label, "\n\n".join([body, *notices])
 
-            title = _("Done")
-            label = _("Finished: {status}").format(status=status)
+            if status == "cancelled":
+                title = _("Cancelled")
+                label = _("Cancelled")
+                headline = _("The build was cancelled.")
+                if track_path:
+                    headline += "\n" + _("The audio so far was saved separately.")
+            else:
+                title = _("Done")
+                label = _("Finished: {status}").format(status=_status_text(status))
+                headline = _("Build finished.\nStatus: {status}").format(
+                    status=_status_text(status)
+                )
             body_lines = [
-                _("Build finished.\nStatus: {status}").format(status=status),
+                headline,
                 "",
                 _("Language: {lang} ({language_code})").format(
                     lang=lang, language_code=language_code
@@ -2256,9 +2282,13 @@ def main() -> int:
             title = _("Translate result")
             label = _(
                 "Translate: {status}  ok={ok} failed={failed} skipped={skipped}"
-            ).format(status=status, ok=ok, failed=failed, skipped=skipped)
+            ).format(
+                status=_status_text(status), ok=ok, failed=failed, skipped=skipped
+            )
             lines = [
-                _("Translate finished.\nStatus: {status}").format(status=status),
+                _("Translate finished.\nStatus: {status}").format(
+                    status=_status_text(status)
+                ),
                 "",
                 _("Source: {lang}").format(lang=report.get("source_lang", "?")),
                 _("Cues: {count}").format(count=report.get("cue_count", "?")),
@@ -2340,7 +2370,12 @@ def main() -> int:
                 else:
                     title, _label, body = self._format_build_summary(payload)
                 box = QMessageBox(self)
-                box.setIcon(QMessageBox.Icon.Information)
+                status = payload.get("status") if isinstance(payload, dict) else None
+                box.setIcon(
+                    QMessageBox.Icon.Warning
+                    if status in ("cancelled", "partial", "error")
+                    else QMessageBox.Icon.Information
+                )
                 box.setWindowTitle(title)
                 box.setText(body)
                 box.setStandardButtons(QMessageBox.StandardButton.Ok)
@@ -2408,7 +2443,10 @@ def main() -> int:
                     _t, label, _b = self._format_translate_summary(payload)
                 else:
                     _t, label, _b = self._format_build_summary(payload)
-                self.bar.setValue(1000)
+                if not (
+                    isinstance(payload, dict) and payload.get("status") == "cancelled"
+                ):
+                    self.bar.setValue(1000)
                 self.label.setText(label)
                 QTimer.singleShot(
                     0, lambda k=kind, p=payload: self._show_pending_dialog(k, p)

@@ -177,8 +177,8 @@ def convert_cues_batch(cues, api_key):
     index_map = {}
     for entry in cues_out:
         idx = entry.get("index")
-        txt = entry.get("text", "")
-        if idx is not None:
+        txt = entry.get("text")
+        if idx is not None and isinstance(txt, str):
             index_map[idx] = txt.strip()
 
     out = []

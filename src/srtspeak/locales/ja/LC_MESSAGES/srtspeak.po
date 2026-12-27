@@ -1987,3 +1987,51 @@ msgstr "測定済み {name}"
 
 msgid "adjusted {name}"
 msgstr "調整済み {name}"
+
+msgid "request {batch}/{total} (cue {indexes}) failed: {detail}"
+msgstr "リクエスト {batch}/{total}（字幕 {indexes}）が失敗しました: {detail}"
+
+msgid "the API returned no result"
+msgstr "APIから結果が返りませんでした"
+
+msgid "the response has {got} cues instead of {expected}"
+msgstr "応答の字幕が{expected}件ではなく{got}件でした"
+
+msgid "the response lacks cue {indexes}"
+msgstr "応答に字幕 {indexes} がありません"
+
+msgid "the translation of cue {indexes} is empty"
+msgstr "字幕 {indexes} の訳が空です"
+
+msgid "{count} of {total} cues are the same as the source (cue {indexes})"
+msgstr "{total}件のうち{count}件の訳が、元の文と同じです（字幕 {indexes}）"
+
+msgid "{count} of {total} cues are too long for their display time (cue {indexes})"
+msgstr "{total}件のうち{count}件の訳が、表示時間に対して長すぎます（字幕 {indexes}）"
+
+msgid "{taken} is the translation of another SRT, so this one was saved as {name}"
+msgstr "{taken} は別のSRTの翻訳なので、{name} として保存しました"
+
+msgid "glossary file not found: {path}"
+msgstr "用語集ファイルが見つかりません: {path}"
+
+msgid "The loudness is {actual:.1f} LUFS instead of {target:g} LUFS. The audio has loud peaks that would be distorted."
+msgstr "音量は目標の{target:g} LUFSではなく、{actual:.1f} LUFSになりました。それ以上大きくすると、音の大きな部分が割れるためです。"
+
+msgid "The build was cancelled."
+msgstr "音声の作成を中止しました。"
+
+msgid "The audio so far was saved separately."
+msgstr "途中までの音声は、別の名前で保存しました。"
+
+msgid "succeeded"
+msgstr "成功"
+
+msgid "succeeded, with warnings"
+msgstr "成功（注意あり）"
+
+msgid "partly failed"
+msgstr "一部失敗"
+
+msgid "failed"
+msgstr "失敗"

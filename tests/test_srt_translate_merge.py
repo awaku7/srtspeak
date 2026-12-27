@@ -476,7 +476,7 @@ def test_quality_warnings_identical_and_empty() -> None:
         Cue(3, 2500, 4000, "今日はいい天気"),
     ]
     warns = quality_warnings(src, out, identical_ratio_warn=0.5)
-    assert any("identical" in w for w in warns)
+    assert any("same as the source" in w for w in warns)
 
     out_empty = [
         Cue(1, 0, 1000, "Hello"),
@@ -539,8 +539,8 @@ def test_run_translate_batch_error_detail(tmp_path: Path) -> None:
     )
     assert result["targets"]["en"]["ok"] is False
     err = result["targets"]["en"]["errors"][0]
-    assert "batch" in err
-    assert "expected_indexes" in err
+    assert "request 1/1 (cue 1, 2, 3)" in err
+    assert "1 cues instead of 3" in err
     assert result["targets"]["en"]["error_detail"]["kind"] == "batch_failure"
 
 
@@ -758,7 +758,7 @@ def test_length_mode_reports_cues_that_stay_too_long(
         chat_fn=chat,
     )
     warnings = report["targets"]["en"]["warnings"]
-    assert any("too long" in w and "1/2 cues (index [2])" in w for w in warnings) is warned
+    assert any("too long" in w and "1 of 2 cues" in w and "(cue 2)" in w for w in warnings) is warned
     assert len(requests) == calls
     if mode == "report-only":
         assert "max_chars" not in requests[0][0]
