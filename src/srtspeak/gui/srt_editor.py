@@ -6,7 +6,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from PySide6.QtGui import QTextCursor
+from PySide6.QtGui import QAction, QTextCursor
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
@@ -210,12 +211,16 @@ class SrtEditorDialog(QDialog):
         self.tts_text_edit.setMinimumHeight(100)
         form.addRow(_("TTS text (optional)"), self.tts_text_edit)
 
-        self.tag_combo = QComboBox()
-        self.tag_combo.addItem(_("Insert a pause or sound into the TTS text…"), "")
+        # A menu, not a combo box: the mouse wheel or an arrow key must not insert.
+        self.tag_button = QPushButton(_("Insert a pause or sound into the TTS text…"))
+        self.tag_button.setAutoDefault(False)
+        self.tag_menu = QMenu(self.tag_button)
         for label, tag in INLINE_TAG_OPTIONS:
-            self.tag_combo.addItem(f"{_(label)} [{tag}]", tag)
-        self.tag_combo.activated.connect(self._insert_tag)
-        form.addRow("", self.tag_combo)
+            action = self.tag_menu.addAction(f"{_(label)} [{tag}]")
+            action.setData(tag)
+        self.tag_menu.triggered.connect(self._insert_tag)
+        self.tag_button.setMenu(self.tag_menu)
+        form.addRow("", self.tag_button)
 
         self.style_combo = self._create_style_combo()
         form.addRow(_("Delivery style"), self.style_combo)
@@ -343,7 +348,7 @@ class SrtEditorDialog(QDialog):
             self.end_edit,
             self.caption_edit,
             self.tts_text_edit,
-            self.tag_combo,
+            self.tag_button,
             self.style_combo,
             self.voice_combo,
             self.speed_override,
@@ -530,16 +535,12 @@ class SrtEditorDialog(QDialog):
             _("Changed {n} cues.").format(n=len(selected_rows))
         )
 
-    def _insert_tag(self, choice: int) -> None:
-        tag = str(self.tag_combo.itemData(choice) or "")
-        self.tag_combo.setCurrentIndex(0)
-        if not tag:
-            return
+    def _insert_tag(self, action: QAction) -> None:
         if not self.tts_text_edit.toPlainText().strip():
             # TTS text replaces the subtitle, so a tag alone would silence the cue.
             self.tts_text_edit.setPlainText(self.caption_edit.toPlainText().strip())
             self.tts_text_edit.moveCursor(QTextCursor.MoveOperation.End)
-        self.tts_text_edit.insertPlainText(f"[{tag}]")
+        self.tts_text_edit.insertPlainText(f"[{action.data()}]")
         self.tts_text_edit.setFocus()
 
     def _add_cue(self) -> None:

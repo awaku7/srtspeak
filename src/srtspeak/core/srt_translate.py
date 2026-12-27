@@ -135,6 +135,8 @@ def _read_response(
     """Return the translations by cue index, and why they cannot be used."""
     entries = result.get("cues") if isinstance(result, dict) else None
     entries = entries if isinstance(entries, list) else []
+    # A cue whose words became nothing but [sigh] has lost its translation.
+    spoken = {cue.index for cue in batch if without_tags(cue.text)}
     texts: dict[int, str] = {}
     for entry in entries:
         if not isinstance(entry, dict):
@@ -143,7 +145,8 @@ def _read_response(
             index = int(entry["index"])
         except (KeyError, TypeError, ValueError):
             continue
-        texts[index] = _clean_translation(entry.get("text"))
+        text = _clean_translation(entry.get("text"))
+        texts[index] = "" if index in spoken and not without_tags(text) else text
     if len(entries) != len(batch):
         return texts, _("the response has {got} cues instead of {expected}").format(
             got=len(entries), expected=len(batch)
@@ -1007,7 +1010,7 @@ def _translate_one_target(
             api_seconds += comp_elapsed
             for entry in comp.get("cues") or []:
                 shorter = _clean_translation(entry.get("text"))
-                if entry.get("index") in indexes and shorter:
+                if entry.get("index") in indexes and without_tags(shorter):
                     index_map[entry["index"]] = shorter
 
         for cue in batch:

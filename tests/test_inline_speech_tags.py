@@ -75,3 +75,37 @@ def test_tags_do_not_count_against_the_translation_length(tmp_path) -> None:
     )
     assert calls == [[1, 2]]  # nothing was sent again to be shortened
     assert report["targets"]["fr"]["warnings"] == []
+
+
+@pytest.mark.parametrize("mode", ["hint", "enforce"])
+def test_words_replaced_by_a_tag_are_not_a_translation(tmp_path, mode: str) -> None:
+    source = tmp_path / "a.srt"
+    source.write_text(
+        format_srt([Cue(1, 0, 1000, "Hello"), Cue(2, 1000, 2000, "[laugh]")]),
+        encoding="utf-8",
+    )
+    # In "enforce" the first answer is too long and is sent back to be shortened.
+    answers = ["[sigh]", "Bonjour"] if mode == "hint" else ["Bonjour " * 9, "[sigh]"]
+    good = "Bonjour" if mode == "hint" else ("Bonjour " * 9).strip()
+
+    def chat(items, **_kwargs):
+        texts = {1: answers.pop(0), 2: "[laugh]"}
+        return {"cues": [{"index": i["index"], "text": texts[i["index"]]} for i in items]}
+
+    config = srt_translate.TranslateConfig(
+        srt_path=source,
+        source_lang="en",
+        targets=["fr"],
+        out_dir=tmp_path / "out",
+        work_dir=tmp_path / "work",
+        length_mode=mode,
+    )
+    srt_translate.run_translate(
+        config, api_key="k", progress_cb=lambda _e: None, chat_fn=chat
+    )
+    (written,) = (tmp_path / "out").rglob("*.srt")
+    assert [c.text for c in parse_srt(written.read_text(encoding="utf-8"))] == [
+        good,
+        "[laugh]",
+    ]
+    assert answers == []
