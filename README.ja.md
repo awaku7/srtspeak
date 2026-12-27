@@ -81,6 +81,16 @@ srtspeak dry-run --srt GRAN_TENKU_japan.srt --lang ja
 python -m srtspeak gui
 ```
 
+### 画面が開かないとき（Windows）
+
+`DLL load failed while importing QtCore` と出るときは、PySide6 を入れ直す。古い PySide6 から 6.12 以降へ更新したあとに起きることがある。
+
+```bat
+python -m pip install --force-reinstall PySide6
+```
+
+開いている srtspeak は、先にすべて閉じる。
+
 ## ffmpeg が無いとき
 
 解決順（`core/ffmpeg_resolve.py`）:

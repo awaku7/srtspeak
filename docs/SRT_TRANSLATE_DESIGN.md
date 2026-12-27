@@ -104,6 +104,7 @@ srtspeak translate --srt src.srt --source-lang ja --to en,pt-BR,es --out out/srt
 | 実行順 | ターゲットを並行して翻訳する（`fail_fast` のときは直列）。同時リクエスト数は全ターゲット合計で `parallel_requests`（既定 4）まで |
 | キャッシュ | **出力 SRT ファイル名キー** `out/work/translate/by_out/{tgt}__{out_name}.json`。言語間で共有しない。別の SRT が使っている出力名は上書きせず、識別子付きの名前にする |
 | 成果物 | `{out}/{tgt}/…srt` を言語ごとに独立書き出し。1 言語成功分は残す |
+| 手直しの保護 | 前回アプリが書いたままの訳文だけを置き換える（`….written.json` のハッシュで判定。記録のない旧版の訳文は、キャッシュと時刻から再現した内容と完全に一致したときだけ）。手直しか `.srtspeak.json` のある訳文は残し、`{source_stem}_new_{lang}.srt` に書いて警告する |
 | 失敗ポリシー | 既定 **continue**: 1 tgt 失敗 → report に error、他 tgt 続行、終了コードは部分失敗（例: 1）。`--fail-fast` で即中断 |
 | progress | 分母 = 全 tgt の対象キュー合計。`lang=` に現在 tgt。message 例: `en batch 3/12 (target 1/4)` |
 | glossary | ファイル 1 つを全 tgt で共有。エントリに言語キーがあればその tgt 用訳を優先 |
@@ -220,6 +221,7 @@ merge 後に件数・index 集合・各 ms をソースと突合。不一致は�
 4. 字幕向け短さ。口語・ナレーショントーンをソースに合わせる
 5. 数字・単位の扱い規則（そのまま / ローカライズ）を指定
 6. （length-aware 時）各キューの `max_chars` を超えない。意味を落とさず圧縮
+7. `[pause]` や `[sigh]` などの音声タグは、訳さず対応する位置に残す。文字数には数えない。訳がタグだけになったら空の訳として扱い、やり直す
 
 **コンテキスト窓（バッチ）:**
 
@@ -242,8 +244,8 @@ do_not_translate:
   - "GRAN_TENKU"
 ```
 
-CLI: `--glossary path`  
-未指定時は空。GUI は後回し可。
+CLI: `--glossary path`（ファイルは JSON。上の YAML は構造の例）。未指定時は空。  
+`terms` はオブジェクトの一覧、`do_not_translate` は一覧（文字列 1 つも可）。形が違うファイルは、API を使う前にエラーにする。提案の統合先も、提案の要求より前に検証する。
 
 ### 4.4 長さ制御（発話可能性）
 
@@ -391,7 +393,7 @@ srtspeak translate
 
 **GUI（Phase 3）:**
 
-- Worker が同じ `ProgressEvent` をシグナル化。stage/lang/message をステータス行へ
+- Worker が同じ `ProgressEvent` をキューに置き、画面のタイマーが取りに行く（Qt の Signal は使わない。DESIGN.md 11 章）。stage/lang/message をステータス行へ
 
 **関数シグネチャ契約（案）:**
 
