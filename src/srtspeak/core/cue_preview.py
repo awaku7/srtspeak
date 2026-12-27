@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import tempfile
-import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,6 +24,7 @@ from srtspeak.core.pipeline import (
     _tts_cache_key,
     _use_tts_text,
     _work_lang_dir,
+    preview_lock,
 )
 from srtspeak.core.speech_profiles import CueSpeechProfile
 from srtspeak.core.srt_parser import Cue
@@ -33,10 +33,6 @@ from srtspeak.core.voices import resolve_voice_id
 from srtspeak.i18n import _
 
 FIT_TOLERANCE_MS = 10  # as in a build
-
-# One at a time: a second request for the same cue then finds the paid result.
-_lock = threading.Lock()
-
 
 @dataclass(frozen=True)
 class CuePreview:
@@ -70,7 +66,8 @@ def make_cue_preview(
     ffmpeg = resolve_ffmpeg().ffmpeg  # before any paid request
     voice_id = resolve_voice_id(config.voice_id)
     work_dir = _work_lang_dir(config)
-    with _lock:
+    # One at a time: a second request for the same cue then finds the paid result.
+    with preview_lock:
         token.check()
         cues, profiles = _use_tts_text([cue], {cue.index: profile} if profile else {})
         cues, _count = _apply_readings(cues, config)

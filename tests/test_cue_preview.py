@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from srtspeak.core import cue_preview, ja_yomi, pipeline, tts_xai
-from srtspeak.core.cancel import CancellationToken
+from srtspeak.core.cancel import BuildCancelled, CancellationToken
 from srtspeak.core.cue_preview import CuePreview, make_cue_preview
 from srtspeak.core.models import BuildConfig
 from srtspeak.core.speech_profiles import CueSpeechProfile, save_speech_profiles
@@ -124,7 +124,7 @@ def test_cancelled_or_without_key_is_not_paid(
     config = _config(tmp_path, [Cue(1, 0, 1000, "あ")])
     token = CancellationToken()
     token.cancel()
-    with pytest.raises(Exception):
+    with pytest.raises(BuildCancelled):
         _make(config, Cue(1, 0, 1000, "あ"), cancel_token=token)
     with pytest.raises(ValueError, match="XAI_API_KEY is not set"):
         make_cue_preview(
@@ -240,3 +240,33 @@ def test_module_uses_the_build_steps() -> None:
     # A renamed build step must not silently leave a copy here.
     for name in ("_cue_tts_settings", "_tts_cache_key", "_synthesize_cue"):
         assert getattr(cue_preview, name) is getattr(pipeline, name)
+
+
+def test_build_waits_for_a_pending_preview(tmp_path: Path, monkeypatch) -> None:
+    asked, answer = threading.Event(), threading.Event()
+
+    class SlowServer(FakeServer):
+        def __call__(self, request: Any, *, timeout: float) -> Any:
+            asked.set()
+            assert answer.wait(5)
+            return super().__call__(request, timeout=timeout)
+
+    slow = SlowServer()
+    monkeypatch.setattr(tts_xai, "_urlopen", slow)
+    cue = Cue(1, 0, 1000, "あ")
+    config = _config(tmp_path, [cue])
+    preview = threading.Thread(target=_make, args=(config, cue))
+    preview.start()
+    assert asked.wait(5)
+
+    # Cancelling works while the build is waiting.
+    token = CancellationToken()
+    threading.Timer(0.2, token.cancel).start()
+    with pytest.raises(BuildCancelled):
+        pipeline.run_build(config, api_key="x", cancel_token=token)
+
+    threading.Timer(0.3, answer.set).start()
+    report = pipeline.run_build(config, api_key="x")
+    preview.join()
+    assert report["status"] == "ok"
+    assert len(slow.requests) == 1

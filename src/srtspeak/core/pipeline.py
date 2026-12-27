@@ -62,6 +62,17 @@ from srtspeak.core.voices import (
 from srtspeak.i18n import _
 
 
+# Held while the editor makes the speech of one cue (see cue_preview.py).
+preview_lock = threading.Lock()
+
+
+def _wait_for_preview(token: CancellationToken) -> None:
+    """Let a preview finish, so that its paid result is found in the cache."""
+    while not preview_lock.acquire(timeout=0.1):
+        token.check()
+    preview_lock.release()
+
+
 def _utc_now_iso() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
@@ -994,6 +1005,7 @@ def run_build(
     if progress_cb is not None:
         overall = _YomiProgress(progress_cb)
         yomi_progress_cb, progress_cb = overall.yomi, overall.rest
+    _wait_for_preview(token)
     # Fish Audio reads kanji itself, and hiragana would cost more bytes.
     cues = _merge_cues(
         cues,

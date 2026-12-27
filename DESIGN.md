@@ -103,7 +103,7 @@ GUI は **BCP-47 を1つ選ぶ** UI。内部 `lang` は `internal_lang_from_code
 
 - **builtin**（`core/voices.py`）: オフライン / dry-run / GUI 初期表示。男性・女性の双方を含む。
 - **試聴**（`core/voice_preview.py` / `gui/voice_preview.py`）: 言語別の定型文を選択中の声・話速で合成し、`out/work/voice_preview/{sha256}.wav` に保存して再利用する。再生は QtMultimedia（初回使用時に読み込む）。
-- **字幕 1 件の再生**（`core/cue_preview.py` / `gui/cue_preview.py`）: ビルドと同じ関数で文、声、キャッシュキーを決め、音声と日本語よみを同じキャッシュに入れる。`no_cache` は無視する。1 件ずつ処理するので、続けて押しても同じ文に二重に課金されない。再生用のファイルは `out/work/{lang}/cue_preview/`。処理の実行中は使えない。
+- **字幕 1 件の再生**（`core/cue_preview.py` / `gui/cue_preview.py`）: ビルドと同じ関数で文、声、キャッシュキーを決め、音声と日本語よみを同じキャッシュに入れる。`no_cache` は無視する。1 件ずつ処理するので、続けて押しても同じ文に二重に課金されない。ビルドも、作成中の 1 件が終わるのを待ってから始める。再生用のファイルは `out/work/{lang}/cue_preview/`。処理の実行中は使えない。
 - **ライブ** `GET /v1/tts/voices`: キーがあるとき取得し merge。
 
 既定 `voice_id`: **`leo`**（ツール側。API 省略時の eve には依存しない。常に明示送信）。
