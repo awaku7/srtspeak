@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,7 +19,7 @@ class LanguageOption:
 SUPPORTED_LANGUAGE_OPTIONS: list[LanguageOption] = [
     LanguageOption("ja", N_("Japanese"), ("jp", "japanese")),
     LanguageOption("en", N_("English"), ("eng", "english")),
-    LanguageOption("pt-BR", N_("Portuguese (Brazil)"), ("pt_br", "ptbr", "brazilian")),
+    LanguageOption("pt-BR", N_("Portuguese (Brazil)"), ("pt", "pt_br", "ptbr", "brazilian")),
     LanguageOption("pt-PT", N_("Portuguese (Portugal)"), ("pt_pt", "ptpt", "european_pt")),
     LanguageOption("es", N_("Spanish"), ("spa", "spanish")),
     LanguageOption("fr", N_("French"), ("fra", "french")),
@@ -125,6 +126,9 @@ FILENAME_NATIVE_HINTS: tuple[tuple[str, str], ...] = (
     ("ロシア語", "ru"),
 )
 
+_WORD_SPLIT_RE = re.compile(r"[_\-\s.]+")
+# Added by the SRT editor and by translating only the first cues.
+_APP_SUFFIX_RE = re.compile(r"(?:_edited|_first\d+)+$", re.IGNORECASE)
 _INTERNAL_LANGS = frozenset(DEFAULT_LANGUAGE_CODE.keys())
 
 
@@ -146,10 +150,7 @@ def list_language_options() -> list[LanguageOption]:
 
 def _filename_tokens(stem: str) -> list[str]:
     """Split stem into tokens; keep ASCII alnum runs and non-ASCII runs separately."""
-    import re
-
-    # underscores/hyphens/spaces split; also split camel-ish boundaries lightly
-    parts = re.split(r"[_\-\s.]+", stem)
+    parts = _WORD_SPLIT_RE.split(stem)
     tokens: list[str] = []
     for p in parts:
         if not p:
@@ -170,11 +171,23 @@ def _filename_tokens(stem: str) -> list[str]:
 def guess_lang_from_filename(path: str | Path) -> str | None:
     """Guess internal/BCP-ish lang key from filename.
 
+    A language at the end wins: ``translate`` names its output
+    ``talk_ja_en.srt``. Suffixes added by this app are skipped.
     Uses whole-token match for short Latin codes (avoids ``en`` in ``tenku``).
     Native-script labels may match as substring on the original stem.
     """
-    raw_stem = Path(path).stem
+    raw_stem = _APP_SUFFIX_RE.sub("", Path(path).stem)
     stem_lower = raw_stem.lower()
+
+    # 0) Language at the very end
+    words = [w.lower() for w in _WORD_SPLIT_RE.split(raw_stem) if w]
+    region = {("pt", "pt"): "pt-PT", ("pt", "br"): "pt"}.get(tuple(words[-2:]))
+    if region is None and words and words[-1] == "ptpt":
+        region = "pt-PT"
+    if region is not None:
+        return region
+    if words and words[-1] in FILENAME_LANG_HINTS:
+        return FILENAME_LANG_HINTS[words[-1]]
 
     # 1) Native / local labels on original stem (longest first)
     for label, lang in sorted(FILENAME_NATIVE_HINTS, key=lambda x: -len(x[0])):
@@ -184,8 +197,11 @@ def guess_lang_from_filename(path: str | Path) -> str | None:
     tokens = _filename_tokens(raw_stem)
     token_set = {t.lower() for t in tokens}
 
-    # 2) Whole-token Latin hints (longest first)
-    for hint, lang in sorted(FILENAME_LANG_HINTS.items(), key=lambda x: -len(x[0])):
+    # 2) Whole-token Latin hints (longest first, then the last one in the name)
+    last = {word: position for position, word in enumerate(words)}
+    for hint, lang in sorted(
+        FILENAME_LANG_HINTS.items(), key=lambda x: (-len(x[0]), -last.get(x[0], -1))
+    ):
         h = hint.lower()
         if h in token_set:
             return lang

@@ -33,8 +33,14 @@ from srtspeak.core.speech_profiles import (
 from srtspeak.core.srt_parser import Cue, apply_limit, parse_srt, read_srt_text
 from srtspeak.core.timeline import write_timeline_wav
 from srtspeak.core.tts_xai import TtsError, synthesize_to_file
-from srtspeak.core.util import ensure_dir, wav_duration_ms, DEFAULT_WORK_DIR
+from srtspeak.core.util import (
+    DEFAULT_WORK_DIR,
+    ensure_dir,
+    is_audio_file,
+    wav_duration_ms,
+)
 from srtspeak.core.voices import resolve_voice_id, validate_voice_id, builtin_voice_ids
+from srtspeak.i18n import _
 
 
 def _utc_now_iso() -> str:
@@ -152,6 +158,34 @@ def _normalize_wav(
         raise RuntimeError(f"ffmpeg normalize failed: {err[:500]}")
 
 
+# MPEG audio layer III supports only these sampling rates and at most two channels.
+_MP3_RATES = frozenset(
+    {8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000}
+)
+
+
+def _limit_suffix(limit: int | None, total: int) -> str:
+    """Name a trial of the first cues apart from the complete result."""
+    return f"_first{limit}" if limit is not None and limit < total else ""
+
+
+def _base_wav_notices(config: BuildConfig, cues: list[Cue]) -> list[str]:
+    """Report narration that would be cut off at the end of the base WAV."""
+    if not config.base_wav:
+        return []
+    base_ms = wav_duration_ms(config.base_wav)
+    cut = [cue.index for cue in cues if cue.end_ms > base_ms + 10]
+    if not cut:
+        return []
+    numbers = ", ".join(map(str, cut[:10])) + (", …" if len(cut) > 10 else "")
+    return [
+        _(
+            "The base WAV is shorter than the SRT. The narration of {n} cues is cut "
+            "off (cue {numbers})."
+        ).format(n=len(cut), numbers=numbers)
+    ]
+
+
 def _maybe_mp3(
     wav_path: Path,
     mp3_path: Path,
@@ -160,6 +194,8 @@ def _maybe_mp3(
     sample_rate: int = 48000,
     channels: int = 1,
 ) -> None:
+    if sample_rate not in _MP3_RATES:
+        sample_rate = 48000
     args = [
         ffmpeg,
         "-y",
@@ -169,7 +205,7 @@ def _maybe_mp3(
         "-i",
         str(wav_path),
         "-ac",
-        str(channels),
+        str(min(channels, 2)),
         "-ar",
         str(sample_rate),
         "-c:a",
@@ -436,6 +472,8 @@ def dry_run_build(
 ) -> dict[str, Any]:
     """Parse SRT and estimate cost without calling TTS."""
     config.validate()
+    if config.base_wav:
+        _base_wav_format(config.base_wav)
     source_token, track_stem, source_id = _source_output_names(
         config.srt_path, config.lang
     )
@@ -517,7 +555,12 @@ def dry_run_build(
         "strip_emoticons": bool(config.strip_emoticons),
         "fit": config.fit,
         "limit": config.limit,
-        "track": track_filename(config.lang, stem=track_stem),
+        "track": track_filename(
+            config.lang,
+            stem=track_stem,
+            suffix=_limit_suffix(config.limit, len(parsed_cues)),
+        ),
+        "notices": _base_wav_notices(config, cues),
         "cues": cue_rows,
     }
 
@@ -581,7 +624,7 @@ def _parallel_synthesize_missing(
             text_normalization=config.text_normalization,
         )
         cpath = cache_path(work_dir, key)
-        if not config.no_cache and cpath.is_file() and cpath.stat().st_size > 0:
+        if not config.no_cache and is_audio_file(cpath):
             cache_hits += 1
             continue
         spec = specs.get(key)
@@ -714,6 +757,8 @@ def run_build(
     cues, speech_profiles = _use_tts_text(
         apply_limit(parsed_cues, config.limit), speech_profiles
     )
+    track_suffix = _limit_suffix(config.limit, len(parsed_cues))
+    notices = _base_wav_notices(config, cues)
     unknown_voices = {
         effective_voice_id(speech_profiles.get(c.index), voice_id) for c in cues
     } - {voice_id, *builtin_voice_ids()}
@@ -830,8 +875,7 @@ def run_build(
             cache_hit = (
                 (not config.no_cache)
                 and key not in fresh_keys
-                and cpath.is_file()
-                and cpath.stat().st_size > 0
+                and is_audio_file(cpath)
             )
             fresh_keys.discard(key)
             if cache_hit:
@@ -949,7 +993,9 @@ def run_build(
             lang=config.lang,
         )
 
-        track_name = track_filename(config.lang, stem=track_stem)
+        track_name = track_filename(
+            config.lang, stem=track_stem, suffix=track_suffix
+        )
         track_path = out_dir / track_name
         write_timeline_wav(
             out_path=track_path,
@@ -971,7 +1017,9 @@ def run_build(
             )
 
         if config.also_mp3:
-            mp3_path = out_dir / track_filename(config.lang, stem=track_stem, mp3=True)
+            mp3_path = out_dir / track_filename(
+                config.lang, stem=track_stem, mp3=True, suffix=track_suffix
+            )
             _maybe_mp3(track_path, mp3_path, ffmpeg=tools.ffmpeg, sample_rate=effective_sr, channels=base_channels)
 
         track_duration_ms = wav_duration_ms(track_path, sample_rate=effective_sr)
@@ -997,7 +1045,10 @@ def run_build(
             stage="tts" if processed < total else "fit",
             stage_fraction=(processed / total) if total else 0.0,
         )
-        track_path = out_dir / track_filename(config.lang, stem=track_stem)
+        # Never replace the complete audio of an earlier run.
+        track_path = out_dir / track_filename(
+            config.lang, stem=track_stem, suffix=f"{track_suffix}_partial"
+        )
         track_duration_ms = None
         if config.base_wav:
             target_duration_ms = wav_duration_ms(
@@ -1059,7 +1110,7 @@ def run_build(
         "limit": config.limit,
         "cue_count": total,
         "processed_count": processed,
-        "track_path": str(out_dir / track_filename(config.lang, stem=track_stem)),
+        "track_path": str(track_path) if track_duration_ms is not None else "",
         "track_duration_ms": track_duration_ms,
         "target_duration_ms": target_duration_ms,
         "duration_error_ms": duration_error_ms,
@@ -1067,6 +1118,7 @@ def run_build(
         "finished_at": finished_at,
         "cancelled_at_percent": cancelled_at_percent,
         "warnings": warnings,
+        "notices": notices,
         "cues": cue_rows,
     }
     _write_build_report(out_dir, source_token, report)

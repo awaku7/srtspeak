@@ -38,7 +38,7 @@ class FakeTts:
         Path(out_path).write_bytes(b"partial")
         if self.error is not None:
             raise self.error
-        Path(out_path).write_bytes(b"RIFF")
+        Path(out_path).write_bytes(b"RIFF\0\0\0\0WAVEdata\2\0\0\0\1\0")
 
 
 @pytest.fixture

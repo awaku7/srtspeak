@@ -18,6 +18,7 @@ from srtspeak.core.ffmpeg_resolve import (
 from srtspeak.core.ja_yomi import JaYomiError
 from srtspeak.core.languages import (
     guess_lang_from_filename,
+    internal_lang_from_code,
     list_language_options,
     resolve_language_code,
 )
@@ -27,6 +28,8 @@ from srtspeak.core.pipeline import BuildService
 from srtspeak.core.progress import ProgressEvent
 from srtspeak.core.report import write_json
 from srtspeak.core.secrets import api_key_status, resolve_api_key
+from srtspeak.core.speech_profiles import load_speech_profiles
+from srtspeak.core.srt_parser import parse_srt, read_srt_text
 from srtspeak.core.tts_xai import TtsError, fetch_voices, merge_voice_catalog
 from srtspeak.core.util import resolve_out_dir, DEFAULT_OUT_ROOT, DEFAULT_WORK_DIR, DEFAULT_SRT_GEN_DIR
 from srtspeak.core.voices import (
@@ -322,6 +325,8 @@ def _build_one(
         code = 2 if isinstance(exc, (ValueError, FFmpegNotFoundError)) else 1
         raise SystemExit(code) from None
     _finish_progress_line()
+    for notice in report.get("notices") or []:
+        print(_("warning: {text}").format(text=notice), file=sys.stderr)
     return report
 
 
@@ -331,9 +336,12 @@ def cmd_build(args: argparse.Namespace) -> int:
         print(_("SRT not found: {path}").format(path=srt), file=sys.stderr)
         return 2
 
-    lang = args.lang or guess_lang_from_filename(srt) or "ja"
+    guessed = None if args.lang else guess_lang_from_filename(srt) or "ja"
+    lang = args.lang or internal_lang_from_code(str(guessed))
     try:
-        language_code = resolve_language_code(lang=lang, explicit=args.language_code)
+        language_code = resolve_language_code(
+            lang=lang, explicit=args.language_code or guessed
+        )
     except ValueError as exc:
         print(_("error: {exc}").format(exc=exc), file=sys.stderr)
         return 2
@@ -386,6 +394,28 @@ def cmd_build_all(args: argparse.Namespace) -> int:
     code_map = _parse_lang_code_map(args.language_code)
     voice_spec = _parse_voice_map(args.voice_id)
 
+    # Check every input before the first paid request.
+    language_codes: dict[str, str] = {}
+    for lang, srt in mapping.items():
+        if not srt.is_file():
+            print(
+                _("SRT not found for {lang}: {path}").format(lang=lang, path=srt),
+                file=sys.stderr,
+            )
+            return 2
+        try:
+            language_codes[lang] = resolve_language_code(
+                lang=lang, explicit=code_map.get(lang)
+            )
+            parse_srt(read_srt_text(srt)[0])
+            load_speech_profiles(srt)
+        except ValueError as exc:
+            print(
+                _("error: {exc}").format(exc=f"{lang}: {srt}: {exc}"),
+                file=sys.stderr,
+            )
+            return 2
+
     api_key = None
     if not args.dry_run:
         api_key = resolve_api_key(prompt=True)
@@ -400,18 +430,7 @@ def cmd_build_all(args: argparse.Namespace) -> int:
     overall_status = "ok"
 
     for lang, srt in mapping.items():
-        if not srt.is_file():
-            print(
-                _("SRT not found for {lang}: {path}").format(lang=lang, path=srt),
-                file=sys.stderr,
-            )
-            return 2
-        explicit = code_map.get(lang)
-        try:
-            language_code = resolve_language_code(lang=lang, explicit=explicit)
-        except ValueError as exc:
-            print(_("error: {exc}").format(exc=exc), file=sys.stderr)
-            return 2
+        language_code = language_codes[lang]
         voice_id = _voice_for_lang(voice_spec, lang)
         out_dir = resolve_out_dir(out_root, lang)
         report = _build_one(
@@ -672,6 +691,7 @@ def cmd_glossary_suggest(args: argparse.Namespace) -> int:
             model=str(getattr(args, "model", None) or DEFAULT_GROK_MODEL),
             min_count=max(1, int(getattr(args, "min_count", 2) or 2)),
             progress_cb=_progress_printer,
+            cancel_token=_CANCEL,
         )
         if getattr(args, "merge", None):
             base = load_glossary(Path(args.merge))

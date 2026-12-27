@@ -14,12 +14,22 @@ All notable changes to this project are documented in this file.
 ### Changed
 - Translate faster: think at `low` by default and translate several languages at once. Defaults are now 20 cues per request and 4 concurrent requests over all languages. Results show the time and request count. Japanese reading, glossary and language detection also use `low`.
 - Translate the remaining English buttons and Japanese-only texts of the GUI.
+- Place speech on the timeline much faster (same result).
 - Show `[perf]` lines only with `--verbose`.
 - SRT editor: stay open after saving, support the English locale, and announce cue renumbering and encoding changes before saving.
 - SRT editor: after an SRT was changed elsewhere, its speech settings can be kept, matched by cue number.
 - Show each voice's gender in the GUI voice list, and add the gender of the 10 voices that had none so the gender filter and `voices --voice-filter` find them.
 
 ### Fixed
+- A translated SRT such as `talk_ja_en.srt` was taken for the source language. `pt-PT` and `pt-BR` are now told apart.
+- Broken or empty audio and empty Japanese readings are no longer kept, so a retry creates them again.
+- Cancelling a rebuild or processing only the first cues no longer replaces complete audio or translations. Cancelled audio is saved with `_partial`, and the first N cues with `_firstN`. A trial with `--no-cache` no longer discards the other cached translations.
+- Report cues whose narration is cut off because the base WAV is shorter than the SRT.
+- Do not send position and format codes such as `{\an8}` to TTS and translation, and keep text such as "1 < 2 and 3 > 2".
+- Read SRTs in UTF-16 (with a byte order mark) and SRTs without blank lines between cues.
+- Write MP3 files for base WAVs of 96 kHz or 5.1 channels.
+- `build-all` checks every SRT before the first request.
+- A glossary suggestion can be cancelled while waiting for the response.
 - Kaomoji removal dropped ordinary parentheses such as (part-time) and missed faces such as (・∀・).
 - Cache Japanese readings by cue text, so that editing one cue or trying `--limit` no longer converts everything again.
 - A blank line in a translation made it fail permanently.

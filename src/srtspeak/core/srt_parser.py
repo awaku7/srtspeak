@@ -19,6 +19,12 @@ _TS_RE = re.compile(
 _ARROW_RE = re.compile(r"\s*-->\s*")
 
 
+# A blank line, or the number and times of the next cue when it is missing.
+_BLOCK_BREAK_RE = re.compile(
+    r"\n\s*\n+|\n(?=[ \t]*\d+[ \t]*\n[ \t]*\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->)"
+)
+
+
 class SrtParseError(ValueError):
     """SRT parse failure. ``issues`` holds individual problem strings."""
 
@@ -58,7 +64,8 @@ SRT_TEXT_ENCODINGS: tuple[str, ...] = (
 def read_srt_text(path: str | Path) -> tuple[str, str]:
     """Read SRT file bytes and decode with encoding fallback.
 
-    Order: ``utf-8-sig`` → ``utf-8`` → ``cp932`` → ``shift_jis`` → ``euc_jp``.
+    UTF-16 is recognized by its byte order mark. Otherwise the order is
+    ``utf-8-sig`` → ``utf-8`` → ``cp932`` → ``shift_jis`` → ``euc_jp``.
     Returns ``(text, encoding_name)``. Writers stay UTF-8.
 
     Raises:
@@ -69,6 +76,12 @@ def read_srt_text(path: str | Path) -> tuple[str, str]:
     data = p.read_bytes()
     if not data:
         return "", "utf-8"
+
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        try:
+            return data.decode("utf-16"), "utf-16"
+        except UnicodeDecodeError:
+            pass  # reported below
 
     errors: list[str] = []
     for enc in SRT_TEXT_ENCODINGS:
@@ -140,7 +153,7 @@ def _split_blocks(text: str) -> list[str]:
     normalized = text.replace("\r\n", "\n").replace("\r", "\n").strip()
     if not normalized:
         return []
-    return re.split(r"\n\s*\n+", normalized)
+    return _BLOCK_BREAK_RE.split(normalized)
 
 
 def _parse_block(

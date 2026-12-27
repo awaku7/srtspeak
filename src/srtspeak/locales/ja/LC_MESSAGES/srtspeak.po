@@ -1960,3 +1960,9 @@ msgstr "Grokの話速の倍率（0.7〜1.5、既定: 1.0）"
 
 msgid "maximum concurrent API requests for TTS and Japanese yomi (default: 2)"
 msgstr "TTSと日本語よみの同時APIリクエスト数の上限（既定: 2）"
+
+msgid "The base WAV is shorter than the SRT. The narration of {n} cues is cut off (cue {numbers})."
+msgstr "ベースWAVがSRTより短いため、{n}件の字幕の音声が途中で切れるか、入りません（字幕 {numbers}）。"
+
+msgid "warning: {text}"
+msgstr "警告: {text}"

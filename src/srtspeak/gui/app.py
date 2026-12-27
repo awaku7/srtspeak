@@ -425,8 +425,8 @@ def main() -> int:
                     targets=self.targets,
                     api_key=self.api_key,
                     progress_cb=self._emit_progress,
+                    cancel_token=self.token,
                 )
-                self.token.check()
                 if self.merge_existing and self.out_path.is_file():
                     base = load_glossary(self.out_path)
                     if base:
@@ -2174,6 +2174,7 @@ def main() -> int:
             elif track_path:
                 report_path = str(Path(str(track_path)).with_name("report.json"))
 
+            notices = [f"⚠ {text}" for text in report.get("notices") or []]
             if status == "dry_run":
                 chars = report.get("total_chars", 0)
                 cost = report.get("estimated_cost_usd", 0.0)
@@ -2207,7 +2208,7 @@ def main() -> int:
                     ja_yomi=_("on") if ja_yomi else _("off"),
                     report_path=report_path or _("(unknown)"),
                 )
-                return title, label, body
+                return title, label, "\n\n".join([body, *notices])
 
             title = _("Done")
             label = _("Finished: {status}").format(status=status)
@@ -2234,6 +2235,8 @@ def main() -> int:
                 body_lines.append(
                     _("Duration error: {ms:.0f} ms").format(ms=float(err))
                 )
+            for notice in notices:
+                body_lines += ["", notice]
             return title, label, "\n".join(body_lines)
 
         def _format_translate_summary(self, report: object) -> tuple[str, str, str]:

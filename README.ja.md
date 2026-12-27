@@ -329,11 +329,11 @@ srtspeak build --srt GRAN_TENKU_Portugus.srt --lang pt --voice-id leo
 | `--max-speed` | atempo 積の上限。超過は hard_trim | なし |
 | `--tts-speed` | Grok の音声合成話速（`0.7`〜`1.5`）。字幕時間への最終フィットは別途適用 | `1.0` |
 | `--tail-pad-ms` | 最終キュー end 後の無音（base_wav 無し時） | `0` |
-| `--base-wav` | 既存 WAV にナレーションをミックス（base の rate/ch 維持） | なし |
+| `--base-wav` | 既存 WAV にナレーションをミックス（base の rate/ch 維持）。SRT より短いと、はみ出した音声は入らず、警告する | なし |
 | `--ja-yomi` / `--no-ja-yomi` | 日本語 漢字→ひらがな（Grok 4.7 Responses REST API） | **オン** |
 | `--strip-emoticons` / `--no-strip-emoticons` | TTS 用のみ顔文字除去。絵文字は保持。SRT は変更しない | **オン** |
 | `--no-cache` | 既存 TTS/ja_yomi キャッシュを無視（成功後は新規書き込み） | off |
-| `--limit N` | 先頭 N キューのみ | 全件 |
+| `--limit N` | 先頭 N キューのみ。結果は `_firstN` を付けた別の名前で保存 | 全件 |
 | `--dry-run` | 生成せず見積もり | off |
 | `--also-mp3` | 完成トラックの mp3 も出力 | off |
 | `--target-lufs` | 重畳後の完成トラックを2パスで測定・正規化（例: `-14`）。True Peak は `-1.5 dBTP` | なし（オフ） |
@@ -420,7 +420,7 @@ srtspeak translate ^
 | `--parallel-requests` | 同時に実行する翻訳APIリクエスト数（1〜4）。全言語の合計。複数の言語は同時に翻訳する（`--fail-fast` のときは1言語ずつ） | `4` |
 | `--reasoning-effort` | モデルが考える深さ（`low` / `medium` / `high`）。深いほど遅く、料金も増える | `low` |
 | `--model` | Grok モデル ID | `grok-4.7` |
-| `--limit N` | 先頭 N キューのみ | 全件 |
+| `--limit N` | 先頭 N キューのみ。結果は `_firstN` を付けた別の名前で保存 | 全件 |
 | `--dry-run` | キュー数・文字数・予算超過・バッチ数のみ（API 呼び出し・トークン数・費用は見積もらない） | off |
 | `--fail-fast` | 最初の対象言語エラーで停止 | off |
 | `--no-cache` | 既存翻訳キャッシュを無視（成功後は書き込み） | off |
@@ -594,6 +594,8 @@ srtspeak gui
 - インライン音声タグ: SRT本文に xAI のタグを記述できます。例: `<whisper>秘密です。</whisper>[pause]`。`[long-pause]`、`[laugh]`、`[chuckle]`、`[giggle]`、`[cry]`、`[tsk]`、`[tongue-click]`、`[hum-tune]` など。日本語読み変換ではタグを保護し、読み変換後に元のタグを戻します。本文のタグはプレーヤーによっては字幕に表示されるため、編集画面での設定を推奨します。
 - 尺合わせ: ffmpeg CLI のみ（`atempo` 0.5–2.0 多段、不足は pad 既定）
 - タイムライン: 無音キャンバスまたは base_wav。配置区間は半開 `[start, end)`。**PCM 加算ミックス**（±32767 クリップ）
+- 言語の判定: ファイル名の末尾の言語を優先する（`talk_ja_en.srt` は `en`）
+- 途中で中止した音声は `_partial` を付けて保存し、完成済みの音声は変えない
 - トラック長: 最終キュー end + `tail_pad_ms`。`--base-wav` 時は base の長さ
 - 音声（base 無し）: mono s16le 48 kHz WAV。base 有り時は base の rate/ch を維持
 - 料金目安（dry-run）: $15 / 1M chars（TTS 文字。Chat よみ分は含まない）

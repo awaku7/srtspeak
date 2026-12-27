@@ -433,7 +433,8 @@ out/work/translate/by_out/
 | `sample_rate` / `short_mode` / `fit` / `limit` | |
 | `cue_count` / `processed_count` / `total_chars` | |
 | `estimated_cost_usd` | dry-run 等。単価 **$15 / 1M chars** |
-| `track_path` / duration 系 | |
+| `track_path` / duration 系 | 中止時は `_partial`、`limit` が全件未満なら `_firstN` を付けた別名 |
+| `notices` | 利用者に知らせる内容（ベース WAV が短く音声が切れる、など） |
 | `cues[]` | index, window, raw/fitted ms, ratio, cache_hit, hard_trim/pad, extreme_speed, flags |
 | `warnings` | strip_emoticons / ja_yomi / base_wav 等 |
 | シークレット | **一切書かない** |
@@ -617,7 +618,7 @@ optional extras（`pyproject.toml`）:
 3. load glossary（任意）
 4. ターゲットごとに並行（fail_fast は直列。リクエスト数の上限は全体で共有）:
    a. resolve out_path / out_name（別の SRT の翻訳があれば別名）
-   b. load by_out cache（no_cache なら読込しない。既存の出力 SRT からは補わない）
+   b. load by_out cache（no_cache なら使わないが、ほかの字幕の訳は残す。既存の出力 SRT からは補わない）
    c. pending を batch_size で Chat（structured JSON）
    d. merge + structure lock → by_out 保存
    e. length_mode=enforce なら compress pass（同一 index 上書き）

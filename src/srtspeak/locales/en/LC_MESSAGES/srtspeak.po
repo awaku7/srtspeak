@@ -1948,3 +1948,9 @@ msgstr "Grok speech speed multiplier (0.7–1.5; default: 1.0)"
 
 msgid "maximum concurrent API requests for TTS and Japanese yomi (default: 2)"
 msgstr "maximum concurrent API requests for TTS and Japanese yomi (default: 2)"
+
+msgid "The base WAV is shorter than the SRT. The narration of {n} cues is cut off (cue {numbers})."
+msgstr "The base WAV is shorter than the SRT. The narration of {n} cues is cut off (cue {numbers})."
+
+msgid "warning: {text}"
+msgstr "warning: {text}"

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from srtspeak.core.http_retry import TRANSPORT_ERRORS, send_with_retry
+from srtspeak.core.util import has_wav_audio
 from srtspeak.core.voices import VoiceOption, normalize_voice_id, voice_gender
 
 API_BASE = "https://api.x.ai/v1"
@@ -196,6 +197,8 @@ def synthesize_to_file(
         text_normalization=text_normalization,
     )
     data, status = _http_post_bytes(TTS_URL, api_key=api_key, body=body)
+    if codec == "wav" and not has_wav_audio(data):
+        raise TtsError("TTS returned no usable audio", status=status)
     path = Path(out_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)

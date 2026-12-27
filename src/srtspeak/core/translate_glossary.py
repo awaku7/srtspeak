@@ -11,6 +11,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
+from srtspeak.core.cancel import CancellationToken
 from srtspeak.core.progress import ProgressEvent
 from srtspeak.core.srt_parser import Cue
 from srtspeak.core.xai_responses import (
@@ -349,6 +350,7 @@ def suggest_glossary(
     progress_cb: ProgressCb | None = None,
     chat_fn: Callable[..., dict[str, Any]] | None = None,
     heartbeat_s: float = 1.5,
+    cancel_token: CancellationToken | None = None,
 ) -> dict[str, Any]:
     """Suggest glossary via heuristics + xAI Responses API.
 
@@ -404,7 +406,9 @@ def suggest_glossary(
     started = time.monotonic()
     interval = max(0.05, float(heartbeat_s))
     while worker.is_alive():
-        worker.join(timeout=interval)
+        if cancel_token is not None:
+            cancel_token.check()  # leaves the daemon thread behind
+        worker.join(timeout=min(interval, 0.5))
         if not worker.is_alive():
             break
         elapsed = time.monotonic() - started
