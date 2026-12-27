@@ -1672,3 +1672,25 @@ msgstr ""
 #, python-brace-format
 msgid "The speech settings cannot be read. Discard them and start over?\n\n{e}"
 msgstr ""
+
+msgid "Preview"
+msgstr ""
+
+msgid "Stop"
+msgstr ""
+
+msgid "Voice preview"
+msgstr ""
+
+msgid "Plays a short sample. The first preview of each voice, language and speed uses the paid TTS API; after that it plays from the cache."
+msgstr ""
+
+msgid "No audio output device was found."
+msgstr ""
+
+msgid "The audio could not be played."
+msgstr ""
+
+#, python-brace-format
+msgid "Audio playback is not available: {e}"
+msgstr ""

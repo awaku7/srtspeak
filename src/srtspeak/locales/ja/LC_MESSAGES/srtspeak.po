@@ -1728,3 +1728,25 @@ msgstr "音声設定を保存したあとに、このSRTが変更されていま
 #, python-brace-format
 msgid "The speech settings cannot be read. Discard them and start over?\n\n{e}"
 msgstr "音声設定を読み込めません。破棄して作り直しますか？\n\n{e}"
+
+msgid "Preview"
+msgstr "試聴"
+
+msgid "Stop"
+msgstr "停止"
+
+msgid "Voice preview"
+msgstr "声の試聴"
+
+msgid "Plays a short sample. The first preview of each voice, language and speed uses the paid TTS API; after that it plays from the cache."
+msgstr "短い見本を再生します。声・言語・話速の組み合わせごとに、初回だけTTS APIの料金がかかります。2回目以降は保存済みの音声を再生します。"
+
+msgid "No audio output device was found."
+msgstr "音声の出力先が見つかりません。"
+
+msgid "The audio could not be played."
+msgstr "音声を再生できませんでした。"
+
+#, python-brace-format
+msgid "Audio playback is not available: {e}"
+msgstr "音声の再生機能を使えません: {e}"

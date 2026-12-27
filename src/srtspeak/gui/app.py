@@ -75,6 +75,7 @@ def main() -> int:
     )
     from srtspeak.core.srt_translate import TranslateError, run_translate
     from srtspeak.gui.srt_editor import SrtEditorDialog
+    from srtspeak.gui.voice_preview import VoicePreviewButton
     from srtspeak.core.translate_glossary import (
         GlossaryError,
         load_glossary,
@@ -83,6 +84,7 @@ def main() -> int:
         suggest_glossary,
     )
     from srtspeak.core.util import resolve_out_dir, DEFAULT_OUT_ROOT, DEFAULT_WORK_DIR, DEFAULT_SRT_GEN_DIR
+    from srtspeak.core.voice_preview import PreviewRequest
     from srtspeak.core.voices import DEFAULT_VOICE_ID, list_builtin_voices, voice_label
     from srtspeak.core.xai_responses import DEFAULT_GROK_MODEL, request_responses_text
     from srtspeak.i18n import _, setup_i18n
@@ -747,7 +749,23 @@ def main() -> int:
             if idx >= 0:
                 self.voice_combo.setCurrentIndex(idx)
             self.voice_combo.currentIndexChanged.connect(self._save_current_settings)
-            form.addRow(_("Voice"), self.voice_combo)
+            self.preview_btn = VoicePreviewButton(
+                self._preview_request, self._current_api_key
+            )
+            self.preview_btn.failed.connect(self._on_preview_failed)
+            row_voice = QHBoxLayout()
+            row_voice.setContentsMargins(0, 0, 0, 0)
+            row_voice.addWidget(self.voice_combo, 1)
+            row_voice.addWidget(self.preview_btn)
+            wrap_voice = QWidget()
+            wrap_voice.setLayout(row_voice)
+            form.addRow(_("Voice"), wrap_voice)
+            # A sample of the previous choice would be misleading.
+            for changed in (
+                self.voice_combo.currentIndexChanged,
+                self.lang_combo.currentIndexChanged,
+            ):
+                changed.connect(lambda *_args: self.preview_btn.stop())
 
             self.out_edit = QLineEdit(str((Path.cwd() / DEFAULT_OUT_ROOT).resolve()))
             browse_out = QPushButton("…")
@@ -803,6 +821,9 @@ def main() -> int:
                 "Grokの音声合成速度。字幕時間への最終フィットは別途行います。"
             )
             self.tts_speed_spin.valueChanged.connect(self._save_current_settings)
+            self.tts_speed_spin.valueChanged.connect(
+                lambda *_args: self.preview_btn.stop()
+            )
             form.addRow("Grok話速 (0.7–1.5)", self.tts_speed_spin)
             self.dry_run_cb = QCheckBox(_("Dry-run (estimate only, no TTS)"))
             form.addRow("", self.dry_run_cb)
@@ -831,6 +852,17 @@ def main() -> int:
                 self.voice_combo.addItem(voice_label(voice), voice.voice_id)
             idx = self.voice_combo.findData(selected_voice)
             self.voice_combo.setCurrentIndex(idx if idx >= 0 else 0)
+
+        def _preview_request(self) -> PreviewRequest:
+            code = self._current_code(self.lang_combo)
+            return PreviewRequest(
+                voice_id=str(self.voice_combo.currentData() or DEFAULT_VOICE_ID),
+                language_code=resolve_language_code(lang=code, explicit=code),
+                tts_speed=float(self.tts_speed_spin.value()),
+            )
+
+        def _on_preview_failed(self, message: str) -> None:
+            QMessageBox.warning(self, _("Voice preview"), message)
 
         def _init_volume_tab(self) -> None:
             layout = QVBoxLayout(self._volume_tab)
@@ -1939,6 +1971,7 @@ def main() -> int:
             )
 
         def _begin_job(self, *, kind: str, worker: QObject) -> None:
+            self.preview_btn.stop()
             self._token = worker.token  # type: ignore[attr-defined]
             self._pending_result = None
             self._job_kind = kind
@@ -2304,6 +2337,7 @@ def main() -> int:
 
         def closeEvent(self, event) -> None:  # noqa: N802
             self._save_current_settings()
+            self.preview_btn.stop()
             self._progress_timer.stop()
             if self._job_running():
                 self._token.cancel()

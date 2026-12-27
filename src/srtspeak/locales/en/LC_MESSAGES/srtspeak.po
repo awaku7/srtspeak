@@ -1716,3 +1716,25 @@ msgstr "This SRT was changed after its speech settings were saved.\n\nYes: keep 
 #, python-brace-format
 msgid "The speech settings cannot be read. Discard them and start over?\n\n{e}"
 msgstr "The speech settings cannot be read. Discard them and start over?\n\n{e}"
+
+msgid "Preview"
+msgstr "Preview"
+
+msgid "Stop"
+msgstr "Stop"
+
+msgid "Voice preview"
+msgstr "Voice preview"
+
+msgid "Plays a short sample. The first preview of each voice, language and speed uses the paid TTS API; after that it plays from the cache."
+msgstr "Plays a short sample. The first preview of each voice, language and speed uses the paid TTS API; after that it plays from the cache."
+
+msgid "No audio output device was found."
+msgstr "No audio output device was found."
+
+msgid "The audio could not be played."
+msgstr "The audio could not be played."
+
+#, python-brace-format
+msgid "Audio playback is not available: {e}"
+msgstr "Audio playback is not available: {e}"

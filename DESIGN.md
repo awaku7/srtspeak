@@ -102,6 +102,7 @@ GUI は **BCP-47 を1つ選ぶ** UI。内部 `lang` は `internal_lang_from_code
 ### 3.1 カタログ
 
 - **builtin**（`core/voices.py`）: オフライン / dry-run / GUI 初期表示。男性・女性の双方を含む。
+- **試聴**（`core/voice_preview.py` / `gui/voice_preview.py`）: 言語別の定型文を選択中の声・話速で合成し、`out/work/voice_preview/{sha256}.wav` に保存して再利用する。再生は QtMultimedia（初回使用時に読み込む）。
 - **ライブ** `GET /v1/tts/voices`: キーがあるとき取得し merge。
 
 既定 `voice_id`: **`leo`**（ツール側。API 省略時の eve には依存しない。常に明示送信）。
