@@ -495,6 +495,8 @@ srtspeak gui
 
 There are three tabs: **Build** (speech), **Translate**, and **Volume**. The API key field, progress, and **Cancel** are shared. Press **Start** to build and **Translate** to translate; the Volume tab has its own buttons.
 
+Rest the mouse on the name or the field of an item to see a short explanation.
+
 Rarely used items are under **More settings** on the Build and Translate tabs (base WAV, max cues, parallel requests, ignoring caches and so on). Items that differ from their initial value are named in the heading even while it is closed, as in "Changed: Max cues". Whether it is open is remembered. The tabs scroll when the window is too low.
 
 #### Building

@@ -584,6 +584,7 @@ srtspeak [--locale en|ja] [--verbose|--quiet] <command>
 - Translate: ソース SRT・元言語・多ターゲット・**絶対パス** Output folder + ディレクトリ選択・glossary + Suggest・length mode・batch size・naming・fail-fast・no-cache・dry-run
 - 詳細設定（`gui/form_parts.py` の `DetailsSection`）: めったに変えない項目を畳む。Build は Base WAV・Max cues・並列数・ja_yomi・strip kaomoji・no-cache、Translate は length mode・Max cues・batch size・並列数・考える深さ・fail-fast・no-cache・naming。初期値から変えた項目の名前は、閉じていても見出しに出す（戻し忘れを防ぐ）。開閉は `gui_settings.json` に保存
 - Build / Translate の中身は縦にスクロールする（`Page`）。スクロール中に値が変わらないよう、コンボとスピンはホイールを受けない（`WheelGuard`）
+- 説明（`gui/tooltips.py`）: 設定の項目には必ずツールチップを付ける。「何か」と「いつ変えるか」を 1〜2 文で書き、料金がかかるボタンはそう書く。項目の名前にも同じ説明を出す（`explain_rows()`）
 - 共有: API キー（マスク。準備済みなら状態と「変更／上書き」だけ）・読み込み元ステータス/プレースホルダ・**このPCに保存** / **保存したキーを削除**（keyring / DPAPI）
 - キー解決: 入力欄 / セッション / env / keyring / DPAPI を `_current_api_key()` で統一（言語検出含む）
 - 完了通知: 非モーダル。メイン窓は閉じない。実在するファイルはリンクにし、クリックでファイルやフォルダーを開く（`gui/result_links.py`）
@@ -617,6 +618,7 @@ src/srtspeak/
     background.py          # 画面に触れない作業用スレッド
     fish_dialog.py         # Fish Audio のキー・モデル・声の登録
     fish_search_dialog.py  # 公開されている声の検索
+    tooltips.py            # 項目の説明（ツールチップ）
     usage_notes.py         # 作った音声を使うときの注意
     readings_dialog.py     # 読み方の登録
     result_links.py        # 結果の画面のリンク

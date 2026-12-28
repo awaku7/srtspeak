@@ -5,6 +5,8 @@ All notable changes to this project are documented in this file.
 ## [0.1.11] - 2026-12-27
 
 ### Added
+- Every setting in the window has a short explanation that appears when the mouse rests on it.
+- The manuals start with "Your first audio" and a table to find what you want to do.
 - "Listen to this cue" in the SRT editor plays a single cue as a build would speak it, also before saving. A build reuses the audio.
 - The SRT editor marks cues whose speech is likely to be too fast for their time, and can select them all.
 - Notes on rights and terms before publishing or selling the audio: in the window ("Before you use the audio…" and "Fish Audio voices…"), the README and the manuals.

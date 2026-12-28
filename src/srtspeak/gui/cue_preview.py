@@ -11,6 +11,7 @@ from srtspeak.core.cancel import CancellationToken
 from srtspeak.core.cue_preview import CuePreview
 from srtspeak.gui.background import BackgroundCall
 from srtspeak.gui.voice_preview import SamplePlayer
+from srtspeak.gui.tooltips import explain
 from srtspeak.i18n import _
 
 PreviewJob = Callable[[CancellationToken], CuePreview]
@@ -40,11 +41,12 @@ class CuePreviewButton(QPushButton):
         self._call = BackgroundCall(self)
         self._state = "idle"
         self.setAutoDefault(False)
-        self.setToolTip(
+        explain(
             _(
                 "Plays this cue as it is now, also before saving. New text uses the "
                 "paid API; a build then reuses the result."
-            )
+            ),
+            self,
         )
         self.clicked.connect(lambda *_args: self._on_clicked())
         self._set_state("idle")

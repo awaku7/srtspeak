@@ -68,7 +68,6 @@ def main(locale: str | None = None) -> int:
         resolve_fish_api_key,
         save_api_key_secure,
         secure_store_available,
-        secure_store_backend_label,
     )
     from srtspeak.core.readings import (
         DEFAULT_READINGS_FILE,
@@ -109,6 +108,7 @@ def main(locale: str | None = None) -> int:
     )
     from srtspeak.gui.readings_dialog import ReadingsDialog
     from srtspeak.gui.srt_editor import SrtEditorDialog
+    from srtspeak.gui.tooltips import explain, explain_rows
     from srtspeak.gui.usage_notes import UsageNotesDialog
     from srtspeak.gui.voice_preview import VoicePreviewButton
     from srtspeak.core.translate_glossary import (
@@ -537,18 +537,14 @@ def main(locale: str | None = None) -> int:
             self.change_key_btn.clicked.connect(self._toggle_key_override)
             self.save_key_btn = QPushButton(_("Save on this PC"))
             self.save_key_btn.setEnabled(secure_store_available())
-            self.save_key_btn.setToolTip(
-                _(
-                    "Save via OS credential store "
-                    "(Windows Credential Locker / macOS Keychain / "
-                    "Linux Secret Service). Backend: "
-                )
-                + secure_store_backend_label()
+            explain(
+                _("Keeps the key on this PC, so that you need not enter it again")
                 if secure_store_available()
                 else _(
                     "No secure store. Install: pip install keyring "
                     "(or set XAI_API_KEY)."
-                )
+                ),
+                self.save_key_btn,
             )
             self.clear_key_btn = QPushButton(_("Clear saved"))
             self.clear_key_btn.setEnabled(
@@ -556,6 +552,24 @@ def main(locale: str | None = None) -> int:
             )
             self.save_key_btn.clicked.connect(self._save_api_key_secure)
             self.clear_key_btn.clicked.connect(self._clear_api_key_secure)
+            explain(
+                _(
+                    "Paste the API key of xAI here. It is used until you close "
+                    "srtspeak, unless you save it on this PC."
+                ),
+                self.key_edit,
+            )
+            explain(
+                _("Use another key than the one that is set, or delete the saved key"),
+                self.change_key_btn,
+            )
+            explain(
+                _(
+                    "Deletes the key saved on this PC. A key in an environment "
+                    "variable stays."
+                ),
+                self.clear_key_btn,
+            )
             self.key_status = QLabel(self._key_status_text())
             self.key_status.setWordWrap(True)
             outer.addWidget(
@@ -582,8 +596,9 @@ def main(locale: str | None = None) -> int:
             self.tabs.addTab(self._volume_tab, _("Volume"))
             notes_btn = QPushButton(_("Before you use the audio…"))
             notes_btn.setFlat(True)
-            notes_btn.setToolTip(
-                _("Rights and terms to check before you publish or sell the audio")
+            explain(
+                _("Rights and terms to check before you publish or sell the audio"),
+                notes_btn,
             )
             notes_btn.clicked.connect(self._show_usage_notes)
             self.tabs.setCornerWidget(notes_btn)
@@ -609,6 +624,13 @@ def main(locale: str | None = None) -> int:
             self.start_btn = QPushButton(_("Start"))
             self.cancel_btn = QPushButton(_("Cancel"))
             self.cancel_btn.setEnabled(False)
+            explain(
+                _(
+                    "Stops once the requests already sent have finished. The finished "
+                    "parts are kept and used the next time."
+                ),
+                self.cancel_btn,
+            )
             self.start_btn.clicked.connect(self._start)
             self.cancel_btn.clicked.connect(self._cancel)
             btns.addWidget(self.start_btn)
@@ -798,7 +820,7 @@ def main(locale: str | None = None) -> int:
 
             self.voice_gender_combo = QComboBox()
             self.voice_gender_combo.addItem(_("Any gender"), "all")
-            self.voice_gender_combo.setToolTip(_("Show only voices of this gender"))
+            explain(_("Show only voices of this gender"), self.voice_gender_combo)
             self.voice_gender_combo.addItem(_("Male"), "male")
             self.voice_gender_combo.addItem(_("Female"), "female")
             self.voice_gender_combo.currentIndexChanged.connect(
@@ -821,8 +843,9 @@ def main(locale: str | None = None) -> int:
             )
             self.preview_btn.failed.connect(self._on_preview_failed)
             fish_btn = QPushButton(_("Fish Audio voices…"))
-            fish_btn.setToolTip(
-                _("Register voices made on Fish Audio, such as a copy of your own voice")
+            explain(
+                _("Register voices made on Fish Audio, such as a copy of your own voice"),
+                fish_btn,
             )
             fish_btn.clicked.connect(self._edit_fish_voices)
             form.addRow(
@@ -848,28 +871,21 @@ def main(locale: str | None = None) -> int:
             self.tts_speed_spin.setSingleStep(0.05)
             self.tts_speed_spin.setValue(1.0)
             self.tts_speed_spin.setSuffix("×")
-            self.tts_speed_spin.setToolTip(
-                _("Speaking speed. Speech is fitted to the cue times separately.")
-            )
             self.tts_speed_spin.valueChanged.connect(self._save_current_settings)
             self.tts_speed_spin.valueChanged.connect(
                 lambda *_args: self.preview_btn.stop()
             )
             form.addRow(_("Speaking speed (0.7–1.5)"), self.tts_speed_spin)
             self.readings_btn = QPushButton()
-            self.readings_btn.setToolTip(
-                _("Register how names and other words are read aloud")
+            explain(
+                _("Register how names and other words are read aloud"),
+                self.readings_btn,
             )
             self.readings_btn.clicked.connect(self._edit_readings)
             self.lang_combo.currentIndexChanged.connect(self._refresh_readings_button)
             self._refresh_readings_button()
             form.addRow(_("Readings"), self.readings_btn)
             self.out_edit = QLineEdit(str((Path.cwd() / DEFAULT_OUT_ROOT).resolve()))
-            self.out_edit.setToolTip(
-                _("Audio file name: <SRT name>_<path ID>_<lang>.wav")
-                + "\n"
-                + _("The path ID is a 12-digit identifier made from the input file path")
-            )
             browse_out = QPushButton("…")
             browse_out.clicked.connect(self._browse_out_dir)
             form.addRow(_("Output folder"), field_row(self.out_edit, browse_out))
@@ -877,13 +893,15 @@ def main(locale: str | None = None) -> int:
             form.addRow("", self.dry_run_cb)
 
             copy_styles_btn = QPushButton(_("Copy speech settings to translated SRTs"))
-            copy_styles_btn.setToolTip(
-                _("Copy the style, speed and voice of each cue to translated SRTs with the same cue numbers and times.")
+            explain(
+                _("Copy the style, speed and voice of each cue to translated SRTs with the same cue numbers and times."),
+                copy_styles_btn,
             )
             copy_styles_btn.clicked.connect(self._copy_speech_styles)
             multi_btn = QPushButton(_("Build several languages…"))
-            multi_btn.setToolTip(
-                _("Create the audio of several SRTs, each with its language and voice")
+            explain(
+                _("Create the audio of several SRTs, each with its language and voice"),
+                multi_btn,
             )
             multi_btn.clicked.connect(self._start_multi_build)
             translated = field_row(copy_styles_btn, multi_btn)
@@ -904,17 +922,11 @@ def main(locale: str | None = None) -> int:
             self.limit_spin.setRange(0, 100000)
             self.limit_spin.setSpecialValueText(_("all"))
             self.limit_spin.setValue(0)
-            self.limit_spin.setToolTip(
-                _("Process only the first N cues. 0 = all cues in the SRT.")
-            )
             details.add(_("Max cues (0 = all)"), self.limit_spin, name=_("Max cues"))
 
             self.build_parallel_spin = QSpinBox()
             self.build_parallel_spin.setRange(1, 4)
             self.build_parallel_spin.setValue(2)
-            self.build_parallel_spin.setToolTip(
-                _("Concurrent API requests for Japanese yomi and TTS (up to 4)")
-            )
             self.build_parallel_spin.valueChanged.connect(self._save_current_settings)
             details.add(_("Parallel API requests"), self.build_parallel_spin)
             self.ja_yomi_cb = QCheckBox(_("Japanese yomi (kanji → hiragana)"))
@@ -930,6 +942,98 @@ def main(locale: str | None = None) -> int:
             )
             details.add("", self.no_cache_cb, name=_("Ignore caches"))
 
+            explain(
+                _(
+                    "Edit the text and the times, and set the voice, style and speed "
+                    "of single cues"
+                ),
+                edit_srt_btn,
+            )
+            explain(_("Finds the language from the text (paid API)"), detect_btn)
+            explain_rows(
+                form,
+                (self.srt_edit, _("The subtitles to read aloud")),
+                (
+                    self.lang_combo,
+                    _(
+                        "The language to speak. It is taken from the end of the file "
+                        "name, such as talk_ja_en.srt. Change it if it is wrong."
+                    ),
+                ),
+                (
+                    self.voice_combo,
+                    _(
+                        "The voice for all cues. Single cues can have another voice, "
+                        "which you set in the SRT editor."
+                    ),
+                ),
+                (
+                    self.tts_speed_spin,
+                    _(
+                        "Normally 1.0. Speech that is too long for its cue is sped up "
+                        "automatically, whatever you set here."
+                    ),
+                ),
+                (self.readings_btn, _("Register how names and other words are read aloud")),
+                (
+                    self.out_edit,
+                    _(
+                        "The audio is saved here, in a folder for each language. The "
+                        "12 characters in the file name stand for the place of the SRT, "
+                        "so that SRTs with the same name are not mixed up."
+                    ),
+                ),
+                (
+                    self.dry_run_cb,
+                    _(
+                        "Shows the number of characters and the cost first. No audio is "
+                        "made and nothing is charged."
+                    ),
+                ),
+                (translated, _("For SRTs that you made on the Translate tab")),
+            )
+            explain_rows(
+                details.form,
+                (
+                    self.base_wav_edit,
+                    _(
+                        "Puts the speech onto existing audio, such as music. Leave it "
+                        "empty for speech only."
+                    ),
+                ),
+                (
+                    self.limit_spin,
+                    _(
+                        "Only this many cues from the start are made. Use about 3 for a "
+                        "cheap trial; 0 means all."
+                    ),
+                ),
+                (
+                    self.build_parallel_spin,
+                    _(
+                        "How many requests are sent at the same time. Lower it when "
+                        "“HTTP 429” appears."
+                    ),
+                ),
+                (
+                    self.ja_yomi_cb,
+                    _(
+                        "Changes kanji to hiragana before speaking, so that fewer words "
+                        "are misread. For Grok voices only."
+                    ),
+                ),
+                (
+                    self.strip_emoticons_cb,
+                    _("Faces made of characters, such as (^_^), are not read aloud."),
+                ),
+                (
+                    self.no_cache_cb,
+                    _(
+                        "Normally off: finished speech is used again at no cost. Turn it "
+                        "on to have the same text spoken anew."
+                    ),
+                ),
+            )
             align_labels(form, details.form)
             layout.addLayout(form)
             layout.addWidget(details)
@@ -1059,9 +1163,6 @@ def main(locale: str | None = None) -> int:
             remove_btn = QPushButton(_("Remove selected"))
             remove_btn.clicked.connect(self._remove_volume_files)
             self.volume_clear_btn = QPushButton(_("Clear list"))
-            self.volume_clear_btn.setToolTip(
-                _("Clears the list only; audio files are not deleted")
-            )
             self.volume_clear_btn.clicked.connect(self._clear_volume_files)
             file_buttons.addWidget(add_btn)
             file_buttons.addWidget(remove_btn)
@@ -1070,7 +1171,8 @@ def main(locale: str | None = None) -> int:
             layout.addLayout(file_buttons)
 
             target_row = QHBoxLayout()
-            target_row.addWidget(QLabel(_("Target loudness")))
+            target_label = QLabel(_("Target loudness"))
+            target_row.addWidget(target_label)
             self.lufs_spin = QDoubleSpinBox()
             self.lufs_spin.setRange(-36.0, -5.0)
             self.lufs_spin.setDecimals(1)
@@ -1094,6 +1196,35 @@ def main(locale: str | None = None) -> int:
             action_row.addWidget(self.volume_measure_btn)
             action_row.addWidget(self.volume_normalize_btn)
             layout.addLayout(action_row)
+            explain(_("Adds WAV files. You can also drop them onto the list."), add_btn)
+            explain(
+                _("Clears the list only; audio files are not deleted"),
+                remove_btn,
+                self.volume_clear_btn,
+            )
+            target_label.setCursor(Qt.CursorShape.WhatsThisCursor)
+            explain(
+                _(
+                    "The closer to 0, the louder. -14 is a common value for video "
+                    "sites."
+                ),
+                target_label,
+                self.lufs_spin,
+            )
+            explain(
+                _(
+                    "Shows how loud the files are that you selected in the list. "
+                    "Nothing is changed."
+                ),
+                self.volume_measure_btn,
+            )
+            explain(
+                _(
+                    "Saves a copy with the target loudness of the files that you "
+                    "selected in the list. The originals stay as they are."
+                ),
+                self.volume_normalize_btn,
+            )
             self.volume_files.itemSelectionChanged.connect(
                 self._refresh_volume_action_buttons
             )
@@ -1317,9 +1448,6 @@ def main(locale: str | None = None) -> int:
             browse_g = QPushButton("…")
             browse_g.clicked.connect(self._browse_glossary)
             suggest_g = QPushButton(_("Suggest"))
-            suggest_g.setToolTip(
-                _("Generate glossary from source SRT via xAI Responses API")
-            )
             suggest_g.clicked.connect(self._suggest_glossary)
             form.addRow(
                 _("Glossary (JSON)"),
@@ -1354,12 +1482,6 @@ def main(locale: str | None = None) -> int:
             self.tr_parallel_spin = QSpinBox()
             self.tr_parallel_spin.setRange(1, 4)
             self.tr_parallel_spin.setValue(4)
-            self.tr_parallel_spin.setToolTip(
-                _(
-                    "Maximum concurrent API requests over all target languages; "
-                    "1 = serial"
-                )
-            )
             details.add(_("Parallel API requests"), self.tr_parallel_spin)
 
             self.tr_effort_combo = QComboBox()
@@ -1369,9 +1491,6 @@ def main(locale: str | None = None) -> int:
                 ("high", _("High (slow, costs more)")),
             ):
                 self.tr_effort_combo.addItem(label, effort)
-            self.tr_effort_combo.setToolTip(
-                _("How deeply the model thinks before it translates")
-            )
             details.add(_("Thinking depth"), self.tr_effort_combo)
 
             self.tr_dry_run_cb = QCheckBox(_("Dry-run (estimate only, no API request)"))
@@ -1386,11 +1505,95 @@ def main(locale: str | None = None) -> int:
             self.tr_naming_combo = QComboBox()
             self.tr_naming_combo.addItem(_("{stem}_{lang}.srt"), "stem")
             self.tr_naming_combo.addItem("GRAN_TENKU_{lang}.srt", "gran_tenku")
-            self.tr_naming_combo.setToolTip(
-                _("File names: stem → <SRT name>_<lang>.srt / gran_tenku → GRAN_TENKU_<lang>.srt")
-            )
             details.add(_("File naming"), self.tr_naming_combo)
 
+            explain(_("Finds the language from the text (paid API)"), detect_btn)
+            explain(
+                _(
+                    "Makes a glossary from words that appear often in the source SRT "
+                    "(paid API). Check it before you translate."
+                ),
+                suggest_g,
+            )
+            explain_rows(
+                form,
+                (self.tr_srt_edit, _("The subtitles to translate")),
+                (self.tr_source_combo, _("The language of the source SRT")),
+                (
+                    self.tr_target_list,
+                    _("The languages to translate into. Tick as many as you need."),
+                ),
+                (
+                    self.tr_out_edit,
+                    _("The translations are saved here, in a folder for each language"),
+                ),
+                (
+                    self.tr_glossary_edit,
+                    _("A file that fixes how names and terms are translated (optional)"),
+                ),
+                (
+                    self.tr_dry_run_cb,
+                    _(
+                        "Shows the number of cues, characters and requests first. "
+                        "Nothing is translated or charged."
+                    ),
+                ),
+            )
+            explain_rows(
+                details.form,
+                (
+                    self.tr_length_combo,
+                    _(
+                        "Off: ignores the length.\n"
+                        "Hint: asks for lines that take as long to say as the source.\n"
+                        "Enforce: also shortens lines that are too long, at extra cost.\n"
+                        "Report only: just lists the lines that are too long."
+                    ),
+                ),
+                (
+                    self.tr_limit_spin,
+                    _(
+                        "Only this many cues from the start are made. Use about 3 for a "
+                        "cheap trial; 0 means all."
+                    ),
+                ),
+                (
+                    self.tr_batch_spin,
+                    _("How many cues are sent in one request. Normally leave it at 20."),
+                ),
+                (
+                    self.tr_parallel_spin,
+                    _(
+                        "How many requests are sent at the same time. Lower it when "
+                        "“HTTP 429” appears."
+                    ),
+                ),
+                (
+                    self.tr_effort_combo,
+                    _(
+                        "Deeper thinking is slower and costs more. Try it when the "
+                        "translation is not good enough."
+                    ),
+                ),
+                (
+                    self.tr_fail_fast_cb,
+                    _("Normally off: when one language fails, the others are still made."),
+                ),
+                (
+                    self.tr_no_cache_cb,
+                    _(
+                        "Turn it on after changing the glossary, the length or the "
+                        "thinking depth. Everything is translated and charged again."
+                    ),
+                ),
+                (
+                    self.tr_naming_combo,
+                    _(
+                        "The first choice keeps the name of the source SRT. The second "
+                        "always uses the name GRAN_TENKU."
+                    ),
+                ),
+            )
             align_labels(form, details.form)
             layout.addLayout(form)
             layout.addWidget(details)

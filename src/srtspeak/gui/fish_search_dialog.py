@@ -28,6 +28,7 @@ from srtspeak.core.languages import list_language_options
 from srtspeak.core.voices import VoiceOption, voice_gender
 from srtspeak.gui.background import BackgroundCall
 from srtspeak.gui.voice_preview import SamplePlayer
+from srtspeak.gui.tooltips import explain
 from srtspeak.i18n import N_, _
 
 SORTS = (
@@ -101,8 +102,9 @@ class FishSearchDialog(QDialog):
         for value, label in SORTS:
             self.sort_combo.addItem(_(label), value)
         self.licensed_cb = QCheckBox(_("Only voices licensed by Fish Audio"))
-        self.licensed_cb.setToolTip(
-            _("Voices whose rights Fish Audio obtained from the owner of the voice")
+        explain(
+            _("Voices whose rights Fish Audio obtained from the owner of the voice"),
+            self.licensed_cb,
         )
         second = QHBoxLayout()
         for label, widget in (
