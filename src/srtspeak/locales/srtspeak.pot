@@ -252,10 +252,6 @@ msgstr ""
 msgid "BCP-47 language code override"
 msgstr ""
 
-#: src/srtspeak/cli.py:712
-msgid "output root directory (lang id always appended; default: out)"
-msgstr ""
-
 #: src/srtspeak/cli.py:718 src/srtspeak/cli.py:845
 msgid "work directory root (default: out/work)"
 msgstr ""
@@ -374,10 +370,6 @@ msgstr ""
 msgid "empty translation policy (default: fail)"
 msgstr ""
 
-#: src/srtspeak/cli.py:868
-msgid "cues per Responses request (default: 8)"
-msgstr ""
-
 #: src/srtspeak/cli.py:873 src/srtspeak/cli.py:944
 msgid "Grok model id (default: grok-4.7)"
 msgstr ""
@@ -392,10 +384,6 @@ msgstr ""
 
 #: src/srtspeak/cli.py:894
 msgid "ignore existing translate caches; still write fresh"
-msgstr ""
-
-#: src/srtspeak/cli.py:900
-msgid "output SRT naming (default: stem)"
 msgstr ""
 
 #: src/srtspeak/cli.py:906
@@ -681,11 +669,6 @@ msgstr ""
 msgid "SRT parse error: the following problems were found:"
 msgstr ""
 
-#: src/srtspeak/core/srt_parser.py:84
-#, python-brace-format
-msgid "cannot decode SRT as UTF-8/cp932/shift_jis/euc_jp: {path} ({detail})"
-msgstr ""
-
 #: src/srtspeak/core/srt_parser.py:117
 #, python-brace-format
 msgid "invalid timestamp: {value} (expected HH:MM:SS,mmm or HH:MM:SS.mmm)"
@@ -882,12 +865,6 @@ msgstr ""
 msgid "Save on this PC"
 msgstr ""
 
-#: src/srtspeak/gui/app.py:341
-msgid ""
-"Save via OS credential store (Windows Credential Locker / macOS Keychain "
-"/ Linux Secret Service). Backend: "
-msgstr ""
-
 #: src/srtspeak/gui/app.py:348 src/srtspeak/gui/app.py:446
 msgid "No secure store. Install: pip install keyring (or set XAI_API_KEY)."
 msgstr ""
@@ -935,18 +912,6 @@ msgstr ""
 
 #: src/srtspeak/gui/app.py:412
 msgid "No API key yet — paste above"
-msgstr ""
-
-#: src/srtspeak/gui/app.py:423
-msgid "Already set via env — typing optional"
-msgstr ""
-
-#: src/srtspeak/gui/app.py:425 src/srtspeak/gui/app.py:427
-msgid "Already loaded — typing optional"
-msgstr ""
-
-#: src/srtspeak/gui/app.py:429
-msgid "Session key ready — typing optional"
 msgstr ""
 
 #: src/srtspeak/gui/app.py:431
@@ -1045,10 +1010,6 @@ msgstr ""
 msgid "all"
 msgstr ""
 
-#: src/srtspeak/gui/app.py:579
-msgid "Process only the first N cues. 0 = all cues in the SRT."
-msgstr ""
-
 #: src/srtspeak/gui/app.py:581 src/srtspeak/gui/app.py:700
 msgid "Max cues (0 = all)"
 msgstr ""
@@ -1093,10 +1054,6 @@ msgstr ""
 msgid "Suggest"
 msgstr ""
 
-#: src/srtspeak/gui/app.py:674
-msgid "Generate glossary from source SRT via xAI Responses API"
-msgstr ""
-
 #: src/srtspeak/gui/app.py:683
 msgid "Glossary (JSON)"
 msgstr ""
@@ -1123,18 +1080,6 @@ msgstr ""
 
 #: src/srtspeak/gui/app.py:735
 msgid "Batch size"
-msgstr ""
-
-#: src/srtspeak/gui/app.py:744
-msgid "Maximum concurrent translation API requests; 1 = serial"
-msgstr ""
-
-#: src/srtspeak/gui/app.py:746
-msgid "Parallel requests"
-msgstr ""
-
-#: src/srtspeak/cli.py:878
-msgid "maximum concurrent translation requests (default: 1)"
 msgstr ""
 
 #: src/srtspeak/gui/app.py:707
@@ -1755,9 +1700,6 @@ msgstr ""
 msgid "spoken length [{tgt}]: about {ratio}x the source (estimate)"
 msgstr ""
 
-msgid "Maximum concurrent API requests over all target languages; 1 = serial"
-msgstr ""
-
 msgid "Low (fast, default)"
 msgstr ""
 
@@ -1765,9 +1707,6 @@ msgid "Medium"
 msgstr ""
 
 msgid "High (slow, costs more)"
-msgstr ""
-
-msgid "How deeply the model thinks before it translates"
 msgstr ""
 
 msgid "Thinking depth"
@@ -1791,19 +1730,7 @@ msgstr ""
 msgid "Copy the style, speed and voice of each cue to translated SRTs with the same cue numbers and times."
 msgstr ""
 
-msgid "Audio file name: <SRT name>_<path ID>_<lang>.wav"
-msgstr ""
-
-msgid "The path ID is a 12-digit identifier made from the input file path"
-msgstr ""
-
-msgid "Concurrent API requests for Japanese yomi and TTS (up to 4)"
-msgstr ""
-
 msgid "Parallel API requests"
-msgstr ""
-
-msgid "Speaking speed. Speech is fitted to the cue times separately."
 msgstr ""
 
 msgid "Speaking speed (0.7–1.5)"
@@ -1855,9 +1782,6 @@ msgid "{title}: {ok}/{total} succeeded"
 msgstr ""
 
 msgid "Files: {total}  OK: {ok}  Errors: {errors}"
-msgstr ""
-
-msgid "File names: stem → <SRT name>_<lang>.srt / gran_tenku → GRAN_TENKU_<lang>.srt"
 msgstr ""
 
 msgid "Speech settings"
@@ -2456,4 +2380,172 @@ msgid "As of December 2026. Terms change, and this is not legal advice: check th
 msgstr ""
 
 msgid "File not found."
+msgstr ""
+
+msgid "Paste the API key of xAI here. It is used until you close srtspeak, unless you save it on this PC."
+msgstr ""
+
+msgid "Use another key than the one that is set, or delete the saved key"
+msgstr ""
+
+msgid "Deletes the key saved on this PC. A key in an environment variable stays."
+msgstr ""
+
+msgid "Stops once the requests already sent have finished. The finished parts are kept and used the next time."
+msgstr ""
+
+msgid "Edit the text and the times, and set the voice, style and speed of single cues"
+msgstr ""
+
+msgid "Finds the language from the text (paid API)"
+msgstr ""
+
+msgid "The subtitles to read aloud"
+msgstr ""
+
+msgid "The language to speak. It is taken from the end of the file name, such as talk_ja_en.srt. Change it if it is wrong."
+msgstr ""
+
+msgid "The voice for all cues. Single cues can have another voice, which you set in the SRT editor."
+msgstr ""
+
+msgid "Normally 1.0. Speech that is too long for its cue is sped up automatically, whatever you set here."
+msgstr ""
+
+msgid "The audio is saved here, in a folder for each language. The 12 characters in the file name stand for the place of the SRT, so that SRTs with the same name are not mixed up."
+msgstr ""
+
+msgid "Shows the number of characters and the cost first. No audio is made and nothing is charged."
+msgstr ""
+
+msgid "For SRTs that you made on the Translate tab"
+msgstr ""
+
+msgid "Puts the speech onto existing audio, such as music. Leave it empty for speech only."
+msgstr ""
+
+msgid "Only this many cues from the start are made. Use about 3 for a cheap trial; 0 means all."
+msgstr ""
+
+msgid "How many requests are sent at the same time. Lower it when “HTTP 429” appears."
+msgstr ""
+
+msgid "Changes kanji to hiragana before speaking, so that fewer words are misread. For Grok voices only."
+msgstr ""
+
+msgid "Faces made of characters, such as (^_^), are not read aloud."
+msgstr ""
+
+msgid "Normally off: finished speech is used again at no cost. Turn it on to have the same text spoken anew."
+msgstr ""
+
+msgid "Adds WAV files. You can also drop them onto the list."
+msgstr ""
+
+msgid "The closer to 0, the louder. -14 is a common value for video sites."
+msgstr ""
+
+msgid "Shows how loud the files are that you selected in the list. Nothing is changed."
+msgstr ""
+
+msgid "Saves a copy with the target loudness of the files that you selected in the list. The originals stay as they are."
+msgstr ""
+
+msgid "Makes a glossary from words that appear often in the source SRT (paid API). Check it before you translate."
+msgstr ""
+
+msgid "The subtitles to translate"
+msgstr ""
+
+msgid "The language of the source SRT"
+msgstr ""
+
+msgid "The languages to translate into. Tick as many as you need."
+msgstr ""
+
+msgid "The translations are saved here, in a folder for each language"
+msgstr ""
+
+msgid "A file that fixes how names and terms are translated (optional)"
+msgstr ""
+
+msgid "Shows the number of cues, characters and requests first. Nothing is translated or charged."
+msgstr ""
+
+msgid "Off: ignores the length.\nHint: asks for lines that take as long to say as the source.\nEnforce: also shortens lines that are too long, at extra cost.\nReport only: just lists the lines that are too long."
+msgstr ""
+
+msgid "How many cues are sent in one request. Normally leave it at 20."
+msgstr ""
+
+msgid "Deeper thinking is slower and costs more. Try it when the translation is not good enough."
+msgstr ""
+
+msgid "Normally off: when one language fails, the others are still made."
+msgstr ""
+
+msgid "Turn it on after changing the glossary, the length or the thinking depth. Everything is translated and charged again."
+msgstr ""
+
+msgid "The first choice keeps the name of the source SRT. The second always uses the name GRAN_TENKU."
+msgstr ""
+
+msgid "Hours:minutes:seconds,milliseconds, such as 00:01:23,456"
+msgstr ""
+
+msgid "The text that is shown as the subtitle"
+msgstr ""
+
+msgid "Only for speaking. Write here what is to be said instead of the subtitle, such as a shorter text or a reading in hiragana."
+msgstr ""
+
+msgid "Puts a pause, a laugh or the like where the cursor is in the text above"
+msgstr ""
+
+msgid "How this cue is spoken, such as in a whisper"
+msgstr ""
+
+msgid "Another voice for this cue only"
+msgstr ""
+
+msgid "Normally off: the cue then has the speed of the Build tab."
+msgstr ""
+
+msgid "Changes all cues that are selected in the list at once. What is set to “No change” stays as it is in each cue."
+msgstr ""
+
+msgid "Deletes the cues selected in the list. This cannot be undone."
+msgstr ""
+
+msgid "Saves the changes to the SRT that is open"
+msgstr ""
+
+msgid "Saves under a new name. You then continue with the new file."
+msgstr ""
+
+msgid "Adds the voices that you made on Fish Audio to the list below"
+msgstr ""
+
+msgid "Searches the public voices of Fish Audio. Listening is free of charge."
+msgstr ""
+
+msgid "Keeps the key on this PC, so that you need not enter it again"
+msgstr ""
+
+msgid "The key that you made on the Fish Audio website. It is not the key of xAI."
+msgstr ""
+
+msgid "Both speak with the same quality. They differ in price and in use."
+msgstr ""
+
+msgid "Open a voice on the Fish Audio website and paste its address here"
+msgstr ""
+
+msgid "Removes the voices from this list. They stay on Fish Audio."
+msgstr ""
+
+msgid "Removes them from this list only; the files stay"
+msgstr ""
+
+msgid "To see the total cost first, close this window and tick “Dry-run” on the Build tab."
 msgstr ""

@@ -255,10 +255,6 @@ msgstr "内部言語キー ja/en/pt"
 msgid "BCP-47 language code override"
 msgstr "BCP-47 言語コードの上書き"
 
-#: src/srtspeak/cli.py:712
-msgid "output root directory (lang id always appended; default: out)"
-msgstr "出力ルート（言語 ID を必ず付与・既定: out）"
-
 #: src/srtspeak/cli.py:718 src/srtspeak/cli.py:845
 msgid "work directory root (default: out/work)"
 msgstr "作業ディレクトリのルート（既定: out/work）"
@@ -375,10 +371,6 @@ msgstr "長さ制御モード（既定: hint）"
 msgid "empty translation policy (default: fail)"
 msgstr "空翻訳の扱い（既定: fail）"
 
-#: src/srtspeak/cli.py:868
-msgid "cues per Responses request (default: 8)"
-msgstr "Responses API 1リクエストあたりの字幕数（既定: 8）"
-
 #: src/srtspeak/cli.py:873 src/srtspeak/cli.py:944
 msgid "Grok model id (default: grok-4.7)"
 msgstr "Grok モデル ID（既定: grok-4.7）"
@@ -394,10 +386,6 @@ msgstr "最初の対象言語エラーで停止"
 #: src/srtspeak/cli.py:894
 msgid "ignore existing translate caches; still write fresh"
 msgstr "既存の翻訳キャッシュを無視（新規は書き込む）"
-
-#: src/srtspeak/cli.py:900
-msgid "output SRT naming (default: stem)"
-msgstr "出力 SRT 命名（既定: stem）"
 
 #: src/srtspeak/cli.py:906
 msgid "suggest glossary JSON from SRT via xAI Responses API"
@@ -682,11 +670,6 @@ msgstr "SRT解析エラー: {detail}"
 msgid "SRT parse error: the following problems were found:"
 msgstr "SRT解析エラー: 以下の問題が見つかりました:"
 
-#: src/srtspeak/core/srt_parser.py:84
-#, python-brace-format
-msgid "cannot decode SRT as UTF-8/cp932/shift_jis/euc_jp: {path} ({detail})"
-msgstr "SRT を UTF-8/cp932/shift_jis/euc_jp で復号できません: {path}（{detail}）"
-
 #: src/srtspeak/core/srt_parser.py:117
 #, python-brace-format
 msgid "invalid timestamp: {value} (expected HH:MM:SS,mmm or HH:MM:SS.mmm)"
@@ -898,12 +881,6 @@ msgstr "APIキー（XAI_API_KEY）"
 msgid "Save on this PC"
 msgstr "このPCに保存"
 
-#: src/srtspeak/gui/app.py:341
-msgid ""
-"Save via OS credential store (Windows Credential Locker / macOS Keychain / "
-"Linux Secret Service). Backend: "
-msgstr "OSの資格情報ストアに保存します（Windows 資格情報マネージャー / macOS キーチェーン / Linux Secret Service）。保存先: "
-
 #: src/srtspeak/gui/app.py:348 src/srtspeak/gui/app.py:446
 msgid "No secure store. Install: pip install keyring (or set XAI_API_KEY)."
 msgstr "安全な保存先がありません。pip install keyring を実行するか、環境変数 XAI_API_KEY を設定してください。"
@@ -952,18 +929,6 @@ msgstr "APIキー準備OK（このセッション）"
 #: src/srtspeak/gui/app.py:412
 msgid "No API key yet — paste above"
 msgstr "APIキー未設定 — 上に貼り付け"
-
-#: src/srtspeak/gui/app.py:423
-msgid "Already set via env — typing optional"
-msgstr "環境変数で設定済み — 入力不要"
-
-#: src/srtspeak/gui/app.py:425 src/srtspeak/gui/app.py:427
-msgid "Already loaded — typing optional"
-msgstr "読み込み済み — 入力不要"
-
-#: src/srtspeak/gui/app.py:429
-msgid "Session key ready — typing optional"
-msgstr "セッションキー準備OK — 入力不要"
 
 #: src/srtspeak/gui/app.py:431
 msgid "Paste API key here"
@@ -1061,10 +1026,6 @@ msgstr "ベース WAV（重ね先）"
 msgid "all"
 msgstr "すべて"
 
-#: src/srtspeak/gui/app.py:579
-msgid "Process only the first N cues. 0 = all cues in the SRT."
-msgstr "先頭から N 件の字幕だけ処理します。0 ですべて。"
-
 #: src/srtspeak/gui/app.py:581 src/srtspeak/gui/app.py:700
 msgid "Max cues (0 = all)"
 msgstr "最大字幕数（0=すべて）"
@@ -1109,10 +1070,6 @@ msgstr "クリア"
 msgid "Suggest"
 msgstr "提案"
 
-#: src/srtspeak/gui/app.py:674
-msgid "Generate glossary from source SRT via xAI Responses API"
-msgstr "xAI Responses API で元 SRT から用語集を生成"
-
 #: src/srtspeak/gui/app.py:683
 msgid "Glossary (JSON)"
 msgstr "用語集（JSON）"
@@ -1140,18 +1097,6 @@ msgstr "訳文の長さ"
 #: src/srtspeak/gui/app.py:735
 msgid "Batch size"
 msgstr "1回に訳す字幕数"
-
-#: src/srtspeak/gui/app.py:744
-msgid "Maximum concurrent translation API requests; 1 = serial"
-msgstr "同時に実行する翻訳APIリクエストの最大数（1 = 逐次処理）"
-
-#: src/srtspeak/gui/app.py:746
-msgid "Parallel requests"
-msgstr "並列リクエスト数"
-
-#: src/srtspeak/cli.py:878
-msgid "maximum concurrent translation requests (default: 1)"
-msgstr "翻訳APIの最大同時リクエスト数（既定: 1）"
 
 #: src/srtspeak/gui/app.py:707
 msgid "Dry-run (estimate only, no API request)"
@@ -1811,9 +1756,6 @@ msgstr "時間={seconds}秒 リクエスト={requests}"
 msgid "spoken length [{tgt}]: about {ratio}x the source (estimate)"
 msgstr "読み上げの長さ [{tgt}]: 元の約{ratio}倍（見積もり）"
 
-msgid "Maximum concurrent API requests over all target languages; 1 = serial"
-msgstr "同時に送るAPIリクエスト数の上限（全言語の合計）。1は直列"
-
 msgid "Low (fast, default)"
 msgstr "浅い（速い・既定）"
 
@@ -1822,9 +1764,6 @@ msgstr "ふつう"
 
 msgid "High (slow, costs more)"
 msgstr "深い（遅い・料金増）"
-
-msgid "How deeply the model thinks before it translates"
-msgstr "翻訳の前にモデルが考える深さ"
 
 msgid "Thinking depth"
 msgstr "考える深さ"
@@ -1847,20 +1786,8 @@ msgstr "音声スタイルをコピー…"
 msgid "Copy the style, speed and voice of each cue to translated SRTs with the same cue numbers and times."
 msgstr "現在のSRTの字幕番号・タイミングを照合し、複数の翻訳SRTへ抑揚・字幕別話速・字幕別の声を一括反映します。"
 
-msgid "Audio file name: <SRT name>_<path ID>_<lang>.wav"
-msgstr "音声ファイル名: <SRTベース名>_<入力パスID>_<lang>.wav"
-
-msgid "The path ID is a 12-digit identifier made from the input file path"
-msgstr "入力パスIDは入力ファイルパスから作る12桁の識別子です"
-
-msgid "Concurrent API requests for Japanese yomi and TTS (up to 4)"
-msgstr "同時に実行するAPIリクエスト数。日本語よみ変換とTTSに適用（最大4）"
-
 msgid "Parallel API requests"
 msgstr "同時に処理する数"
-
-msgid "Speaking speed. Speech is fitted to the cue times separately."
-msgstr "音声合成の話速。字幕時間への最終フィットは別途行います。"
 
 msgid "Speaking speed (0.7–1.5)"
 msgstr "話速 (0.7–1.5)"
@@ -1912,9 +1839,6 @@ msgstr "{title}: {ok}/{total} 件成功"
 
 msgid "Files: {total}  OK: {ok}  Errors: {errors}"
 msgstr "対象: {total} 件  成功: {ok} 件  エラー: {errors} 件"
-
-msgid "File names: stem → <SRT name>_<lang>.srt / gran_tenku → GRAN_TENKU_<lang>.srt"
-msgstr "命名規則: stem → <入力SRT名>_<lang>.srt / gran_tenku → GRAN_TENKU_<lang>.srt"
 
 msgid "Speech settings"
 msgstr "音声スタイル"
@@ -2514,3 +2438,171 @@ msgstr "2026年12月時点の内容です。規約は変わることがあり、
 
 msgid "File not found."
 msgstr "ファイルが見つかりません。"
+
+msgid "Paste the API key of xAI here. It is used until you close srtspeak, unless you save it on this PC."
+msgstr "xAIのAPIキーを貼り付けます。srtspeakを閉じるまで使います。次回も使うときは「このPCに保存」を押してください。"
+
+msgid "Use another key than the one that is set, or delete the saved key"
+msgstr "設定済みのキーとは別のキーを使うときや、保存したキーを削除するときに押します"
+
+msgid "Deletes the key saved on this PC. A key in an environment variable stays."
+msgstr "このPCに保存したキーを削除します。環境変数のキーは消えません。"
+
+msgid "Stops once the requests already sent have finished. The finished parts are kept and used the next time."
+msgstr "送信済みの分を受け取ってから止まります。できた分は残り、次に使われます。"
+
+msgid "Edit the text and the times, and set the voice, style and speed of single cues"
+msgstr "字幕の本文と時刻を直し、字幕ごとの声、抑揚、話速を設定します"
+
+msgid "Finds the language from the text (paid API)"
+msgstr "本文から言語を調べます（料金がかかります）"
+
+msgid "The subtitles to read aloud"
+msgstr "読み上げる字幕（SRT）です"
+
+msgid "The language to speak. It is taken from the end of the file name, such as talk_ja_en.srt. Change it if it is wrong."
+msgstr "読み上げる言語です。talk_ja_en.srt のように、ファイル名の最後から決まります。違うときは選び直してください。"
+
+msgid "The voice for all cues. Single cues can have another voice, which you set in the SRT editor."
+msgstr "全部の字幕で使う声です。字幕ごとに変えるときは、SRT編集画面で設定します。"
+
+msgid "Normally 1.0. Speech that is too long for its cue is sped up automatically, whatever you set here."
+msgstr "ふだんは1.0のままで大丈夫です。字幕の時間に収まらない音声は、ここの値に関係なく自動で速めます。"
+
+msgid "The audio is saved here, in a folder for each language. The 12 characters in the file name stand for the place of the SRT, so that SRTs with the same name are not mixed up."
+msgstr "音声の保存先です。言語ごとのフォルダに入ります。ファイル名の12文字はSRTの場所を表し、同じ名前のSRTの音声が混ざるのを防ぎます。"
+
+msgid "Shows the number of characters and the cost first. No audio is made and nothing is charged."
+msgstr "先に文字数と費用を確かめます。音声は作らず、料金もかかりません。"
+
+msgid "For SRTs that you made on the Translate tab"
+msgstr "翻訳タブで作ったSRTに使います"
+
+msgid "Puts the speech onto existing audio, such as music. Leave it empty for speech only."
+msgstr "BGMなどの音声に、読み上げを重ねます。空欄なら読み上げだけになります。"
+
+msgid "Only this many cues from the start are made. Use about 3 for a cheap trial; 0 means all."
+msgstr "先頭から何件の字幕を処理するかです。3件ほどにすると、安く試せます。0ですべて。"
+
+msgid "How many requests are sent at the same time. Lower it when “HTTP 429” appears."
+msgstr "同時に送る要求の数です。「HTTP 429」と出るときは減らしてください。"
+
+msgid "Changes kanji to hiragana before speaking, so that fewer words are misread. For Grok voices only."
+msgstr "漢字をひらがなに直してから読み上げ、読み間違いを減らします。Grokの声だけに使います。"
+
+msgid "Faces made of characters, such as (^_^), are not read aloud."
+msgstr "(^_^) のように文字で作った顔は読み上げません。"
+
+msgid "Normally off: finished speech is used again at no cost. Turn it on to have the same text spoken anew."
+msgstr "ふだんはオフにします。できた音声は料金なしで使い回されます。同じ文を読み直させたいときだけオンにします。"
+
+msgid "Adds WAV files. You can also drop them onto the list."
+msgstr "WAVファイルを追加します。一覧に重ねて（ドラッグ＆ドロップ）追加することもできます。"
+
+msgid "The closer to 0, the louder. -14 is a common value for video sites."
+msgstr "0に近いほど大きな音になります。動画サイト向けには、-14がよく使われます。"
+
+msgid "Shows how loud the files are that you selected in the list. Nothing is changed."
+msgstr "一覧で選んだ音声の大きさを調べます。音声は変わりません。"
+
+msgid "Saves a copy with the target loudness of the files that you selected in the list. The originals stay as they are."
+msgstr "一覧で選んだ音声を、目標の大きさにそろえて別の名前で保存します。元の音声は変わりません。"
+
+msgid "Makes a glossary from words that appear often in the source SRT (paid API). Check it before you translate."
+msgstr "元のSRTによく出る語から用語集を作ります（料金がかかります）。翻訳の前に中身を確かめてください。"
+
+msgid "The subtitles to translate"
+msgstr "翻訳する字幕（SRT）です"
+
+msgid "The language of the source SRT"
+msgstr "元の字幕の言語です"
+
+msgid "The languages to translate into. Tick as many as you need."
+msgstr "翻訳先の言語です。いくつでも選べます。"
+
+msgid "The translations are saved here, in a folder for each language"
+msgstr "翻訳したSRTの保存先です。言語ごとのフォルダに入ります"
+
+msgid "A file that fixes how names and terms are translated (optional)"
+msgstr "名前や用語の訳し方を決めておくファイルです（なくてもかまいません）"
+
+msgid "Shows the number of cues, characters and requests first. Nothing is translated or charged."
+msgstr "先に字幕の数、文字数、要求の回数を確かめます。翻訳せず、料金もかかりません。"
+
+msgid "Off: ignores the length.\nHint: asks for lines that take as long to say as the source.\nEnforce: also shortens lines that are too long, at extra cost.\nReport only: just lists the lines that are too long."
+msgstr "オフ: 長さを考えずに訳します。\nヒント: 元の文と同じくらいの時間で読める長さを目指します。\n強制: さらに、長すぎる訳を短くします（料金が増えます）。\nレポートのみ: 長すぎる訳を知らせるだけです。"
+
+msgid "How many cues are sent in one request. Normally leave it at 20."
+msgstr "1回の要求で送る字幕の数です。ふだんは20のままで大丈夫です。"
+
+msgid "Deeper thinking is slower and costs more. Try it when the translation is not good enough."
+msgstr "深くするほど遅く、料金も増えます。訳の質が気になるときに試してください。"
+
+msgid "Normally off: when one language fails, the others are still made."
+msgstr "ふだんはオフにします。1つの言語で失敗しても、残りの言語を続けます。"
+
+msgid "Turn it on after changing the glossary, the length or the thinking depth. Everything is translated and charged again."
+msgstr "用語集、訳文の長さ、考える深さを変えたあとにオンにします。すべて訳し直し、料金も再びかかります。"
+
+msgid "The first choice keeps the name of the source SRT. The second always uses the name GRAN_TENKU."
+msgstr "1つ目は元のファイル名を使います。2つ目は、いつも GRAN_TENKU という名前にします。"
+
+msgid "Hours:minutes:seconds,milliseconds, such as 00:01:23,456"
+msgstr "時:分:秒,ミリ秒 の形で書きます。例: 00:01:23,456"
+
+msgid "The text that is shown as the subtitle"
+msgstr "画面に字幕として出る文です"
+
+msgid "Only for speaking. Write here what is to be said instead of the subtitle, such as a shorter text or a reading in hiragana."
+msgstr "読み上げだけに使う文です。字幕と違う読み方をさせたいときに、短くした文やひらがなの読みを書きます。"
+
+msgid "Puts a pause, a laugh or the like where the cursor is in the text above"
+msgstr "上の文のカーソルの位置に、間や笑い声などを入れます"
+
+msgid "How this cue is spoken, such as in a whisper"
+msgstr "ささやくなど、この字幕の話し方です"
+
+msgid "Another voice for this cue only"
+msgstr "この字幕だけ、別の声にします"
+
+msgid "Normally off: the cue then has the speed of the Build tab."
+msgstr "ふだんはオフにします。オフなら、ビルドタブの話速になります。"
+
+msgid "Changes all cues that are selected in the list at once. What is set to “No change” stays as it is in each cue."
+msgstr "一覧で選んだ字幕を、まとめて変えます。「変更しない」の項目は、字幕ごとの設定が残ります。"
+
+msgid "Deletes the cues selected in the list. This cannot be undone."
+msgstr "一覧で選んだ字幕を削除します。元に戻せません。"
+
+msgid "Saves the changes to the SRT that is open"
+msgstr "開いているSRTに保存します"
+
+msgid "Saves under a new name. You then continue with the new file."
+msgstr "新しい名前で保存し、続けて新しいファイルを編集します"
+
+msgid "Adds the voices that you made on Fish Audio to the list below"
+msgstr "Fish Audioで作った自分の声を、下の一覧に追加します"
+
+msgid "Searches the public voices of Fish Audio. Listening is free of charge."
+msgstr "Fish Audioで公開されている声を探します。聴くだけなら無料です。"
+
+msgid "Keeps the key on this PC, so that you need not enter it again"
+msgstr "キーをこのPCに保存し、次回から入力しなくて済むようにします"
+
+msgid "The key that you made on the Fish Audio website. It is not the key of xAI."
+msgstr "Fish Audioのサイトで作ったキーです。xAIのキーとは別のものです。"
+
+msgid "Both speak with the same quality. They differ in price and in use."
+msgstr "声の質は同じです。料金と使える用途が違います。"
+
+msgid "Open a voice on the Fish Audio website and paste its address here"
+msgstr "Fish Audioのサイトで声のページを開き、そのURLを貼り付けます"
+
+msgid "Removes the voices from this list. They stay on Fish Audio."
+msgstr "この一覧から外します。Fish Audioの声は消えません。"
+
+msgid "Removes them from this list only; the files stay"
+msgstr "この一覧から外すだけで、ファイルは消えません"
+
+msgid "To see the total cost first, close this window and tick “Dry-run” on the Build tab."
+msgstr "先に費用の合計を見るときは、この画面を閉じ、ビルドタブの「ドライラン」にチェックを入れてください。"

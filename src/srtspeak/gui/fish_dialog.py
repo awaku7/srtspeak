@@ -44,6 +44,7 @@ from srtspeak.core.secrets import (
 from srtspeak.core.voices import FISH_PREFIX, VoiceOption, voice_gender
 from srtspeak.gui.background import BackgroundCall
 from srtspeak.gui.fish_search_dialog import FishSearchDialog
+from srtspeak.gui.tooltips import explain, explain_rows
 from srtspeak.i18n import N_, _
 
 MODEL_LABELS = {
@@ -118,6 +119,36 @@ class FishVoicesDialog(QDialog):
         self.find_btn = self._button(_("Find voices…"), self._find)
         form.addRow(_("Add a voice"), _row(self.add_edit, self.add_btn))
         form.addRow("", _row(self.find_btn, self.load_btn))
+        explain(
+            _("Adds the voices that you made on Fish Audio to the list below"),
+            self.load_btn,
+        )
+        explain(
+            _("Searches the public voices of Fish Audio. Listening is free of charge."),
+            self.find_btn,
+        )
+        explain(
+            _("Keeps the key on this PC, so that you need not enter it again"),
+            self.save_key_btn,
+        )
+        explain_rows(
+            form,
+            (
+                self.key_edit,
+                _(
+                    "The key that you made on the Fish Audio website. It is not the key "
+                    "of xAI."
+                ),
+            ),
+            (
+                self.model_combo,
+                _("Both speak with the same quality. They differ in price and in use."),
+            ),
+            (
+                self.add_edit,
+                _("Open a voice on the Fish Audio website and paste its address here"),
+            ),
+        )
         root.addLayout(form)
 
         self.table = QTableWidget(0, 3)
@@ -134,7 +165,11 @@ class FishVoicesDialog(QDialog):
         root.addWidget(self.status_label)
 
         buttons = QHBoxLayout()
-        buttons.addWidget(self._button(_("Delete selected"), self._delete))
+        delete_btn = self._button(_("Delete selected"), self._delete)
+        explain(
+            _("Removes the voices from this list. They stay on Fish Audio."), delete_btn
+        )
+        buttons.addWidget(delete_btn)
         buttons.addStretch(1)
         buttons.addWidget(self._button(_("Save"), self._save))
         buttons.addWidget(self._button(_("Close"), self.reject))

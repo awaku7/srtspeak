@@ -10,6 +10,7 @@ from PySide6.QtCore import QObject, Qt, QUrl, Signal
 from PySide6.QtWidgets import QPushButton, QWidget
 
 from srtspeak.core.voice_preview import PreviewRequest, cached_preview, ensure_preview
+from srtspeak.gui.tooltips import explain
 from srtspeak.i18n import _
 
 
@@ -81,11 +82,12 @@ class VoicePreviewButton(QPushButton):
         self._player: SamplePlayer | None = None
         self._state = "idle"
         self._run = 0
-        self.setToolTip(
+        explain(
             _(
                 "Plays a short sample. The first preview of each voice, language and "
                 "speed uses the paid TTS API; after that it plays from the cache."
-            )
+            ),
+            self,
         )
         self.clicked.connect(self._on_clicked)
         self._ready.connect(self._on_ready, Qt.ConnectionType.QueuedConnection)

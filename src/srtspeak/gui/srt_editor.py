@@ -52,6 +52,7 @@ from srtspeak.core.cue_preview import SpeechEstimate
 from srtspeak.core.fish_audio import registered_voices, voice_name
 from srtspeak.core.voices import list_builtin_voices, voice_label
 from srtspeak.gui.cue_preview import CuePreviewButton, PreviewJob
+from srtspeak.gui.tooltips import explain, explain_rows
 from srtspeak.i18n import _
 
 NEW_CUE_MS = 2_000
@@ -196,11 +197,12 @@ class SrtEditorDialog(QDialog):
         self.cue_list = QListWidget()
         self.cue_list.setMinimumWidth(250)
         self.cue_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
-        self.cue_list.setToolTip(_("Use Ctrl / Shift to select several cues."))
+        explain(_("Use Ctrl / Shift to select several cues."), self.cue_list)
         self.cue_list.currentRowChanged.connect(self._select_row)
         self.match_combo = QComboBox()
-        self.match_combo.setToolTip(
-            _("Selects every cue that uses the chosen voice or style.")
+        explain(
+            _("Selects every cue that uses the chosen voice or style."),
+            self.match_combo,
         )
         self.match_combo.activated.connect(self._select_matching)
         list_side = QWidget()
@@ -271,11 +273,12 @@ class SrtEditorDialog(QDialog):
         self.listen_btn.setVisible(make_preview is not None)
         self.listen_btn.made.connect(self._store_current)
         self.pace_label = QLabel("")
-        self.pace_label.setToolTip(
+        explain(
             _(
                 "An estimate from the text. After listening or a build it is the real "
                 "length of the speech."
-            )
+            ),
+            self.pace_label,
         )
         listen_row = QHBoxLayout()
         listen_row.setContentsMargins(0, 0, 0, 0)
@@ -300,6 +303,30 @@ class SrtEditorDialog(QDialog):
         ):
             changed.connect(lambda *_args: self._typing_timer.start())
 
+        time_help = _("Hours:minutes:seconds,milliseconds, such as 00:01:23,456")
+        explain_rows(
+            form,
+            (self.start_edit, time_help),
+            (self.end_edit, time_help),
+            (self.caption_edit, _("The text that is shown as the subtitle")),
+            (
+                self.tts_text_edit,
+                _(
+                    "Only for speaking. Write here what is to be said instead of the "
+                    "subtitle, such as a shorter text or a reading in hiragana."
+                ),
+            ),
+            (
+                self.tag_button,
+                _("Puts a pause, a laugh or the like where the cursor is in the text above"),
+            ),
+            (self.style_combo, _("How this cue is spoken, such as in a whisper")),
+            (self.voice_combo, _("Another voice for this cue only")),
+            (
+                self.speed_override,
+                _("Normally off: the cue then has the speed of the Build tab."),
+            ),
+        )
         body.addWidget(form_side)
         body.setStretchFactor(0, 2)
         body.setStretchFactor(1, 3)
@@ -332,6 +359,13 @@ class SrtEditorDialog(QDialog):
             bulk_row.addWidget(combo, stretch)
         bulk_row.addWidget(self.bulk_speed_spin)
         bulk_row.addWidget(self.bulk_apply_btn)
+        explain(
+            _(
+                "Changes all cues that are selected in the list at once. What is set "
+                "to “No change” stays as it is in each cue."
+            ),
+            bulk_box,
+        )
         root.addWidget(bulk_box)
 
         self.status_label = QLabel("")
@@ -348,8 +382,19 @@ class SrtEditorDialog(QDialog):
         )
         actions.addWidget(self.delete_btn)
         actions.addStretch(1)
-        actions.addWidget(self._create_button(_("Overwrite"), self._overwrite))
-        actions.addWidget(self._create_button(_("Save SRT as…"), self._save_as))
+        overwrite_btn = self._create_button(_("Overwrite"), self._overwrite)
+        save_as_btn = self._create_button(_("Save SRT as…"), self._save_as)
+        actions.addWidget(overwrite_btn)
+        actions.addWidget(save_as_btn)
+        explain(
+            _("Deletes the cues selected in the list. This cannot be undone."),
+            self.delete_btn,
+        )
+        explain(_("Saves the changes to the SRT that is open"), overwrite_btn)
+        explain(
+            _("Saves under a new name. You then continue with the new file."),
+            save_as_btn,
+        )
         actions.addWidget(self._create_button(_("Close"), self.reject))
         root.addLayout(actions)
 

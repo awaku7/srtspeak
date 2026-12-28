@@ -29,6 +29,7 @@ from srtspeak.core.languages import (
     resolve_language_code,
 )
 from srtspeak.core.voices import list_builtin_voices, voice_label
+from srtspeak.gui.tooltips import explain
 from srtspeak.i18n import _
 
 
@@ -100,9 +101,18 @@ class MultiBuildDialog(QDialog):
 
         buttons = QHBoxLayout()
         buttons.addWidget(self._button(_("Add SRTs…"), self._browse))
-        buttons.addWidget(self._button(_("Remove selected"), self._remove))
+        remove_btn = self._button(_("Remove selected"), self._remove)
+        explain(_("Removes them from this list only; the files stay"), remove_btn)
+        buttons.addWidget(remove_btn)
         buttons.addStretch(1)
         self.start_btn = self._button(_("Start"), self._start)
+        explain(
+            _(
+                "To see the total cost first, close this window and tick “Dry-run” on "
+                "the Build tab."
+            ),
+            self.start_btn,
+        )
         buttons.addWidget(self.start_btn)
         buttons.addWidget(self._button(_("Close"), self.reject))
         root.addLayout(buttons)

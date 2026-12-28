@@ -53,13 +53,10 @@ def test_set_locale_ja_translates() -> None:
 
 def test_parallel_request_control_translates() -> None:
     set_locale("en")
-    assert _("Parallel requests") == "Parallel requests"
+    assert _("Parallel API requests") == "Parallel API requests"
 
     set_locale("ja")
-    assert _("Parallel requests") == "並列リクエスト数"
-    assert "同時に実行" in _(
-        "Maximum concurrent translation API requests; 1 = serial"
-    )
+    assert _("Parallel API requests") == "同時に処理する数"
 
 
 def test_documented_voice_descriptions_translate() -> None:
