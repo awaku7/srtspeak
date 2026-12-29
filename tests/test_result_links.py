@@ -23,7 +23,7 @@ def _targets(html: str) -> list[Path]:
 
 
 def test_existing_files_become_links(tmp_path: Path) -> None:
-    weird = "変な ホテル & <1> #2 100%" if os.name != "nt" else "変な ホテル & '1' #2 100%"
+    weird = "変な ホテル & <1> #2 100%" if os.name != "nt" else "変な ホテル & 1 #2 100%"
     folder = tmp_path / weird
     folder.mkdir()
     track, report = folder / "a_ja.wav", folder / "report.json"
