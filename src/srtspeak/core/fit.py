@@ -9,7 +9,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from srtspeak.core.ffmpeg_resolve import resolve_ffmpeg
-from srtspeak.core.util import ms_to_samples, samples_to_ms, write_wav_pcm_mono_s16le
+from srtspeak.core.util import (
+    ms_to_samples,
+    open_wav_read,
+    samples_to_ms,
+    write_wav_pcm_mono_s16le,
+)
 
 
 @dataclass(frozen=True)
@@ -65,12 +70,12 @@ def hard_pad_samples(pcm: bytes, target_samples: int) -> bytes:
 
 
 def _read_duration_ms(path: Path) -> float:
-    with wave.open(str(path), "rb") as w:
+    with open_wav_read(path) as w:
         return samples_to_ms(w.getnframes(), w.getframerate())
 
 
 def _read_pcm(path: Path) -> tuple[bytes, int]:
-    with wave.open(str(path), "rb") as w:
+    with open_wav_read(path) as w:
         return w.readframes(w.getnframes()), w.getframerate()
 
 

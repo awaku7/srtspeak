@@ -6,7 +6,12 @@ import wave
 from pathlib import Path
 
 from srtspeak.core.srt_parser import Cue
-from srtspeak.core.util import ms_to_samples, read_wav_s16le, write_wav_pcm_s16le
+from srtspeak.core.util import (
+    ms_to_samples,
+    open_wav_read,
+    read_wav_s16le,
+    write_wav_pcm_s16le,
+)
 
 
 def _mix_mono_into_stereo(canvas: bytearray, mono: bytes, offset: int) -> None:
@@ -42,7 +47,7 @@ def _mix_pcm(base: bytearray, overlay: bytes, offset: int) -> None:
 
 
 def _detect_wav_rate(path: Path | str) -> int:
-    with wave.open(str(path), "rb") as w:
+    with open_wav_read(path) as w:
         return w.getframerate()
 
 
@@ -88,7 +93,7 @@ def place_cues(
         path = fitted_paths.get(cue.index)
         if path is None:
             continue
-        with wave.open(str(path), "rb") as w:
+        with open_wav_read(path) as w:
             if w.getnchannels() != 1 or w.getsampwidth() != 2:
                 raise ValueError(f"fitted wav must be mono s16le: {path}")
             if w.getframerate() != sr:

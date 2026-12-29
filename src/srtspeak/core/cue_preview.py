@@ -32,7 +32,7 @@ from srtspeak.core.speech_length import LENGTH_TOLERANCE, spoken_seconds
 from srtspeak.core.speech_profiles import CueSpeechProfile
 from srtspeak.core.srt_parser import Cue
 from srtspeak.core.text_sanitize import tts_speak_text
-from srtspeak.core.util import is_audio_file, wav_duration_ms
+from srtspeak.core.util import is_audio_file, open_wav_read, wav_duration_ms
 from srtspeak.core.voices import resolve_voice_id
 from srtspeak.i18n import _
 
@@ -75,7 +75,7 @@ def _cached_seconds(path: Path) -> float | None:
     if not is_audio_file(path):
         return None
     try:
-        with wave.open(str(path), "rb") as wav:
+        with open_wav_read(path) as wav:
             frames, rate = wav.getnframes(), wav.getframerate()
             size = wav.getnchannels() * wav.getsampwidth()
     except (OSError, EOFError, wave.Error):

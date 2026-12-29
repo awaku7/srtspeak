@@ -2,10 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
-## [0.1.11] - 2026-12-27
+## [0.2.1]
 
 ### Added
 - Sample subtitles (Japanese and English) come with srtspeak: a talk of about a minute, with a voice for each speaker. Choose one from "Sample" in the Build tab, or copy them with `srtspeak sample`.
+
+## [0.2.0] - 2026-12-29
+
+### Added
 - Every setting in the window has a short explanation that appears when the mouse rests on it.
 - The manuals start with "Your first audio" and a table to find what you want to do.
 - "Listen to this cue" in the SRT editor plays a single cue as a build would speak it, also before saving. A build reuses the audio.

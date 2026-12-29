@@ -20,7 +20,7 @@ SRT 多言語 TTS。各キューの開始・終了時刻へ音声を強制フィ
 | ffmpeg / ffprobe | PATH 上を推奨。無ければ optional `imageio-ffmpeg` |
 | API キー | 実 TTS / 翻訳 / 用語集 / ja_yomi 時のみ `XAI_API_KEY`（dry-run ではテキストモデルを呼ばない）。Fish Audio の声を使うときは `FISH_API_KEY` |
 
-パッケージ版: **0.1.11**（`pyproject.toml`）。
+パッケージ版: **0.2.0**（`pyproject.toml`）。
 
 ## インストール
 

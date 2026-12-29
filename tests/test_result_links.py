@@ -23,7 +23,8 @@ def _targets(html: str) -> list[Path]:
 
 
 def test_existing_files_become_links(tmp_path: Path) -> None:
-    folder = tmp_path / "変な ホテル & <1> #2 100%"
+    weird = "変な ホテル & <1> #2 100%" if os.name != "nt" else "変な ホテル & 1 #2 100%"
+    folder = tmp_path / weird
     folder.mkdir()
     track, report = folder / "a_ja.wav", folder / "report.json"
     track.touch()
@@ -32,7 +33,8 @@ def test_existing_files_become_links(tmp_path: Path) -> None:
     html = result_links.link_files(text, {"track_path": str(track)})
     assert _targets(html) == [track, folder, report, folder]
     assert "1 &lt; 2" in html
-    assert "<1>" not in html
+    if os.name != "nt":
+        assert "<1>" not in html
 
 
 def test_missing_and_unknown_files_stay_text(tmp_path: Path) -> None:
