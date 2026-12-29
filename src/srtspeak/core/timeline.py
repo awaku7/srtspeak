@@ -9,7 +9,7 @@ from operator import add
 from pathlib import Path
 
 from srtspeak.core.srt_parser import Cue
-from srtspeak.core.util import ms_to_samples
+from srtspeak.core.util import ms_to_samples, open_wav_read
 
 # Samples are mixed as arrays: 8-bit as int8, 16-bit as int16, and 24/32-bit as
 # int32 (24-bit in the upper three bytes).
@@ -19,7 +19,7 @@ _FLIP_SIGN = bytes(value ^ 0x80 for value in range(256))  # 8-bit WAV is unsigne
 
 
 def _read_wav_raw(path):
-    with wave.open(str(path), "rb") as w:
+    with open_wav_read(path) as w:
         return w.readframes(w.getnframes()), w.getframerate(), w.getnchannels(), w.getsampwidth()
 
 
@@ -137,7 +137,7 @@ def place_cues(*, cues, fitted_paths, sample_rate=48000, tail_pad_ms=0, base_wav
         path = fitted_paths.get(cue.index)
         if path is None:
             continue
-        with wave.open(str(path), "rb") as w:
+        with open_wav_read(path) as w:
             if w.getnchannels() != 1 or w.getsampwidth() != 2:
                 raise ValueError(f"fitted wav must be mono s16le: {path}")
             if w.getframerate() != sr:
@@ -159,7 +159,7 @@ def write_timeline_wav(*, out_path, cues, fitted_paths, sample_rate=48000, tail_
         sample_rate=sample_rate, tail_pad_ms=tail_pad_ms, base_wav=base_wav,
     )
     if base_wav:
-        with wave.open(str(base_wav), "rb") as w:
+        with open_wav_read(base_wav) as w:
             sr = w.getframerate()
     else:
         sr = sample_rate

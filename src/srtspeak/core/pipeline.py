@@ -51,6 +51,7 @@ from srtspeak.core.util import (
     DEFAULT_WORK_DIR,
     ensure_dir,
     is_audio_file,
+    open_wav_read,
     wav_duration_ms,
 )
 from srtspeak.core.voices import (
@@ -123,7 +124,7 @@ def _apply_readings(cues: list[Cue], config: BuildConfig) -> tuple[list[Cue], in
 def _base_wav_format(path: Path) -> tuple[int, int, int]:
     """Return (channels, sample rate, sample width); reject unusable files early."""
     try:
-        with wave.open(str(path), "rb") as wav_file:
+        with open_wav_read(path) as wav_file:
             return (
                 wav_file.getnchannels(),
                 wav_file.getframerate(),
@@ -654,7 +655,7 @@ def normalize_loudness_file(
     destination = Path(output_path)
     if destination.suffix.lower() != ".wav":
         raise ValueError("normalized audio output must use a .wav extension")
-    with wave.open(str(source), "rb") as wav_file:
+    with open_wav_read(source) as wav_file:
         channels = wav_file.getnchannels()
         sample_rate = wav_file.getframerate()
         sample_width = wav_file.getsampwidth()

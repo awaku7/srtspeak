@@ -15,13 +15,99 @@ def samples_to_ms(samples: int, sample_rate: int) -> float:
 
 
 def wav_duration_ms(path: Path | str, *, sample_rate: int | None = None) -> float:
-    with wave.open(str(path), "rb") as w:
+    with open_wav_read(path) as w:
         n = w.getnframes()
         rate = w.getframerate()
         if sample_rate is not None and rate != sample_rate:
             # still report actual duration
             pass
         return samples_to_ms(n, rate)
+
+
+class _ExtensibleWaveReader:
+    """Read a WAVE_FORMAT_EXTENSIBLE PCM file.
+
+    The stdlib wave module only learned the extensible format in Python
+    3.12, while ffmpeg writes it for e.g. 96 kHz or multichannel output.
+    Only the getters and readframes the callers use are implemented.
+    """
+
+    def __init__(self, path: Path | str) -> None:
+        self._file = open(path, "rb")
+        try:
+            header = self._file.read(12)
+            if len(header) < 12 or header[:4] != b"RIFF" or header[8:12] != b"WAVE":
+                raise wave.Error("not a WAVE file")
+            fmt: bytes | None = None
+            data_offset: int | None = None
+            data_size = 0
+            while fmt is None or data_offset is None:
+                chunk = self._file.read(8)
+                if len(chunk) < 8:
+                    break
+                chunk_size = int.from_bytes(chunk[4:], "little")
+                start = self._file.tell()
+                if chunk[:4] == b"fmt ":
+                    fmt = self._file.read(chunk_size)
+                elif chunk[:4] == b"data":
+                    data_offset, data_size = start, chunk_size
+                self._file.seek(start + chunk_size + (chunk_size % 2))
+            if fmt is None or data_offset is None or len(fmt) < 40:
+                raise wave.Error("not an extensible WAVE file")
+            format_tag = int.from_bytes(fmt[0:2], "little")
+            if format_tag == 0xFFFE:  # the real tag is in the SubFormat GUID
+                format_tag = int.from_bytes(fmt[24:26], "little")
+            if format_tag != 1:
+                raise wave.Error(f"unsupported WAVE format: {format_tag}")
+            self._channels = int.from_bytes(fmt[2:4], "little")
+            self._framerate = int.from_bytes(fmt[4:8], "little")
+            self._block_align = int.from_bytes(fmt[12:14], "little")
+            self._sampwidth = int.from_bytes(fmt[14:16], "little") // 8
+            if self._block_align <= 0:
+                raise wave.Error("invalid extensible WAVE header")
+            self._data_offset = data_offset
+            self._nframes = data_size // self._block_align
+            self._pos = 0
+            self._file.seek(data_offset)
+        except Exception:
+            self._file.close()
+            raise
+
+    def getnchannels(self) -> int:
+        return self._channels
+
+    def getframerate(self) -> int:
+        return self._framerate
+
+    def getsampwidth(self) -> int:
+        return self._sampwidth
+
+    def getnframes(self) -> int:
+        return self._nframes
+
+    def readframes(self, nframes: int) -> bytes:
+        count = max(0, min(nframes, self._nframes - self._pos))
+        self._file.seek(self._data_offset + self._pos * self._block_align)
+        data = self._file.read(count * self._block_align)
+        self._pos += len(data) // self._block_align
+        return data
+
+    def close(self) -> None:
+        self._file.close()
+
+    def __enter__(self) -> "_ExtensibleWaveReader":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.close()
+
+
+def open_wav_read(path: Path | str) -> wave.Wave_read | _ExtensibleWaveReader:
+    """Open a WAV file for reading, including WAVE_FORMAT_EXTENSIBLE files."""
+    try:
+        return wave.open(str(path), "rb")
+    except wave.Error:
+        return _ExtensibleWaveReader(path)
 
 
 def has_wav_audio(data: bytes, size: int | None = None) -> bool:
@@ -48,7 +134,7 @@ def is_audio_file(path: Path | str) -> bool:
 
 def read_wav_pcm_mono_s16le(path: Path | str) -> tuple[bytes, int]:
     """Read mono s16le WAV; raises on stereo or non-16bit."""
-    with wave.open(str(path), "rb") as w:
+    with open_wav_read(path) as w:
         if w.getnchannels() != 1:
             raise ValueError(f"expected mono wav: {path}")
         if w.getsampwidth() != 2:
@@ -62,7 +148,7 @@ def read_wav_as_mono_s16le(path: Path | str) -> tuple[bytes, int, int]:
 
     Stereo is downmixed (left+right)/2. Non-16bit raises ValueError.
     """
-    with wave.open(str(path), "rb") as w:
+    with open_wav_read(path) as w:
         channels = w.getnchannels()
         sampwidth = w.getsampwidth()
         rate = w.getframerate()
@@ -93,7 +179,7 @@ def read_wav_s16le(path: Path | str) -> tuple[bytes, int, int]:
 
     Only 16-bit is supported. Channel count is preserved as-is.
     """
-    with wave.open(str(path), "rb") as w:
+    with open_wav_read(path) as w:
         channels = w.getnchannels()
         sampwidth = w.getsampwidth()
         rate = w.getframerate()
