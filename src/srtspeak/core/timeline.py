@@ -8,7 +8,6 @@ from array import array
 from operator import add
 from pathlib import Path
 
-from srtspeak.core.srt_parser import Cue
 from srtspeak.core.util import ms_to_samples, open_wav_read
 
 # Samples are mixed as arrays: 8-bit as int8, 16-bit as int16, and 24/32-bit as
@@ -20,7 +19,12 @@ _FLIP_SIGN = bytes(value ^ 0x80 for value in range(256))  # 8-bit WAV is unsigne
 
 def _read_wav_raw(path):
     with open_wav_read(path) as w:
-        return w.readframes(w.getnframes()), w.getframerate(), w.getnchannels(), w.getsampwidth()
+        return (
+            w.readframes(w.getnframes()),
+            w.getframerate(),
+            w.getnchannels(),
+            w.getsampwidth(),
+        )
 
 
 def _to_array(typecode: str, data: bytes | bytearray) -> array:
@@ -75,10 +79,7 @@ def _scale_s16(pcm_s16: bytes, sw: int) -> array:
 
 def _mix_samples(base: array, overlay: array, limit: int) -> array:
     """Add two equally long blocks, clipping only when it can be needed."""
-    if (
-        min(base) + min(overlay) >= -limit
-        and max(base) + max(overlay) < limit
-    ):
+    if min(base) + min(overlay) >= -limit and max(base) + max(overlay) < limit:
         return array(base.typecode, map(add, base, overlay))
     top = limit - 1
     return array(
@@ -106,9 +107,7 @@ def _mix_generic(canvas, overlay_s16, offset, sw, ch):
     overlay = _scale_s16(bytes(overlay_s16[: frames * 2]), sw)
     region = _decode(canvas[start:end], sw)
     for channel in range(ch):
-        region[channel::ch] = _mix_samples(
-            region[channel::ch], overlay, _LIMITS[sw]
-        )
+        region[channel::ch] = _mix_samples(region[channel::ch], overlay, _LIMITS[sw])
     canvas[start:end] = _encode(region, sw)
 
 
@@ -141,7 +140,9 @@ def place_cues(*, cues, fitted_paths, sample_rate=48000, tail_pad_ms=0, base_wav
             if w.getnchannels() != 1 or w.getsampwidth() != 2:
                 raise ValueError(f"fitted wav must be mono s16le: {path}")
             if w.getframerate() != sr:
-                raise ValueError(f"fitted wav sample_rate {w.getframerate()} != {sr}: {path}")
+                raise ValueError(
+                    f"fitted wav sample_rate {w.getframerate()} != {sr}: {path}"
+                )
             pcm = w.readframes(w.getnframes())
 
         start_sample = ms_to_samples(cue.start_ms, sr)
@@ -152,11 +153,16 @@ def place_cues(*, cues, fitted_paths, sample_rate=48000, tail_pad_ms=0, base_wav
     return bytes(canvas), ch, sw
 
 
-def write_timeline_wav(*, out_path, cues, fitted_paths, sample_rate=48000, tail_pad_ms=0, base_wav=None):
+def write_timeline_wav(
+    *, out_path, cues, fitted_paths, sample_rate=48000, tail_pad_ms=0, base_wav=None
+):
     """Build timeline PCM and write WAV in base native properties."""
     pcm, ch, sw = place_cues(
-        cues=cues, fitted_paths=fitted_paths,
-        sample_rate=sample_rate, tail_pad_ms=tail_pad_ms, base_wav=base_wav,
+        cues=cues,
+        fitted_paths=fitted_paths,
+        sample_rate=sample_rate,
+        tail_pad_ms=tail_pad_ms,
+        base_wav=base_wav,
     )
     if base_wav:
         with open_wav_read(base_wav) as w:

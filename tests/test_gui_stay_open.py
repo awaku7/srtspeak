@@ -16,9 +16,11 @@ def app_src() -> str:
 
 
 def test_api_key_entry_locks_when_ready_and_can_be_unlocked(app_src: str) -> None:
-    assert "self.key_edit.setEnabled(not ready or self._key_override_enabled)" in app_src
+    assert (
+        "self.key_edit.setEnabled(not ready or self._key_override_enabled)" in app_src
+    )
     assert "show_change = ready or self._key_override_enabled" in app_src
-    assert 'self.change_key_btn.clicked.connect(self._toggle_key_override)' in app_src
+    assert "self.change_key_btn.clicked.connect(self._toggle_key_override)" in app_src
     assert "if self._key_override_enabled and not typed:" in app_src
     assert "def _toggle_key_override(self) -> None:" in app_src
 

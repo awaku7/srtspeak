@@ -45,7 +45,9 @@ def _config(srt: Path, tmp_path: Path, **kwargs) -> TranslateConfig:
 
 
 def _reply(items, text="T"):
-    return {"cues": [{"index": i["index"], "text": f"{text}{i['index']}"} for i in items]}
+    return {
+        "cues": [{"index": i["index"], "text": f"{text}{i['index']}"} for i in items]
+    }
 
 
 def test_targets_run_together_within_the_request_limit(tmp_path: Path) -> None:
@@ -104,7 +106,11 @@ def test_cancel_sends_nothing_from_waiting_threads(tmp_path: Path) -> None:
     )
     with pytest.raises(BuildCancelled):
         run_translate(
-            cfg, api_key="k", progress_cb=lambda _e: None, cancel_token=token, chat_fn=chat
+            cfg,
+            api_key="k",
+            progress_cb=lambda _e: None,
+            cancel_token=token,
+            chat_fn=chat,
         )
     time.sleep(0.3)
     assert calls <= 2
@@ -138,7 +144,9 @@ def test_blank_line_in_translation_does_not_break_the_srt(tmp_path: Path) -> Non
 
     def chat(items, **_kw):
         return {
-            "cues": [{"index": i["index"], "text": "one\r\n \r\n\r\ntwo"} for i in items]
+            "cues": [
+                {"index": i["index"], "text": "one\r\n \r\n\r\ntwo"} for i in items
+            ]
         }
 
     report = run_translate(
@@ -187,9 +195,15 @@ def test_missing_glossary_stops_before_any_request(tmp_path: Path) -> None:
         )
     with patch.object(cli, "resolve_api_key", side_effect=AssertionError("asked")):
         typo = str(tmp_path / "typo.json")
-        assert cli.main(["translate", "--srt", str(srt), "--to", "en", "--glossary", typo]) == 2
         assert (
-            cli.main(["glossary-suggest", "--srt", str(srt), "--to", "en", "--merge", typo]) == 2
+            cli.main(["translate", "--srt", str(srt), "--to", "en", "--glossary", typo])
+            == 2
+        )
+        assert (
+            cli.main(
+                ["glossary-suggest", "--srt", str(srt), "--to", "en", "--merge", typo]
+            )
+            == 2
         )
 
 
@@ -247,7 +261,9 @@ def _yomi(texts: list[str], work: Path, **kwargs) -> list[str]:
     def fake(items, _key):
         sent.extend(i["text"] for i in items)
         return {
-            "cues": [{"index": i["index"], "text": "よみ" + i["text"][1:]} for i in items]
+            "cues": [
+                {"index": i["index"], "text": "よみ" + i["text"][1:]} for i in items
+            ]
         }
 
     cues = [Cue(i, i * 1000, i * 1000 + 900, t) for i, t in enumerate(texts, 1)]
@@ -359,7 +375,9 @@ def test_unusable_base_wav_is_rejected_before_any_request(
     ("error", "code"),
     [(JaYomiError("api"), 1), (RuntimeError("ffmpeg failed"), 1), (ValueError("x"), 2)],
 )
-def test_cli_exit_code_of_build_errors(tmp_path: Path, error, code: int, capsys) -> None:
+def test_cli_exit_code_of_build_errors(
+    tmp_path: Path, error, code: int, capsys
+) -> None:
     srt = _srt(tmp_path / "a.srt", ["一"])
     with (
         patch.object(cli, "resolve_api_key", return_value="k"),

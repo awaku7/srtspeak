@@ -161,7 +161,9 @@ def test_cancelled_sample_is_not_played_but_is_cached(
 
     tts.release.set()
     button.wait(lambda: cached_preview(LEO) is not None)
-    button.wait(lambda: not any(t.name == "voice-preview" for t in threading.enumerate()))
+    button.wait(
+        lambda: not any(t.name == "voice-preview" for t in threading.enumerate())
+    )
     button.wait(lambda: True)
     assert button.state == "idle"
     assert button._player.played == []
@@ -193,9 +195,7 @@ def test_button_reports_problems(make_button, tts: FakeTts) -> None:
     assert button.state == "idle"
 
 
-def test_no_request_is_sent_without_an_output_device(
-    make_button, tts: FakeTts
-) -> None:
+def test_no_request_is_sent_without_an_output_device(make_button, tts: FakeTts) -> None:
     button = make_button()
     button.click()
     button.wait(lambda: button.state == "playing")

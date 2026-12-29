@@ -43,7 +43,7 @@ class BuildItem:
 class _Combo(QComboBox):
     """Scrolling the table must not change a value under the mouse."""
 
-    def wheelEvent(self, event) -> None:  # noqa: N802
+    def wheelEvent(self, event) -> None:
         event.ignore()
 
 
@@ -179,7 +179,10 @@ class MultiBuildDialog(QDialog):
 
     def _browse(self) -> None:
         files, _filter = QFileDialog.getOpenFileNames(
-            self, _("Add SRTs"), str(self._folder), _("SRT files (*.srt);;All files (*.*)")
+            self,
+            _("Add SRTs"),
+            str(self._folder),
+            _("SRT files (*.srt);;All files (*.*)"),
         )
         if files:
             self._folder = Path(files[0]).parent

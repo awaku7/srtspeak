@@ -46,7 +46,7 @@ from srtspeak.core.speech_profiles import (
 from srtspeak.core.speech_tags import strip_tags
 from srtspeak.core.srt_parser import Cue, apply_limit, parse_srt, read_srt_text
 from srtspeak.core.timeline import write_timeline_wav
-from srtspeak.core.tts_xai import TtsError, synthesize_to_file
+from srtspeak.core.tts_xai import TtsError as TtsError, synthesize_to_file
 from srtspeak.core.util import (
     DEFAULT_WORK_DIR,
     ensure_dir,
@@ -61,7 +61,6 @@ from srtspeak.core.voices import (
     validate_voice_id,
 )
 from srtspeak.i18n import _
-
 
 # Held while the editor makes the speech of one cue (see cue_preview.py).
 preview_lock = threading.Lock()
@@ -283,7 +282,7 @@ def _source_output_names(srt_path: Path, lang: str) -> tuple[str, str, str]:
     track_stem = source_stem
     lang_suffix = f"_{lang}"
     if track_stem.casefold().endswith(lang_suffix.casefold()):
-        track_stem = track_stem[:-len(lang_suffix)]
+        track_stem = track_stem[: -len(lang_suffix)]
 
     return f"{source_stem}_{source_id}", f"{track_stem}_{source_id}", source_id
 
@@ -327,16 +326,21 @@ def _normalize_wav(
         "pcm_s16le",
         str(dst),
     ]
-    proc = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    proc = subprocess.run(
+        args,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
     if proc.returncode != 0:
         err = (proc.stderr or proc.stdout or "").strip()
         raise RuntimeError(f"ffmpeg normalize failed: {err[:500]}")
 
 
 # MPEG audio layer III supports only these sampling rates and at most two channels.
-_MP3_RATES = frozenset(
-    {8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000}
-)
+_MP3_RATES = frozenset({8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000})
 
 
 def _limit_suffix(limit: int | None, total: int) -> str:
@@ -410,7 +414,14 @@ def _maybe_mp3(
         "128k",
         str(mp3_path),
     ]
-    proc = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
+    proc = subprocess.run(
+        args,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
     if proc.returncode != 0:
         err = (proc.stderr or proc.stdout or "").strip()
         raise RuntimeError(f"ffmpeg mp3 failed: {err[:500]}")
@@ -554,9 +565,12 @@ def _normalize_loudness(
         math.isfinite(value) for value in numeric_stats.values()
     )
     if use_linear_two_pass:
-        second_filter = filter_base + ":" + ":".join(
-            f"{key}={numeric_stats[key]:.6f}" for key in measured_fields
-        ) + ":linear=true"
+        second_filter = (
+            filter_base
+            + ":"
+            + ":".join(f"{key}={numeric_stats[key]:.6f}" for key in measured_fields)
+            + ":linear=true"
+        )
         mode = "linear_two_pass"
     else:
         # Silence or unusable measurements cannot be used for linear gain.
@@ -957,7 +971,9 @@ def run_build(
     warnings: list[str] = []
 
     if config.strip_emoticons:
-        warnings.append("strip_emoticons: kaomoji stripped for TTS only; emoji kept (SRT unchanged)")
+        warnings.append(
+            "strip_emoticons: kaomoji stripped for TTS only; emoji kept (SRT unchanged)"
+        )
     voice_id = resolve_voice_id(config.voice_id)
     try:
         if not is_fish_voice(voice_id):
@@ -1035,7 +1051,7 @@ def run_build(
         base_channels, effective_sr, base_sampwidth = base_format
         base_wav_used = config.base_wav
         sw_label = {1: "u8", 2: "s16le", 3: "s24le", 4: "s32le"}.get(
-            base_sampwidth, f"{base_sampwidth*8}bit"
+            base_sampwidth, f"{base_sampwidth * 8}bit"
         )
         warnings.append(
             f"base_wav: {config.base_wav.name} ({effective_sr} Hz, "
@@ -1050,7 +1066,7 @@ def run_build(
     out_dir = ensure_dir(_out_lang_dir(config))
     work_dir = ensure_dir(_work_lang_dir(config))
     raw_dir = ensure_dir(work_dir / "raw" / source_token)
-    cache_dir = ensure_dir(work_dir / "cache")
+    ensure_dir(work_dir / "cache")
     cues_dir = ensure_dir(out_dir / "cues" / source_token)
     fitted_dir = ensure_dir(out_dir / "fitted" / source_token)
 
@@ -1105,9 +1121,7 @@ def run_build(
             fitted_path = fitted_dir / f"{cue.index:04d}.wav"
 
             cache_hit = (
-                (not config.no_cache)
-                and key not in fresh_keys
-                and is_audio_file(cpath)
+                (not config.no_cache) and key not in fresh_keys and is_audio_file(cpath)
             )
             fresh_keys.discard(key)
             if cache_hit:
@@ -1227,9 +1241,7 @@ def run_build(
             lang=config.lang,
         )
 
-        track_name = track_filename(
-            config.lang, stem=track_stem, suffix=track_suffix
-        )
+        track_name = track_filename(config.lang, stem=track_stem, suffix=track_suffix)
         track_path = out_dir / track_name
         write_timeline_wav(
             out_path=track_path,
@@ -1257,13 +1269,23 @@ def run_build(
             mp3_path = out_dir / track_filename(
                 config.lang, stem=track_stem, mp3=True, suffix=track_suffix
             )
-            _maybe_mp3(track_path, mp3_path, ffmpeg=tools.ffmpeg, sample_rate=effective_sr, channels=base_channels)
+            _maybe_mp3(
+                track_path,
+                mp3_path,
+                ffmpeg=tools.ffmpeg,
+                sample_rate=effective_sr,
+                channels=base_channels,
+            )
 
         track_duration_ms = wav_duration_ms(track_path, sample_rate=effective_sr)
         if config.base_wav:
-            target_duration_ms = wav_duration_ms(base_wav_used, sample_rate=effective_sr)
+            target_duration_ms = wav_duration_ms(
+                base_wav_used, sample_rate=effective_sr
+            )
         else:
-            target_duration_ms = max(c.end_ms for c in cues) + max(0, config.tail_pad_ms)
+            target_duration_ms = max(c.end_ms for c in cues) + max(
+                0, config.tail_pad_ms
+            )
         duration_error_ms = track_duration_ms - target_duration_ms
 
         emit(

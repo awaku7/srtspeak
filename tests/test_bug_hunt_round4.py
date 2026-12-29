@@ -205,9 +205,9 @@ def _translate(tmp_path: Path, chat: Chat, **kwargs):
         work_dir=tmp_path / "work",
         **kwargs,
     )
-    return run_translate(
-        cfg, api_key="k", progress_cb=lambda _e: None, chat_fn=chat
-    )["targets"]["en"]
+    return run_translate(cfg, api_key="k", progress_cb=lambda _e: None, chat_fn=chat)[
+        "targets"
+    ]["en"]
 
 
 @pytest.mark.parametrize("parallel", [1, 2])
@@ -259,9 +259,7 @@ def test_empty_translation_can_keep_the_source(tmp_path: Path) -> None:
 def test_error_after_the_retry_names_request_and_reason(tmp_path: Path) -> None:
     bad: list[tuple[int, object]] = [(1, "a"), (1, "b")]
     info = _translate(tmp_path, Chat(bad, bad))
-    assert info["errors"] == [
-        "request 1/1 (cue 1, 2) failed: the response lacks cue 2"
-    ]
+    assert info["errors"] == ["request 1/1 (cue 1, 2) failed: the response lacks cue 2"]
     assert info["error_detail"]["kind"] == "batch_failure"
 
 

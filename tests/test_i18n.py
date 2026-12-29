@@ -116,8 +116,7 @@ def test_timestamp_error_en_and_ja() -> None:
 def test_overlap_clip_last_en() -> None:
     set_locale("en")
     text = (
-        "1\n00:00:00,000 --> 00:00:02,000\na\n\n"
-        "2\n00:00:01,000 --> 00:00:03,000\nb\n"
+        "1\n00:00:00,000 --> 00:00:02,000\na\n\n2\n00:00:01,000 --> 00:00:03,000\nb\n"
     )
     cues = parse_srt(text)
     assert len(cues) == 2
@@ -199,6 +198,7 @@ def test_msgid_keys_are_english_in_pot() -> None:
     assert 'msgid "Start"' in pot
     assert 'msgid "Authoritative and strong"' in pot
 
+
 def test_dry_run_result_messages_en_ja() -> None:
     """GUI dry-run summary strings must translate under ja locale."""
     dry_title = "Dry-run result"
@@ -236,4 +236,3 @@ def test_dry_run_result_messages_en_ja() -> None:
     assert _("off") == "オフ"
     assert _("(unknown)") == "（不明）"
     assert "トラック長" in _("Track duration: {ms:.0f} ms")
-

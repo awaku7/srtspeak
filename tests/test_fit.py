@@ -20,7 +20,9 @@ from srtspeak.core.fit import (
 def _write_sine_wav(path: Path, duration_ms: int, sample_rate: int = 24000) -> None:
     n = ms_to_samples(duration_ms, sample_rate)
     # simple non-zero PCM so silence detection is not an issue
-    frames = b"".join(struct.pack("<h", 1000 if i % 2 == 0 else -1000) for i in range(n))
+    frames = b"".join(
+        struct.pack("<h", 1000 if i % 2 == 0 else -1000) for i in range(n)
+    )
     with wave.open(str(path), "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
@@ -68,7 +70,11 @@ def test_force_fit_long_to_window(tmp_path: Path) -> None:
         tolerance_ms=10,
     )
     assert dst.is_file()
-    assert abs(result.fitted_duration_ms - 1000) <= 10 or result.hard_trim or result.hard_pad
+    assert (
+        abs(result.fitted_duration_ms - 1000) <= 10
+        or result.hard_trim
+        or result.hard_pad
+    )
     assert result.ratio == pytest.approx(2.0, rel=0.05)
 
 

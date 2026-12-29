@@ -52,7 +52,7 @@ def align_labels(*forms: QFormLayout) -> None:
 class WheelGuard(QObject):
     """Let the wheel scroll the page instead of changing the value below it."""
 
-    def eventFilter(self, _watched: QObject, event: QEvent) -> bool:  # noqa: N802
+    def eventFilter(self, _watched: QObject, event: QEvent) -> bool:
         if event.type() == QEvent.Type.Wheel:
             event.ignore()  # goes on to the scroll area
             return True
@@ -78,7 +78,7 @@ class Page(QScrollArea):
         self.viewport().setAutoFillBackground(False)
         self.body.setAutoFillBackground(False)
 
-    def minimumSizeHint(self) -> QSize:  # noqa: N802
+    def minimumSizeHint(self) -> QSize:
         """Never narrower than the content: it only scrolls up and down."""
         bar = self.verticalScrollBar().sizeHint().width()
         return QSize(self.body.minimumSizeHint().width() + bar, 200)

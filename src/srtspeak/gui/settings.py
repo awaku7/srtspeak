@@ -70,7 +70,10 @@ def load_settings(path: Path) -> dict[str, Any]:
     settings = {key: value for key, value in data.items() if _is_valid(key, value)}
     if settings.get("settings_version", 1) < 2:
         # Version 1 always stored the slow defaults of that time; use the new ones.
-        old = (settings.get("tr_batch_size", 8), settings.get("tr_parallel_requests", 2))
+        old = (
+            settings.get("tr_batch_size", 8),
+            settings.get("tr_parallel_requests", 2),
+        )
         if old == (8, 2):
             settings.pop("tr_batch_size", None)
             settings.pop("tr_parallel_requests", None)

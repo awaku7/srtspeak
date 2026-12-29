@@ -161,10 +161,15 @@ def save_glossary(path: Path, data: dict[str, Any]) -> None:
         cleaned_terms.append(entry)
     out["terms"] = cleaned_terms
     for k, v in data.items():
-        if k in out or k in _TOP_DROP_KEYS or k in (
-            "tone",
-            "do_not_translate",
-            "terms",
+        if (
+            k in out
+            or k in _TOP_DROP_KEYS
+            or k
+            in (
+                "tone",
+                "do_not_translate",
+                "terms",
+            )
         ):
             continue
         out[k] = v
@@ -471,9 +476,7 @@ def suggest_glossary(
         cleaned.append(entry)
 
     dnt_raw = [
-        str(x).strip()
-        for x in (raw.get("do_not_translate") or [])
-        if str(x).strip()
+        str(x).strip() for x in (raw.get("do_not_translate") or []) if str(x).strip()
     ]
 
     out: dict[str, Any] = {

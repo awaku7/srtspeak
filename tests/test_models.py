@@ -95,4 +95,3 @@ def test_build_config_accepts_grok_speed_range() -> None:
         tts_speed=1.2,
     )
     cfg.validate()
-

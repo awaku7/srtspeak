@@ -11,10 +11,10 @@ import pytest
 pytest.importorskip("PySide6.QtWidgets")
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QUrl  # noqa: E402
-from PySide6.QtWidgets import QApplication, QLabel, QMessageBox  # noqa: E402
+from PySide6.QtCore import QUrl
+from PySide6.QtWidgets import QApplication, QLabel, QMessageBox
 
-from srtspeak.gui import result_links  # noqa: E402
+from srtspeak.gui import result_links
 
 
 def _targets(html: str) -> list[Path]:
@@ -23,7 +23,9 @@ def _targets(html: str) -> list[Path]:
 
 
 def test_existing_files_become_links(tmp_path: Path) -> None:
-    weird = "変な ホテル & <1> #2 100%" if os.name != "nt" else "変な ホテル & 1 #2 100%"
+    weird = (
+        "変な ホテル & <1> #2 100%" if os.name != "nt" else "変な ホテル & 1 #2 100%"
+    )
     folder = tmp_path / weird
     folder.mkdir()
     track, report = folder / "a_ja.wav", folder / "report.json"
@@ -51,7 +53,11 @@ def test_translations_and_dry_runs(tmp_path: Path) -> None:
         path.touch()
     payload = {
         "out_dir": str(tmp_path),
-        "targets": {"en": {"path": str(en)}, "fr": {"path": str(fr)}, "de": {"path": None}},
+        "targets": {
+            "en": {"path": str(en)},
+            "fr": {"path": str(fr)},
+            "de": {"path": None},
+        },
     }
     text = f"✓ en: {en}\n✓ fr: {fr}\nReport:\n{report}"
     links = _targets(result_links.link_files(text, payload))

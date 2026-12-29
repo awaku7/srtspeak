@@ -20,9 +20,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from srtspeak.core.speech_tags import INLINE_SPEECH_TAG_RE, SPEECH_STYLES
 from srtspeak.core import tts_xai
 from srtspeak.core.http_retry import TRANSPORT_ERRORS
+from srtspeak.core.speech_tags import INLINE_SPEECH_TAG_RE, SPEECH_STYLES
 from srtspeak.core.tts_xai import TtsError, _http_get_json, _http_post_bytes
 from srtspeak.core.util import DEFAULT_WORK_DIR, has_wav_audio
 from srtspeak.core.voices import FISH_PREFIX, VoiceOption, voice_gender
@@ -43,7 +43,9 @@ USD_PER_MILLION_BYTES = {"s3-pro": 15.0, FREE_MODEL: 0.0}
 DEFAULT_FISH_VOICES_FILE = Path("fish_voices.json")
 
 _VOICE_ID_RE = re.compile(r"[0-9a-f]{32}")
-_VOICE_ID_IN_TEXT_RE = re.compile(r"(?<![0-9a-z])[0-9a-f]{32}(?![0-9a-z])", re.IGNORECASE)
+_VOICE_ID_IN_TEXT_RE = re.compile(
+    r"(?<![0-9a-z])[0-9a-f]{32}(?![0-9a-z])", re.IGNORECASE
+)
 _MAX_PAGES = 10
 SEARCH_PAGE_SIZE = 30
 SAMPLE_DIR = DEFAULT_WORK_DIR / "voice_preview"
@@ -235,16 +237,18 @@ def _explain(exc: TtsError, *, model: str = "") -> TtsError:
     not_found = _("This voice was not found on Fish Audio.")
     hints = {
         401: _("The Fish Audio API key is not accepted. Check FISH_API_KEY."),
-        402: _(
-            "Fish Audio refused the free model s3-pro-free. The free offer may have "
-            "ended, or the API key has reached its spending limit. Check your account "
-            "on the Fish Audio website."
-        )
-        if model == FREE_MODEL
-        else _(
-            "Fish Audio has no API credit for this model, or the API key has reached "
-            "its spending limit. Check your account on the Fish Audio website, or "
-            "choose the model s3-pro-free."
+        402: (
+            _(
+                "Fish Audio refused the free model s3-pro-free. The free offer may have "
+                "ended, or the API key has reached its spending limit. Check your account "
+                "on the Fish Audio website."
+            )
+            if model == FREE_MODEL
+            else _(
+                "Fish Audio has no API credit for this model, or the API key has reached "
+                "its spending limit. Check your account on the Fish Audio website, or "
+                "choose the model s3-pro-free."
+            )
         ),
         403: _("This Fish Audio API key may not do this. Check its permissions."),
         404: not_found,
@@ -474,7 +478,9 @@ def load_fish_voices(path: Path = DEFAULT_FISH_VOICES_FILE) -> list[VoiceOption]
     voices: dict[str, VoiceOption] = {}
     for entry in entries:
         voice_id = (
-            find_voice_id(str(entry.get("id") or "")) if isinstance(entry, dict) else None
+            find_voice_id(str(entry.get("id") or ""))
+            if isinstance(entry, dict)
+            else None
         )
         if voice_id is None:
             raise FishVoicesError(

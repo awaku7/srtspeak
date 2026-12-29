@@ -90,7 +90,9 @@ def test_words_replaced_by_a_tag_are_not_a_translation(tmp_path, mode: str) -> N
 
     def chat(items, **_kwargs):
         texts = {1: answers.pop(0), 2: "[laugh]"}
-        return {"cues": [{"index": i["index"], "text": texts[i["index"]]} for i in items]}
+        return {
+            "cues": [{"index": i["index"], "text": texts[i["index"]]} for i in items]
+        }
 
     config = srt_translate.TranslateConfig(
         srt_path=source,

@@ -192,7 +192,9 @@ def test_fetch_voices_parses_list() -> None:
     assert len(voices) == 2
 
 
-def test_merge_voice_catalog_keeps_builtin_metadata_when_live_metadata_is_empty() -> None:
+def test_merge_voice_catalog_keeps_builtin_metadata_when_live_metadata_is_empty() -> (
+    None
+):
     builtin = [VoiceOption("aurora", "Aurora", "Serene and steady", ("support",))]
     live = [VoiceOption("aurora", "aurora", "", ())]
 

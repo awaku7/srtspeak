@@ -61,7 +61,10 @@ def test_localize_message_exact_ja() -> None:
     assert localize_message("start") == "開始"
     assert localize_message("done") == "完了"
     assert localize_message("extract candidates") == "候補抽出"
-    assert localize_message("Responses API glossary suggestion") == "Responses API 用語集提案"
+    assert (
+        localize_message("Responses API glossary suggestion")
+        == "Responses API 用語集提案"
+    )
     assert localize_message("finalize glossary") == "用語集確定"
 
 
@@ -88,10 +91,7 @@ def test_localize_message_patterns_ja() -> None:
     assert localize_message("en batch 2/5") == "en バッチ 2/5"
     assert localize_message("en batch 2/5 done") == "en バッチ 2/5 完了"
     assert localize_message("pt-BR compress index 7") == "pt-BR 圧縮 index 7"
-    assert (
-        localize_message("waiting for API response... 12s")
-        == "API応答待ち… 12s"
-    )
+    assert localize_message("waiting for API response... 12s") == "API応答待ち… 12s"
     assert localize_message("candidates=42") == "候補数=42"
     assert localize_message("write foo_en.srt") == "書き込み foo_en.srt"
     assert localize_message("en finished") == "en 完了"

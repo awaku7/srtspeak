@@ -107,7 +107,9 @@ def test_button(tmp_path: Path) -> None:
             **os.environ,
             "QT_QPA_PLATFORM": "offscreen",
             "SRTSPEAK_LOCALE": "en",
-            "PYTHONPATH": os.pathsep.join(str(Path(p).resolve()) for p in sys.path if p),
+            "PYTHONPATH": os.pathsep.join(
+                str(Path(p).resolve()) for p in sys.path if p
+            ),
         },
         capture_output=True,
         text=True,
@@ -119,5 +121,7 @@ def test_button(tmp_path: Path) -> None:
     assert sorted(names) == ["English", "Japanese"]
     assert sorted(code for _path, code, _count in chosen) == ["en", "ja"]
     for path, code, count in chosen:
-        assert Path(path) == (tmp_path / "made/samples" / f"sample_{code}.srt").resolve()
+        assert (
+            Path(path) == (tmp_path / "made/samples" / f"sample_{code}.srt").resolve()
+        )
         assert "16" in count

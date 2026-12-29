@@ -10,7 +10,7 @@ import pytest
 # Before srtspeak is imported: it reads the locale at import time.
 os.environ["SRTSPEAK_LOCALE"] = "en"
 
-from srtspeak.i18n import set_locale  # noqa: E402
+from srtspeak.i18n import set_locale
 
 
 @pytest.fixture(autouse=True)

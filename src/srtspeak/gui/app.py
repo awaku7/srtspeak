@@ -19,11 +19,11 @@ def main(locale: str | None = None) -> int:
             QApplication,
             QCheckBox,
             QComboBox,
-            QDoubleSpinBox,
             QDialog,
+            QDoubleSpinBox,
             QFileDialog,
             QFormLayout,
-                QHBoxLayout,
+            QHBoxLayout,
             QLabel,
             QLineEdit,
             QListWidget,
@@ -43,7 +43,19 @@ def main(locale: str | None = None) -> int:
         return 2
 
     from srtspeak.core.cancel import BuildCancelled, CancellationToken
+    from srtspeak.core.cue_preview import (
+        SpeechEstimate,
+        estimate_speech,
+        make_cue_preview,
+    )
     from srtspeak.core.ffmpeg_resolve import resolve_ffmpeg
+    from srtspeak.core.fish_audio import (
+        DEFAULT_FISH_MODEL,
+        FISH_MODELS,
+        load_fish_voices,
+        registered_voices,
+        voice_name,
+    )
     from srtspeak.core.languages import (
         closest_language_code,
         guess_lang_from_filename,
@@ -53,13 +65,20 @@ def main(locale: str | None = None) -> int:
         resolve_language_code,
     )
     from srtspeak.core.models import BuildConfig, TranslateConfig
+    from srtspeak.core.multi_build import run_builds
     from srtspeak.core.pipeline import (
         BuildService,
-        measure_loudness,
         loudness_notice,
+        measure_loudness,
         normalize_loudness_file,
+        required_api_keys,
     )
     from srtspeak.core.progress import ProgressEvent
+    from srtspeak.core.readings import (
+        DEFAULT_READINGS_FILE,
+        load_readings,
+    )
+    from srtspeak.core.samples import SAMPLE_LANGUAGES, SAMPLES_DIR_NAME, copy_sample
     from srtspeak.core.secrets import (
         api_key_status,
         clear_api_key_secure,
@@ -70,11 +89,12 @@ def main(locale: str | None = None) -> int:
         save_api_key_secure,
         secure_store_available,
     )
-    from srtspeak.core.readings import (
-        DEFAULT_READINGS_FILE,
-        load_readings,
+    from srtspeak.core.speech_profiles import (
+        CueSpeechProfile,
+        SpeechProfileMismatchError,
+        copy_speech_styles,
+        load_speech_profiles,
     )
-    from srtspeak.core.cue_preview import SpeechEstimate, estimate_speech, make_cue_preview
     from srtspeak.core.srt_parser import (
         Cue,
         SrtEncodingError,
@@ -83,35 +103,7 @@ def main(locale: str | None = None) -> int:
         parse_srt,
         read_srt_text,
     )
-    from srtspeak.core.speech_profiles import (
-        CueSpeechProfile,
-        SpeechProfileMismatchError,
-        copy_speech_styles,
-        load_speech_profiles,
-    )
     from srtspeak.core.srt_translate import TranslateError, run_translate
-    from srtspeak.core.multi_build import run_builds
-    from srtspeak.gui.cue_preview import PreviewJob
-    from srtspeak.gui.multi_build_dialog import (
-        BuildItem,
-        MultiBuildDialog,
-        guess_language_code,
-    )
-    from srtspeak.gui.settings import load_settings, save_settings
-    from srtspeak.gui.result_links import set_linked_text
-    from srtspeak.gui.fish_dialog import FishVoicesDialog
-    from srtspeak.gui.form_parts import (
-        DetailsSection,
-        Page,
-        WheelGuard,
-        align_labels,
-        field_row,
-    )
-    from srtspeak.gui.readings_dialog import ReadingsDialog
-    from srtspeak.gui.srt_editor import SrtEditorDialog
-    from srtspeak.gui.tooltips import explain, explain_rows
-    from srtspeak.gui.usage_notes import UsageNotesDialog
-    from srtspeak.gui.voice_preview import VoicePreviewButton
     from srtspeak.core.translate_glossary import (
         GlossaryError,
         load_glossary,
@@ -119,17 +111,13 @@ def main(locale: str | None = None) -> int:
         save_glossary,
         suggest_glossary,
     )
-    from srtspeak.core.samples import SAMPLE_LANGUAGES, SAMPLES_DIR_NAME, copy_sample
-    from srtspeak.core.util import resolve_out_dir, DEFAULT_OUT_ROOT, DEFAULT_WORK_DIR, DEFAULT_SRT_GEN_DIR
-    from srtspeak.core.voice_preview import PreviewRequest
-    from srtspeak.core.fish_audio import (
-        DEFAULT_FISH_MODEL,
-        FISH_MODELS,
-        load_fish_voices,
-        registered_voices,
-        voice_name,
+    from srtspeak.core.util import (
+        DEFAULT_OUT_ROOT,
+        DEFAULT_SRT_GEN_DIR,
+        DEFAULT_WORK_DIR,
+        resolve_out_dir,
     )
-    from srtspeak.core.pipeline import required_api_keys
+    from srtspeak.core.voice_preview import PreviewRequest
     from srtspeak.core.voices import (
         DEFAULT_VOICE_ID,
         is_fish_voice,
@@ -141,8 +129,31 @@ def main(locale: str | None = None) -> int:
         DEFAULT_REASONING_EFFORT,
         request_responses_text,
     )
+    from srtspeak.gui.cue_preview import PreviewJob
+    from srtspeak.gui.fish_dialog import FishVoicesDialog
+    from srtspeak.gui.form_parts import (
+        DetailsSection,
+        Page,
+        WheelGuard,
+        align_labels,
+        field_row,
+    )
+    from srtspeak.gui.multi_build_dialog import (
+        BuildItem,
+        MultiBuildDialog,
+        guess_language_code,
+    )
+    from srtspeak.gui.readings_dialog import ReadingsDialog
+    from srtspeak.gui.result_links import set_linked_text
+    from srtspeak.gui.settings import load_settings, save_settings
+    from srtspeak.gui.srt_editor import SrtEditorDialog
+    from srtspeak.gui.tooltips import explain, explain_rows
+    from srtspeak.gui.usage_notes import UsageNotesDialog
+    from srtspeak.gui.voice_preview import VoicePreviewButton
     from srtspeak.i18n import _, setup_i18n
-    from srtspeak.progress_i18n import format_gui_progress_label, localize_message, localize_stage
+    from srtspeak.progress_i18n import (
+        format_gui_progress_label,
+    )
 
     setup_i18n(locale)
 
@@ -165,24 +176,23 @@ def main(locale: str | None = None) -> int:
         def _has_wav_urls(event: object) -> bool:
             mime_data = event.mimeData()  # type: ignore[attr-defined]
             return mime_data.hasUrls() and any(
-                url.isLocalFile()
-                and Path(url.toLocalFile()).suffix.lower() == ".wav"
+                url.isLocalFile() and Path(url.toLocalFile()).suffix.lower() == ".wav"
                 for url in mime_data.urls()
             )
 
-        def dragEnterEvent(self, event) -> None:  # noqa: N802
+        def dragEnterEvent(self, event) -> None:
             if self._has_wav_urls(event):
                 event.acceptProposedAction()
                 return
             super().dragEnterEvent(event)
 
-        def dragMoveEvent(self, event) -> None:  # noqa: N802
+        def dragMoveEvent(self, event) -> None:
             if self._has_wav_urls(event):
                 event.acceptProposedAction()
                 return
             super().dragMoveEvent(event)
 
-        def dropEvent(self, event) -> None:  # noqa: N802
+        def dropEvent(self, event) -> None:
             if not self._has_wav_urls(event):
                 super().dropEvent(event)
                 return
@@ -195,7 +205,7 @@ def main(locale: str | None = None) -> int:
             self.files_dropped.emit(files)
             event.acceptProposedAction()
 
-        def keyPressEvent(self, event) -> None:  # noqa: N802
+        def keyPressEvent(self, event) -> None:
             if event.key() == Qt.Key.Key_Delete:
                 self.delete_requested.emit()
                 event.accept()
@@ -463,7 +473,11 @@ def main(locale: str | None = None) -> int:
 
         def run(self) -> None:
             try:
-                from srtspeak.core.srt_parser import apply_limit, parse_srt, read_srt_text
+                from srtspeak.core.srt_parser import (
+                    apply_limit,
+                    parse_srt,
+                    read_srt_text,
+                )
 
                 self.token.check()
                 base: dict = {}
@@ -540,11 +554,13 @@ def main(locale: str | None = None) -> int:
             self.save_key_btn = QPushButton(_("Save on this PC"))
             self.save_key_btn.setEnabled(secure_store_available())
             explain(
-                _("Keeps the key on this PC, so that you need not enter it again")
-                if secure_store_available()
-                else _(
-                    "No secure store. Install: pip install keyring "
-                    "(or set XAI_API_KEY)."
+                (
+                    _("Keeps the key on this PC, so that you need not enter it again")
+                    if secure_store_available()
+                    else _(
+                        "No secure store. Install: pip install keyring "
+                        "(or set XAI_API_KEY)."
+                    )
                 ),
                 self.save_key_btn,
             )
@@ -856,7 +872,9 @@ def main(locale: str | None = None) -> int:
             self.preview_btn.failed.connect(self._on_preview_failed)
             fish_btn = QPushButton(_("Fish Audio voices…"))
             explain(
-                _("Register voices made on Fish Audio, such as a copy of your own voice"),
+                _(
+                    "Register voices made on Fish Audio, such as a copy of your own voice"
+                ),
                 fish_btn,
             )
             fish_btn.clicked.connect(self._edit_fish_voices)
@@ -906,7 +924,9 @@ def main(locale: str | None = None) -> int:
 
             copy_styles_btn = QPushButton(_("Copy speech settings to translated SRTs"))
             explain(
-                _("Copy the style, speed and voice of each cue to translated SRTs with the same cue numbers and times."),
+                _(
+                    "Copy the style, speed and voice of each cue to translated SRTs with the same cue numbers and times."
+                ),
                 copy_styles_btn,
             )
             copy_styles_btn.clicked.connect(self._copy_speech_styles)
@@ -993,7 +1013,10 @@ def main(locale: str | None = None) -> int:
                         "automatically, whatever you set here."
                     ),
                 ),
-                (self.readings_btn, _("Register how names and other words are read aloud")),
+                (
+                    self.readings_btn,
+                    _("Register how names and other words are read aloud"),
+                ),
                 (
                     self.out_edit,
                     _(
@@ -1162,7 +1185,9 @@ def main(locale: str | None = None) -> int:
         def _init_volume_tab(self) -> None:
             layout = QVBoxLayout(self._volume_tab)
             note = QLabel(
-                _("Add WAV files or drop them here. Selected files are measured or adjusted one by one. Adjusting keeps the original files.")
+                _(
+                    "Add WAV files or drop them here. Selected files are measured or adjusted one by one. Adjusting keeps the original files."
+                )
             )
             note.setWordWrap(True)
             layout.addWidget(note)
@@ -1290,7 +1315,10 @@ def main(locale: str | None = None) -> int:
 
         def _remove_volume_files(self) -> None:
             selected_rows = sorted(
-                (self.volume_files.row(item) for item in self.volume_files.selectedItems()),
+                (
+                    self.volume_files.row(item)
+                    for item in self.volume_files.selectedItems()
+                ),
                 reverse=True,
             )
             for row in selected_rows:
@@ -1335,7 +1363,9 @@ def main(locale: str | None = None) -> int:
             if not isinstance(results, list):
                 return
             item_by_path = {
-                str(self.volume_files.item(i).data(Qt.ItemDataRole.UserRole)): self.volume_files.item(i)
+                str(
+                    self.volume_files.item(i).data(Qt.ItemDataRole.UserRole)
+                ): self.volume_files.item(i)
                 for i in range(self.volume_files.count())
             }
             for result in results:
@@ -1346,7 +1376,9 @@ def main(locale: str | None = None) -> int:
                 if item is None:
                     continue
                 if result.get("error"):
-                    item.setText(f"{Path(source).name} — {_('Error')}: {result['error']}")
+                    item.setText(
+                        f"{Path(source).name} — {_('Error')}: {result['error']}"
+                    )
                     continue
                 stats = result.get("stats")
                 if not isinstance(stats, dict):
@@ -1354,13 +1386,21 @@ def main(locale: str | None = None) -> int:
                 if action == "measure":
                     measured = stats.get("integrated_lufs")
                     peak = stats.get("true_peak_dbtp")
-                    measured_text = _("not measured") if measured is None else f"{measured:.1f} LUFS"
+                    measured_text = (
+                        _("not measured")
+                        if measured is None
+                        else f"{measured:.1f} LUFS"
+                    )
                     peak_text = "—" if peak is None else f"TP {peak:.1f} dBTP"
                     item.setText(f"{Path(source).name} — {measured_text} / {peak_text}")
                 else:
                     output = str(result.get("output_path", ""))
                     measured = stats.get("output_lufs")
-                    measured_text = _("not measured") if measured is None else f"{measured:.1f} LUFS"
+                    measured_text = (
+                        _("not measured")
+                        if measured is None
+                        else f"{measured:.1f} LUFS"
+                    )
                     item.setText(
                         f"{Path(source).name} → {Path(output).name} — {measured_text}"
                         + (" ⚠" if loudness_notice(stats) else "")
@@ -1374,12 +1414,12 @@ def main(locale: str | None = None) -> int:
             results = report.get("results", [])
             results = results if isinstance(results, list) else []
             errors = sum(
-                1 for result in results if isinstance(result, dict) and result.get("error")
+                1
+                for result in results
+                if isinstance(result, dict) and result.get("error")
             )
             title = (
-                _("Volume measured")
-                if action == "measure"
-                else _("Volume adjusted")
+                _("Volume measured") if action == "measure" else _("Volume adjusted")
             )
             if report.get("status") == "cancelled":
                 title = _("Cancelled")
@@ -1393,7 +1433,9 @@ def main(locale: str | None = None) -> int:
             ]
             for result in results:
                 if isinstance(result, dict) and result.get("error"):
-                    details.append(f"\n{Path(str(result.get('path', ''))).name}: {result['error']}")
+                    details.append(
+                        f"\n{Path(str(result.get('path', ''))).name}: {result['error']}"
+                    )
                 elif isinstance(result, dict) and action == "normalize":
                     details.append(f"\n✓ {result.get('output_path', '')}")
                     notice = loudness_notice(result.get("stats") or {})
@@ -1458,7 +1500,9 @@ def main(locale: str | None = None) -> int:
             form.addRow(_("Target languages"), self.tr_target_list)
             form.addRow("", field_row(btn_all, btn_none, stretch=-1))
 
-            self.tr_out_edit = QLineEdit(str((Path.cwd() / DEFAULT_SRT_GEN_DIR).resolve()))
+            self.tr_out_edit = QLineEdit(
+                str((Path.cwd() / DEFAULT_SRT_GEN_DIR).resolve())
+            )
             browse_tr_out = QPushButton("…")
             browse_tr_out.clicked.connect(self._browse_tr_out_dir)
             form.addRow(_("Output folder"), field_row(self.tr_out_edit, browse_tr_out))
@@ -1489,9 +1533,7 @@ def main(locale: str | None = None) -> int:
             self.tr_limit_spin.setRange(0, 100000)
             self.tr_limit_spin.setSpecialValueText(_("all"))
             self.tr_limit_spin.setValue(0)
-            details.add(
-                _("Max cues (0 = all)"), self.tr_limit_spin, name=_("Max cues")
-            )
+            details.add(_("Max cues (0 = all)"), self.tr_limit_spin, name=_("Max cues"))
 
             self.tr_batch_spin = QSpinBox()
             self.tr_batch_spin.setRange(1, 50)
@@ -1514,7 +1556,9 @@ def main(locale: str | None = None) -> int:
 
             self.tr_dry_run_cb = QCheckBox(_("Dry-run (estimate only, no API request)"))
             form.addRow("", self.tr_dry_run_cb)
-            self.tr_fail_fast_cb = QCheckBox(_("Fail fast (stop on first target error)"))
+            self.tr_fail_fast_cb = QCheckBox(
+                _("Fail fast (stop on first target error)")
+            )
             details.add("", self.tr_fail_fast_cb, name=_("Fail fast"))
             self.tr_no_cache_cb = QCheckBox(
                 _("Ignore existing translate caches (still write fresh)")
@@ -1548,7 +1592,9 @@ def main(locale: str | None = None) -> int:
                 ),
                 (
                     self.tr_glossary_edit,
-                    _("A file that fixes how names and terms are translated (optional)"),
+                    _(
+                        "A file that fixes how names and terms are translated (optional)"
+                    ),
                 ),
                 (
                     self.tr_dry_run_cb,
@@ -1578,7 +1624,9 @@ def main(locale: str | None = None) -> int:
                 ),
                 (
                     self.tr_batch_spin,
-                    _("How many cues are sent in one request. Normally leave it at 20."),
+                    _(
+                        "How many cues are sent in one request. Normally leave it at 20."
+                    ),
                 ),
                 (
                     self.tr_parallel_spin,
@@ -1596,7 +1644,9 @@ def main(locale: str | None = None) -> int:
                 ),
                 (
                     self.tr_fail_fast_cb,
-                    _("Normally off: when one language fails, the others are still made."),
+                    _(
+                        "Normally off: when one language fails, the others are still made."
+                    ),
                 ),
                 (
                     self.tr_no_cache_cb,
@@ -1680,7 +1730,9 @@ def main(locale: str | None = None) -> int:
                 if idx >= 0:
                     self.voice_combo.setCurrentIndex(idx)
             if s.get("out_dir"):
-                self.out_edit.setText(self._abs_dir_text(str(s["out_dir"]), str(DEFAULT_OUT_ROOT)))
+                self.out_edit.setText(
+                    self._abs_dir_text(str(s["out_dir"]), str(DEFAULT_OUT_ROOT))
+                )
             if s.get("base_wav"):
                 self.base_wav_edit.setText(s["base_wav"])
             volume_target = s.get("volume_target_lufs", s.get("target_lufs"))
@@ -1779,7 +1831,9 @@ def main(locale: str | None = None) -> int:
                 "language_code": self._current_code(self.lang_combo),
                 "voice_id": self.voice_combo.currentData() or "",
                 "fish_model": self._fish_model,
-                "out_dir": self._abs_dir_text(self.out_edit.text(), str(DEFAULT_OUT_ROOT)),
+                "out_dir": self._abs_dir_text(
+                    self.out_edit.text(), str(DEFAULT_OUT_ROOT)
+                ),
                 "base_wav": self.base_wav_edit.text().strip(),
                 "volume_target_lufs": self.lufs_spin.value(),
                 "volume_files": [
@@ -1798,7 +1852,9 @@ def main(locale: str | None = None) -> int:
                 "tr_srt_path": self.tr_srt_edit.text().strip(),
                 "tr_source_lang": self._current_code(self.tr_source_combo),
                 "tr_targets": self._selected_targets(),
-                "tr_out_dir": self._abs_dir_text(self.tr_out_edit.text(), str(DEFAULT_SRT_GEN_DIR)),
+                "tr_out_dir": self._abs_dir_text(
+                    self.tr_out_edit.text(), str(DEFAULT_SRT_GEN_DIR)
+                ),
                 "tr_glossary": self.tr_glossary_edit.text().strip(),
                 "tr_length_mode": self.tr_length_combo.currentData() or "hint",
                 "tr_limit": self.tr_limit_spin.value(),
@@ -1810,16 +1866,22 @@ def main(locale: str | None = None) -> int:
                 "tr_no_cache": self.tr_no_cache_cb.isChecked(),
                 "tr_naming": self.tr_naming_combo.currentData() or "stem",
                 "active_tab": (
-                    "translate" if self.tabs.currentWidget() is self._translate_tab
-                    else "volume" if self.tabs.currentWidget() is self._volume_tab
-                    else "build"
+                    "translate"
+                    if self.tabs.currentWidget() is self._translate_tab
+                    else (
+                        "volume"
+                        if self.tabs.currentWidget() is self._volume_tab
+                        else "build"
+                    )
                 ),
                 "last_browse_dir": self._last_browse_dir,
             }
             _save_settings(s)
 
         # ----- browse / detect -----
-        def _apply_filename_lang_guess(self, path: str | Path, combo: QComboBox) -> bool:
+        def _apply_filename_lang_guess(
+            self, path: str | Path, combo: QComboBox
+        ) -> bool:
             """If filename hints a language, select it on combo. Return True if applied."""
             guessed = guess_lang_from_filename(path)
             if not guessed:
@@ -1831,11 +1893,11 @@ def main(locale: str | None = None) -> int:
             self._select_language_code(combo, code)
             return True
 
-
-    
         def _browse_srt(self) -> None:
             cur = self.srt_edit.text().strip()
-            start = os.path.dirname(os.path.normpath(cur)) if cur else self._last_browse_dir
+            start = (
+                os.path.dirname(os.path.normpath(cur)) if cur else self._last_browse_dir
+            )
             path, _u = QFileDialog.getOpenFileName(
                 self,
                 _("Open SRT"),
@@ -1935,9 +1997,7 @@ def main(locale: str | None = None) -> int:
             if dialog.saved_path:
                 self.srt_edit.setText(str(dialog.saved_path))
                 if dialog.saved_path.name != path.name:
-                    self._apply_filename_lang_guess(
-                        dialog.saved_path, self.lang_combo
-                    )
+                    self._apply_filename_lang_guess(dialog.saved_path, self.lang_combo)
                 self._last_browse_dir = str(dialog.saved_path.parent)
                 self._refresh_cue_count(self.srt_edit, self.cue_count_label)
                 self._save_current_settings()
@@ -1961,7 +2021,9 @@ def main(locale: str | None = None) -> int:
                 QMessageBox.information(
                     self,
                     _("Speech settings"),
-                    _("The source SRT has no saved style, speed or voice for its cues. Set and save them in the SRT editor first."),
+                    _(
+                        "The source SRT has no saved style, speed or voice for its cues. Set and save them in the SRT editor first."
+                    ),
                 )
                 return
 
@@ -1981,7 +2043,9 @@ def main(locale: str | None = None) -> int:
             answer = QMessageBox.question(
                 self,
                 _("Copy speech settings"),
-                _("Copy the style, speed and voice of cues with the same number and time to {count} translated SRTs. Their TTS-only text is kept.\n\nContinue?").format(count=len(targets)),
+                _(
+                    "Copy the style, speed and voice of cues with the same number and time to {count} translated SRTs. Their TTS-only text is kept.\n\nContinue?"
+                ).format(count=len(targets)),
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
             )
@@ -2020,7 +2084,9 @@ def main(locale: str | None = None) -> int:
 
         def _browse_tr_srt(self) -> None:
             cur = self.tr_srt_edit.text().strip()
-            start = os.path.dirname(os.path.normpath(cur)) if cur else self._last_browse_dir
+            start = (
+                os.path.dirname(os.path.normpath(cur)) if cur else self._last_browse_dir
+            )
             path, _u = QFileDialog.getOpenFileName(
                 self,
                 _("Open SRT"),
@@ -2035,7 +2101,9 @@ def main(locale: str | None = None) -> int:
 
         def _browse_base_wav(self) -> None:
             cur = self.base_wav_edit.text().strip()
-            start = os.path.dirname(os.path.normpath(cur)) if cur else self._last_browse_dir
+            start = (
+                os.path.dirname(os.path.normpath(cur)) if cur else self._last_browse_dir
+            )
             path, _u = QFileDialog.getOpenFileName(
                 self,
                 _("Select base WAV"),
@@ -2048,7 +2116,9 @@ def main(locale: str | None = None) -> int:
 
         def _browse_glossary(self) -> None:
             cur = self.tr_glossary_edit.text().strip()
-            start = os.path.dirname(os.path.normpath(cur)) if cur else self._last_browse_dir
+            start = (
+                os.path.dirname(os.path.normpath(cur)) if cur else self._last_browse_dir
+            )
             path, _u = QFileDialog.getOpenFileName(
                 self,
                 _("Select glossary JSON"),
@@ -2109,9 +2179,7 @@ def main(locale: str | None = None) -> int:
             lines = [
                 ln.strip()
                 for ln in text.splitlines()
-                if ln.strip()
-                and not ln.strip().isdigit()
-                and "-->" not in ln
+                if ln.strip() and not ln.strip().isdigit() and "-->" not in ln
             ]
             sample = "\n".join(lines[:10])
             if not sample:
@@ -2203,14 +2271,10 @@ def main(locale: str | None = None) -> int:
                 )
                 return
             except SrtParseError as exc:
-                label.setText(
-                    _("Cues: parse error ({detail})").format(detail=str(exc))
-                )
+                label.setText(_("Cues: parse error ({detail})").format(detail=str(exc)))
                 return
             except OSError as exc:
-                label.setText(
-                    _("Cues: read error ({detail})").format(detail=exc)
-                )
+                label.setText(_("Cues: read error ({detail})").format(detail=exc))
                 return
             label.setText(_("Cues in SRT: {count}").format(count=len(cues)))
 
@@ -2322,7 +2386,8 @@ def main(locale: str | None = None) -> int:
                 lang=lang,
                 language_code=language_code,
                 out_dir=resolve_out_dir(
-                    self._abs_dir_text(self.out_edit.text(), str(DEFAULT_OUT_ROOT)), lang
+                    self._abs_dir_text(self.out_edit.text(), str(DEFAULT_OUT_ROOT)),
+                    lang,
                 ),
                 voice_id=voice_id
                 or str(self.voice_combo.currentData() or DEFAULT_VOICE_ID),
@@ -2359,9 +2424,7 @@ def main(locale: str | None = None) -> int:
             fish_api_key = resolve_fish_api_key(session_key=self._fish_session_key)
             voice_id = profile.voice_id or config.voice_id
             if is_fish_voice(voice_id) and not fish_api_key:
-                raise ValueError(
-                    _("Enter the API key in “Fish Audio voices…” first.")
-                )
+                raise ValueError(_("Enter the API key in “Fish Audio voices…” first."))
             if not is_fish_voice(voice_id) and not api_key:
                 raise ValueError(
                     _(
@@ -2529,7 +2592,11 @@ def main(locale: str | None = None) -> int:
                     srt_path=srt,
                     source_lang=source_lang,
                     targets=targets,
-                    out_dir=Path(self._abs_dir_text(self.tr_out_edit.text(), str(DEFAULT_SRT_GEN_DIR))),
+                    out_dir=Path(
+                        self._abs_dir_text(
+                            self.tr_out_edit.text(), str(DEFAULT_SRT_GEN_DIR)
+                        )
+                    ),
                     work_dir=DEFAULT_WORK_DIR,
                     batch_size=int(self.tr_batch_spin.value()),
                     parallel_requests=int(self.tr_parallel_spin.value()),
@@ -2651,9 +2718,9 @@ def main(locale: str | None = None) -> int:
                     cost_s = str(cost)
                 ja_yomi = report.get("ja_yomi", False)
                 title = _("Dry-run result")
-                label = _(
-                    "Dry-run: {cues} cues, {chars} chars, ~${cost} USD"
-                ).format(cues=cues, chars=chars, cost=cost_s)
+                label = _("Dry-run: {cues} cues, {chars} chars, ~${cost} USD").format(
+                    cues=cues, chars=chars, cost=cost_s
+                )
                 body = _(
                     "Dry-run complete (no TTS).\n"
                     "\n"
@@ -2675,8 +2742,12 @@ def main(locale: str | None = None) -> int:
                     ja_yomi=_("on") if ja_yomi else _("off"),
                     report_path=report_path or _("(unknown)"),
                 )
-                return title, label, "\n\n".join(
-                    [body, *([reading_line] if reading_line else []), *notices]
+                return (
+                    title,
+                    label,
+                    "\n\n".join(
+                        [body, *([reading_line] if reading_line else []), *notices]
+                    ),
                 )
 
             if status == "cancelled":
@@ -2785,9 +2856,7 @@ def main(locale: str | None = None) -> int:
             title = _("Translate result")
             label = _(
                 "Translate: {status}  ok={ok} failed={failed} skipped={skipped}"
-            ).format(
-                status=_status_text(status), ok=ok, failed=failed, skipped=skipped
-            )
+            ).format(status=_status_text(status), ok=ok, failed=failed, skipped=skipped)
             lines = [
                 _("Translate finished.\nStatus: {status}").format(
                     status=_status_text(status)
@@ -2831,9 +2900,13 @@ def main(locale: str | None = None) -> int:
                         lines.append(f"✗ {tgt}: {err_s}")
             report_path = str(report.get("report_path") or "")
             if not report_path and report.get("out_dir"):
-                report_path = str(Path(str(report["out_dir"])) / "translate_report.json")
+                report_path = str(
+                    Path(str(report["out_dir"])) / "translate_report.json"
+                )
             lines.append("")
-            lines.append(_("Report:\n{path}").format(path=report_path or _("(unknown)")))
+            lines.append(
+                _("Report:\n{path}").format(path=report_path or _("(unknown)"))
+            )
             return title, label, "\n".join(lines)
 
         def _format_glossary_summary(self, report: object) -> tuple[str, str, str]:
@@ -2967,7 +3040,7 @@ def main(locale: str | None = None) -> int:
                 0, lambda k=kind, p=payload: self._show_pending_dialog(k, p)
             )
 
-        def closeEvent(self, event) -> None:  # noqa: N802
+        def closeEvent(self, event) -> None:
             self._save_current_settings()
             self.preview_btn.stop()
             self._progress_timer.stop()

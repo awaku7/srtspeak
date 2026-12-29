@@ -36,7 +36,9 @@ def _write(path: Path, *texts: str) -> Path:
 def _translate(source: Path, *, word: str = "line", **options) -> dict:
     def chat(items, **_kwargs):
         return {
-            "cues": [{"index": i["index"], "text": f"{word} {i['text']}"} for i in items]
+            "cues": [
+                {"index": i["index"], "text": f"{word} {i['text']}"} for i in items
+            ]
         }
 
     config = TranslateConfig(

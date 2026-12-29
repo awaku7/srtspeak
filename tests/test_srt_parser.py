@@ -16,7 +16,6 @@ from srtspeak.core.srt_parser import (
 )
 from srtspeak.i18n import get_locale, set_locale
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -27,7 +26,6 @@ def _force_ja_locale():
     set_locale("ja")
     yield
     set_locale(prev)
-
 
 
 def test_parse_timestamp_ms() -> None:
@@ -100,8 +98,7 @@ def test_parse_rejects_zero_duration() -> None:
 
 def test_parse_fixes_overlap_clip_last() -> None:
     text = (
-        "1\n00:00:00,000 --> 00:00:02,000\na\n\n"
-        "2\n00:00:01,000 --> 00:00:03,000\nb\n"
+        "1\n00:00:00,000 --> 00:00:02,000\na\n\n2\n00:00:01,000 --> 00:00:03,000\nb\n"
     )
     cues = parse_srt(text)
     assert len(cues) == 2

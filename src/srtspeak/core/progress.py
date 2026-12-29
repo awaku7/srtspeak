@@ -2,9 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
-
 
 STAGE_WEIGHTS: dict[str, float] = {
     "parse": 2.0,

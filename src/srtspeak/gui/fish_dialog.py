@@ -53,7 +53,9 @@ MODEL_LABELS = {
 }
 MODEL_NOTES = {
     "s3-pro": N_("Audio may be used commercially if you have the rights in the voice."),
-    "s3-pro-free": N_("For tests and trials only. Use s3-pro for audio that earns money or is for work."),
+    "s3-pro-free": N_(
+        "For tests and trials only. Use s3-pro for audio that earns money or is for work."
+    ),
 }
 
 
@@ -327,7 +329,9 @@ class FishVoicesDialog(QDialog):
             self._append(voice)
         if new:
             self.add_edit.clear()
-            text = _("{n} voices were added. Press Save to keep them.").format(n=len(new))
+            text = _("{n} voices were added. Press Save to keep them.").format(
+                n=len(new)
+            )
         elif result:
             text = _("Already in the list.")
         else:

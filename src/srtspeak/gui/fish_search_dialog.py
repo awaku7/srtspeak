@@ -27,8 +27,8 @@ from srtspeak.core.fish_audio import FoundVoice, fetch_sample, search_voices
 from srtspeak.core.languages import list_language_options
 from srtspeak.core.voices import VoiceOption, voice_gender
 from srtspeak.gui.background import BackgroundCall
-from srtspeak.gui.voice_preview import SamplePlayer
 from srtspeak.gui.tooltips import explain
+from srtspeak.gui.voice_preview import SamplePlayer
 from srtspeak.i18n import N_, _
 
 SORTS = (
@@ -96,7 +96,11 @@ class FishSearchDialog(QDialog):
             max(0, self.language_combo.findData(language_code.split("-")[0].lower()))
         )
         self.gender_combo = QComboBox()
-        for label, value in ((_("all"), ""), (_("Male"), "male"), (_("Female"), "female")):
+        for label, value in (
+            (_("all"), ""),
+            (_("Male"), "male"),
+            (_("Female"), "female"),
+        ):
             self.gender_combo.addItem(label, value)
         self.sort_combo = QComboBox()
         for value, label in SORTS:

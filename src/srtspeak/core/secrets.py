@@ -40,6 +40,7 @@ def normalize_api_key(value: str | None) -> str:
 
 # ----- paths / availability -------------------------------------------------
 
+
 def default_key_store_path() -> Path:
     """Legacy DPAPI file path (Windows). Kept for migration/clear."""
     if sys.platform == "win32":
@@ -86,6 +87,7 @@ def secure_store_backend_label() -> str:
 
 
 # ----- keyring --------------------------------------------------------------
+
 
 def save_api_key_keyring(key: str, *, username: str = _KEYRING_USERNAME) -> None:
     text = normalize_api_key(key)
@@ -139,6 +141,7 @@ def has_api_key_keyring() -> bool:
 
 
 # ----- DPAPI file (Windows legacy) ------------------------------------------
+
 
 def _dpapi_protect(raw: bytes) -> bytes:
     if not dpapi_available():
@@ -279,6 +282,7 @@ def has_api_key_dpapi(*, path: Path | None = None) -> bool:
 
 # ----- unified secure store -------------------------------------------------
 
+
 def save_api_key_secure(key: str) -> str:
     """Save key to the best available backend.
 
@@ -365,9 +369,7 @@ def resolve_api_key(
     if session_val:
         return session_val
     if use_secure_store:
-        stored = load_api_key_secure(
-            dpapi_path=dpapi_path, unprotect_fn=unprotect_fn
-        )
+        stored = load_api_key_secure(dpapi_path=dpapi_path, unprotect_fn=unprotect_fn)
         if stored:
             return stored
     if prompt:
@@ -394,6 +396,7 @@ def api_key_status(
 
 
 # ----- Fish Audio -----------------------------------------------------------
+
 
 def resolve_fish_api_key(
     *,

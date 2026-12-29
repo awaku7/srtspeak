@@ -12,7 +12,7 @@ from srtspeak.core.pipeline import (
     normalize_loudness_file,
 )
 
-_INPUT_STATS = '''{
+_INPUT_STATS = """{
   "input_i": "-24.00",
   "input_tp": "-6.00",
   "input_lra": "3.00",
@@ -21,9 +21,9 @@ _INPUT_STATS = '''{
   "output_i": "-14.00",
   "output_tp": "-1.50",
   "output_lra": "3.00"
-}'''
+}"""
 
-_OUTPUT_STATS = '''{
+_OUTPUT_STATS = """{
   "input_i": "-24.00",
   "input_tp": "-6.00",
   "input_lra": "3.00",
@@ -33,7 +33,7 @@ _OUTPUT_STATS = '''{
   "output_i": "-14.02",
   "output_tp": "-1.52",
   "output_lra": "3.00"
-}'''
+}"""
 
 
 def test_target_lufs_validation(tmp_path: Path) -> None:
@@ -203,7 +203,9 @@ def test_measure_loudness_reads_stats_without_changing_source(
         stderr = _INPUT_STATS
         stdout = ""
 
-    monkeypatch.setattr("srtspeak.core.pipeline.subprocess.run", lambda *a, **k: Result())
+    monkeypatch.setattr(
+        "srtspeak.core.pipeline.subprocess.run", lambda *a, **k: Result()
+    )
     stats = measure_loudness(source, target_lufs=-14.0, ffmpeg="ffmpeg")
 
     assert stats == {

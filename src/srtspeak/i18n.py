@@ -150,8 +150,8 @@ set_locale(None)
 __all__ = [
     "DOMAIN",
     "LOCALES_DIR",
-    "_",
     "N_",
+    "_",
     "available_locales",
     "get_locale",
     "locales_dir",

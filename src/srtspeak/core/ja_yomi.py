@@ -1,6 +1,6 @@
-from __future__ import annotations
-
 """Japanese kanji to hiragana preprocessing via xAI Responses API."""
+
+from __future__ import annotations
 
 import hashlib
 import json
@@ -61,6 +61,7 @@ def _restore_inline_speech_tags(text: str, tags: list[tuple[str, str]]) -> str |
     for token, tag in tags:
         text = text.replace(token, tag)
     return text
+
 
 _JSON_SCHEMA = {
     "type": "object",
@@ -150,12 +151,16 @@ def _call_chat_json(items, api_key):
         _log(f"PARSE ERROR: {e}")
         raise JaYomiError(f"Grok Responses output parse failed: {e}") from e
     """Return True if text contains any CJK kanji."""
+
+
 def _has_kanji(text: str) -> bool:
     """Return True if text contains any CJK kanji."""
     for ch in text:
         if 0x4E00 <= ord(ch) <= 0x9FFF:
             return True
     return False
+
+
 BATCH_SIZE = 10
 
 
@@ -172,7 +177,9 @@ def convert_cues_batch(cues, api_key):
     cues_out = result.get("cues", [])
     if len(cues_out) != len(cues):
         _log(f"MISMATCH: got {len(cues_out)} cues, expected {len(cues)}")
-        raise JaYomiError(f"Grok Responses returned {len(cues_out)} cues for {len(cues)} expected")
+        raise JaYomiError(
+            f"Grok Responses returned {len(cues_out)} cues for {len(cues)} expected"
+        )
 
     index_map = {}
     for entry in cues_out:
@@ -253,7 +260,18 @@ def _save_readings(cache_path, readings):
         pass
 
 
-def apply_ja_yomi(cues, *, enabled, lang, api_key=None, progress_cb=None, cancel_token=None, work_dir=None, no_cache=False, parallel_requests=2):
+def apply_ja_yomi(
+    cues,
+    *,
+    enabled,
+    lang,
+    api_key=None,
+    progress_cb=None,
+    cancel_token=None,
+    work_dir=None,
+    no_cache=False,
+    parallel_requests=2,
+):
     """Return cues with ja_yomi applied, using cache for resumability."""
     if not 1 <= parallel_requests <= 4:
         raise ValueError("parallel_requests must be between 1 and 4")

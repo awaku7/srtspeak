@@ -11,10 +11,10 @@ from srtspeak.core.cache import cache_key_hex
 from srtspeak.core.ffmpeg_resolve import resolve_ffmpeg
 from srtspeak.core.fish_audio import (
     DEFAULT_FISH_MODEL,
-    SAMPLE_RATE as FISH_SAMPLE_RATE,
     split_speed,
     synthesize_fish_to_file,
 )
+from srtspeak.core.fish_audio import SAMPLE_RATE as FISH_SAMPLE_RATE
 from srtspeak.core.pipeline import _normalize_wav
 from srtspeak.core.tts_xai import synthesize_to_file
 from srtspeak.core.util import DEFAULT_WORK_DIR, is_audio_file

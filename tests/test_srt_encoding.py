@@ -12,7 +12,6 @@ from srtspeak.core.srt_parser import (
     read_srt_text,
 )
 
-
 _SAMPLE = (
     "1\n"
     "00:00:07,600 --> 00:00:08,800\n"
@@ -62,11 +61,7 @@ def test_read_srt_text_shift_jis_alias(tmp_path: Path) -> None:
 
 def test_read_srt_text_prefers_utf8_over_legacy(tmp_path: Path) -> None:
     """ASCII-only must stay utf-8, not be claimed as cp932."""
-    sample = (
-        "1\n"
-        "00:00:00,000 --> 00:00:01,000\n"
-        "Hello world\n"
-    )
+    sample = "1\n00:00:00,000 --> 00:00:01,000\nHello world\n"
     path = tmp_path / "en.srt"
     path.write_bytes(sample.encode("ascii"))
     text, enc = read_srt_text(path)

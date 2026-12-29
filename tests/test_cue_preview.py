@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_fish_audio import MINE, FakeServer, StrictServer, _wav
 
 from srtspeak.core import cue_preview, ja_yomi, pipeline, tts_xai
 from srtspeak.core.cancel import BuildCancelled, CancellationToken
@@ -24,7 +25,6 @@ from srtspeak.core.models import BuildConfig
 from srtspeak.core.speech_profiles import CueSpeechProfile, save_speech_profiles
 from srtspeak.core.srt_parser import Cue, format_srt
 from srtspeak.core.util import wav_duration_ms
-from test_fish_audio import MINE, FakeServer, StrictServer, _wav
 
 
 @pytest.fixture
@@ -356,7 +356,9 @@ def paced(tmp_path: Path):  # type: ignore[no-untyped-def]
 
 
 def _marks(window: Any) -> list[bool]:
-    return ["⚠" in window.cue_list.item(n).text() for n in range(window.cue_list.count())]
+    return [
+        "⚠" in window.cue_list.item(n).text() for n in range(window.cue_list.count())
+    ]
 
 
 def test_editor_marks_fast_cues(paced) -> None:

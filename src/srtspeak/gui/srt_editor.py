@@ -32,6 +32,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from srtspeak.core.cue_preview import SpeechEstimate
+from srtspeak.core.fish_audio import registered_voices, voice_name
 from srtspeak.core.speech_profiles import (
     MAX_TTS_SPEED,
     MIN_TTS_SPEED,
@@ -48,8 +50,6 @@ from srtspeak.core.srt_parser import (
     parse_srt,
     parse_timestamp_ms,
 )
-from srtspeak.core.cue_preview import SpeechEstimate
-from srtspeak.core.fish_audio import registered_voices, voice_name
 from srtspeak.core.voices import list_builtin_voices, voice_label
 from srtspeak.gui.cue_preview import CuePreviewButton, PreviewJob
 from srtspeak.gui.tooltips import explain, explain_rows
@@ -137,10 +137,9 @@ class SrtEditorDialog(QDialog):
         formatting_dropped: bool = False,
         profiles_unsaved: bool = False,
         make_preview: Callable[[Cue, CueSpeechProfile], PreviewJob] | None = None,
-        estimate: Callable[
-            [list[tuple[Cue, CueSpeechProfile]]], list[SpeechEstimate]
-        ]
-        | None = None,
+        estimate: (
+            Callable[[list[tuple[Cue, CueSpeechProfile]]], list[SpeechEstimate]] | None
+        ) = None,
     ) -> None:
         """
         *make_preview*: returns the job that speaks one cue, or raises ValueError.
@@ -318,7 +317,9 @@ class SrtEditorDialog(QDialog):
             ),
             (
                 self.tag_button,
-                _("Puts a pause, a laugh or the like where the cursor is in the text above"),
+                _(
+                    "Puts a pause, a laugh or the like where the cursor is in the text above"
+                ),
             ),
             (self.style_combo, _("How this cue is spoken, such as in a whisper")),
             (self.voice_combo, _("Another voice for this cue only")),
@@ -721,9 +722,7 @@ class SrtEditorDialog(QDialog):
             self._load_fields(self._active_row)
         self._show_pace()
         self._refresh_match_combo()
-        self.status_label.setText(
-            _("Changed {n} cues.").format(n=len(selected_rows))
-        )
+        self.status_label.setText(_("Changed {n} cues.").format(n=len(selected_rows)))
 
     def _insert_tag(self, action: QAction) -> None:
         if not self.tts_text_edit.toPlainText().strip():
@@ -1045,9 +1044,7 @@ class SrtEditorDialog(QDialog):
             target = target.with_name(target.name + ".srt")
             if target.exists():
                 message = _("This file already exists and will be replaced.\n{path}")
-                if not self._confirm(
-                    _("Save SRT as"), [message.format(path=target)]
-                ):
+                if not self._confirm(_("Save SRT as"), [message.format(path=target)]):
                     return False
         return self._write_output(target, *collected)
 
