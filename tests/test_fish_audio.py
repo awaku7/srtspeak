@@ -127,7 +127,9 @@ def test_free_model_gets_no_speed(server: FakeServer, tmp_path: Path) -> None:
     assert "prosody" not in server.body()
 
 
-def test_unknown_model_or_voice_is_never_sent(server: FakeServer, tmp_path: Path) -> None:
+def test_unknown_model_or_voice_is_never_sent(
+    server: FakeServer, tmp_path: Path
+) -> None:
     # The service would bill an unknown name as a paid model.
     for change in ({"model": "s9"}, {"voice_id": "fish:abc"}, {"voice_id": "leo"}):
         with pytest.raises(ValueError):
@@ -336,7 +338,9 @@ def test_mixed_build(
     assert len(server.requests) == 5
 
 
-def test_only_fish_needs_no_xai_key(server: FakeServer, tmp_path: Path, monkeypatch) -> None:
+def test_only_fish_needs_no_xai_key(
+    server: FakeServer, tmp_path: Path, monkeypatch
+) -> None:
     monkeypatch.setattr(ja_yomi, "_call_chat_json", lambda *_a: pytest.fail("xAI used"))
     config = _config(tmp_path, fish_model="s3-pro-free", tts_speed=1.2)
     assert pipeline.required_api_keys(config.srt_path, MINE) == ["FISH_API_KEY"]
@@ -494,7 +498,12 @@ def test_search_request_and_result(monkeypatch) -> None:
 
     monkeypatch.setattr(fish_audio, "_http_get_json", answer)
     voices, more = search_voices(
-        api_key="k", text="声 a&b", language="ja", gender="female", licensed=True, page=2
+        api_key="k",
+        text="声 a&b",
+        language="ja",
+        gender="female",
+        licensed=True,
+        page=2,
     )
     assert more is True
     assert [found.voice.name for found in voices] == ["voice 1", "voice 3"]
@@ -759,7 +768,13 @@ def test_other_refusals_still_stop(server: FakeServer, tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    [("♪", True), ("<soft>……</soft>", True), ("[laughing]", False), ("ー", False), ("5", False)],
+    [
+        ("♪", True),
+        ("<soft>……</soft>", True),
+        ("[laughing]", False),
+        ("ー", False),
+        ("5", False),
+    ],
 )
 def test_only_symbols(text: str, expected: bool) -> None:
     assert fish_audio.has_only_symbols(text) is expected
@@ -768,7 +783,9 @@ def test_only_symbols(text: str, expected: bool) -> None:
 def test_wrong_voice_id_stops_before_paid_requests(
     server: FakeServer, tmp_path: Path, monkeypatch
 ) -> None:
-    monkeypatch.setattr(pipeline, "apply_ja_yomi", lambda *_a, **_k: pytest.fail("paid"))
+    monkeypatch.setattr(
+        pipeline, "apply_ja_yomi", lambda *_a, **_k: pytest.fail("paid")
+    )
     config = _config(tmp_path, voice_id="leo")
     save_speech_profiles(config.srt_path, {2: CueSpeechProfile(voice_id="fish:abc")})
     with pytest.raises(ValueError, match="Cue 2: .*fish:abc"):
@@ -778,7 +795,9 @@ def test_wrong_voice_id_stops_before_paid_requests(
     assert server.requests == []
 
 
-def test_messages_fit_the_situation(server: FakeServer, tmp_path: Path, monkeypatch) -> None:
+def test_messages_fit_the_situation(
+    server: FakeServer, tmp_path: Path, monkeypatch
+) -> None:
     server.status = 402
     with pytest.raises(TtsError, match="refused the free model"):
         _speak(tmp_path / "a.wav", model="s3-pro-free")

@@ -82,8 +82,13 @@ def test_run_build_mocked_tts_writes_artifacts(tmp_path: Path) -> None:
     cfg.validate()
 
     with (
-        patch("srtspeak.core.pipeline.synthesize_to_file", side_effect=_fake_synthesize),
-        patch("srtspeak.core.ja_yomi._call_chat_json", return_value={"cues": [{"index": 2, "text": "世界"}]}),
+        patch(
+            "srtspeak.core.pipeline.synthesize_to_file", side_effect=_fake_synthesize
+        ),
+        patch(
+            "srtspeak.core.ja_yomi._call_chat_json",
+            return_value={"cues": [{"index": 2, "text": "世界"}]},
+        ),
     ):
         report = run_build(cfg, api_key="test-key-not-real")
 
@@ -114,8 +119,10 @@ def test_run_build_mocked_tts_writes_artifacts(tmp_path: Path) -> None:
         assert cue["raw_duration_ms"] is not None
         assert cue["fitted_duration_ms"] is not None
         assert cue["window_ms"] == 1000
-        assert abs(cue["fitted_duration_ms"] - 1000) <= 15 or cue.get("hard_trim") or cue.get(
-            "hard_pad"
+        assert (
+            abs(cue["fitted_duration_ms"] - 1000) <= 15
+            or cue.get("hard_trim")
+            or cue.get("hard_pad")
         )
 
     # raw + fitted + cues present
@@ -279,7 +286,10 @@ def test_run_build_cache_hit_on_second_run(tmp_path: Path) -> None:
 
     with (
         patch("srtspeak.core.pipeline.synthesize_to_file", side_effect=_counting_synth),
-        patch("srtspeak.core.ja_yomi._call_chat_json", return_value={"cues": [{"index": 2, "text": "世界"}]}),
+        patch(
+            "srtspeak.core.ja_yomi._call_chat_json",
+            return_value={"cues": [{"index": 2, "text": "世界"}]},
+        ),
     ):
         r1 = run_build(cfg, api_key="k")
         r2 = run_build(cfg, api_key="k")
@@ -361,8 +371,13 @@ def test_build_service_cancel_mid_tts(tmp_path: Path) -> None:
 
     svc = BuildService(cfg, api_key="k", cancel_token=token)
     with (
-        patch("srtspeak.core.pipeline.synthesize_to_file", side_effect=_cancel_after_first),
-        patch("srtspeak.core.ja_yomi._call_chat_json", return_value={"cues": [{"index": 2, "text": "世界"}]}),
+        patch(
+            "srtspeak.core.pipeline.synthesize_to_file", side_effect=_cancel_after_first
+        ),
+        patch(
+            "srtspeak.core.ja_yomi._call_chat_json",
+            return_value={"cues": [{"index": 2, "text": "世界"}]},
+        ),
     ):
         try:
             report = svc.run()
@@ -487,7 +502,9 @@ def test_tts_only_text_is_converted_and_counted(tmp_path: Path) -> None:
         "2\n00:00:01,000 --> 00:00:02,000\n世界\n",
         encoding="utf-8",
     )
-    save_speech_profiles(srt, {1: CueSpeechProfile(tts_text="本日は[pause]", style="soft")})
+    save_speech_profiles(
+        srt, {1: CueSpeechProfile(tts_text="本日は[pause]", style="soft")}
+    )
     cfg = BuildConfig(
         srt_path=srt,
         lang="ja",
@@ -532,7 +549,9 @@ def test_tts_only_text_is_converted_and_counted(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("parallel_requests", [1, 2])
-def test_cue_voice_overrides_build_voice(tmp_path: Path, parallel_requests: int) -> None:
+def test_cue_voice_overrides_build_voice(
+    tmp_path: Path, parallel_requests: int
+) -> None:
     srt = tmp_path / "in.srt"
     # The same text in both cues: the voice must be part of the cache key.
     srt.write_text(

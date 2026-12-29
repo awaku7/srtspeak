@@ -99,7 +99,10 @@ def test_convert_cues_batch_preserves_inline_speech_tags() -> None:
         assert "SRTSPEECHTAG" in sent
         return {
             "cues": [
-                {"index": items[0]["index"], "text": sent.replace("高野山", "こうやさん")}
+                {
+                    "index": items[0]["index"],
+                    "text": sent.replace("高野山", "こうやさん"),
+                }
             ]
         }
 
@@ -121,7 +124,9 @@ def test_convert_cues_batch_falls_back_if_tag_placeholder_is_lost() -> None:
 
 def test_convert_cues_batch_mismatch() -> None:
     cues = [Cue(1, 0, 1000, "高野山")]
-    mock_response = {"cues": [{"index": 1, "text": "こうやさん"}, {"index": 2, "text": "余分"}]}
+    mock_response = {
+        "cues": [{"index": 1, "text": "こうやさん"}, {"index": 2, "text": "余分"}]
+    }
     with (
         patch("srtspeak.core.ja_yomi._call_chat_json", return_value=mock_response),
         pytest.raises(JaYomiError, match="returned 2 cues for 1 expected"),
@@ -183,7 +188,9 @@ def test_apply_ja_yomi_no_cache_ignores_file(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     mock_response = {"cues": [{"index": 1, "text": "こうやさん"}]}
-    with patch("srtspeak.core.ja_yomi._call_chat_json", return_value=mock_response) as m:
+    with patch(
+        "srtspeak.core.ja_yomi._call_chat_json", return_value=mock_response
+    ) as m:
         out = apply_ja_yomi(
             cues,
             enabled=True,
@@ -214,9 +221,7 @@ def test_apply_ja_yomi_invalidates_cache_from_another_model(tmp_path: Path) -> N
     )
     response = {"cues": [{"index": 1, "text": "こうやさん"}]}
 
-    with patch(
-        "srtspeak.core.ja_yomi._call_chat_json", return_value=response
-    ) as call:
+    with patch("srtspeak.core.ja_yomi._call_chat_json", return_value=response) as call:
         out = apply_ja_yomi(
             cues,
             enabled=True,
@@ -251,11 +256,7 @@ def test_apply_ja_yomi_invalidates_legacy_cache_with_inline_tag(tmp_path: Path) 
 
     def fake_chat(items: list[dict], _api_key: str) -> dict:
         sent = items[0]["text"]
-        return {
-            "cues": [
-                {"index": 1, "text": sent.replace("高野山", "こうやさん")}
-            ]
-        }
+        return {"cues": [{"index": 1, "text": sent.replace("高野山", "こうやさん")}]}
 
     with patch("srtspeak.core.ja_yomi._call_chat_json", side_effect=fake_chat) as call:
         out = apply_ja_yomi(
@@ -291,10 +292,7 @@ def test_apply_ja_yomi_parallel_requests_converts_batches_concurrently(
         try:
             assert two_active.wait(timeout=3)
             return {
-                "cues": [
-                    {"index": item["index"], "text": "かんじ"}
-                    for item in items
-                ]
+                "cues": [{"index": item["index"], "text": "かんじ"} for item in items]
             }
         finally:
             with lock:
@@ -314,4 +312,3 @@ def test_apply_ja_yomi_parallel_requests_converts_batches_concurrently(
     assert max_active == 2
     assert [cue.index for cue in out] == list(range(1, 12))
     assert all(cue.text == "かんじ" for cue in out)
-

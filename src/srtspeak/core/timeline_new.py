@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import wave
 from pathlib import Path
 
 from srtspeak.core.srt_parser import Cue
@@ -23,9 +22,9 @@ def _mix_mono_into_stereo(canvas: bytearray, mono: bytes, offset: int) -> None:
         off = i * 4
         s = (i - offset) * 2
         m_s = int.from_bytes(mono[s : s + 2], "little", signed=True)
-        l = int.from_bytes(canvas[off : off + 2], "little", signed=True)
+        left = int.from_bytes(canvas[off : off + 2], "little", signed=True)
         r = int.from_bytes(canvas[off + 2 : off + 4], "little", signed=True)
-        nl = max(-32768, min(32767, l + m_s))
+        nl = max(-32768, min(32767, left + m_s))
         nr = max(-32768, min(32767, r + m_s))
         canvas[off : off + 2] = nl.to_bytes(2, "little", signed=True)
         canvas[off + 2 : off + 4] = nr.to_bytes(2, "little", signed=True)
@@ -137,5 +136,6 @@ def write_timeline_wav(
     out = Path(out_path)
     write_wav_pcm_s16le(out, pcm, sample_rate=sr, channels=ch)
     return out
+
 
 # placeholder

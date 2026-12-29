@@ -12,10 +12,7 @@ from pathlib import Path
 from srtspeak.core.speech_tags import has_removable_tags, strip_tags
 from srtspeak.i18n import _
 
-
-_TS_RE = re.compile(
-    r"(?P<h>\d{1,2}):(?P<m>\d{2}):(?P<s>\d{2})[,.](?P<ms>\d{1,3})"
-)
+_TS_RE = re.compile(r"(?P<h>\d{1,2}):(?P<m>\d{2}):(?P<s>\d{2})[,.](?P<ms>\d{1,3})")
 _ARROW_RE = re.compile(r"\s*-->\s*")
 
 
@@ -145,8 +142,7 @@ class Cue:
 
 
 def _ms_to_ts(ms: int) -> str:
-    if ms < 0:
-        ms = 0
+    ms = max(ms, 0)
     h, rem = divmod(ms, 3_600_000)
     mi, rem = divmod(rem, 60_000)
     s, milli = divmod(rem, 1000)
@@ -157,9 +153,9 @@ def parse_timestamp_ms(value: str) -> int:
     m = _TS_RE.fullmatch(value.strip())
     if not m:
         raise SrtParseError(
-            _("invalid timestamp: {value} (expected HH:MM:SS,mmm or HH:MM:SS.mmm)").format(
-                value=repr(value)
-            )
+            _(
+                "invalid timestamp: {value} (expected HH:MM:SS,mmm or HH:MM:SS.mmm)"
+            ).format(value=repr(value))
         )
     h = int(m.group("h"))
     mi = int(m.group("m"))
@@ -167,8 +163,7 @@ def parse_timestamp_ms(value: str) -> int:
     if mi >= 60 or s >= 60:
         raise SrtParseError(
             _(
-                "invalid timestamp: {value} "
-                "(minute and second fields must be below 60)"
+                "invalid timestamp: {value} (minute and second fields must be below 60)"
             ).format(value=repr(value))
         )
     ms_raw = m.group("ms")
@@ -212,18 +207,16 @@ def _parse_block(
 
     if index < 1:
         issues.append(
-            _(
-                "block {block_no}: cue index must be a positive integer: {value}"
-            ).format(block_no=block_no, value=index)
+            _("block {block_no}: cue index must be a positive integer: {value}").format(
+                block_no=block_no, value=index
+            )
         )
         return None, issues
 
     label = _("cue {index}").format(index=index)
 
     if len(lines) < 2:
-        issues.append(
-            _("{label}: missing timing line").format(label=label)
-        )
+        issues.append(_("{label}: missing timing line").format(label=label))
         return None, issues
 
     timing = lines[1].strip()
@@ -243,18 +236,14 @@ def _parse_block(
         start_ms = parse_timestamp_ms(parts[0].strip())
     except SrtParseError as exc:
         detail = exc.issues[0] if exc.issues else str(exc)
-        issues.append(
-            _("{label}: start {detail}").format(label=label, detail=detail)
-        )
+        issues.append(_("{label}: start {detail}").format(label=label, detail=detail))
 
     end_token = parts[1].strip().split()[0] if parts[1].strip() else ""
     try:
         end_ms = parse_timestamp_ms(end_token)
     except SrtParseError as exc:
         detail = exc.issues[0] if exc.issues else str(exc)
-        issues.append(
-            _("{label}: end {detail}").format(label=label, detail=detail)
-        )
+        issues.append(_("{label}: end {detail}").format(label=label, detail=detail))
 
     if start_ms is not None and end_ms is not None and end_ms <= start_ms:
         issues.append(
@@ -325,9 +314,7 @@ def parse_srt(
         issues.append(_("duplicate cue index: {index}").format(index=index))
 
     if not cues and not issues:
-        raise SrtParseError(
-            _("no cues found in SRT (empty file or invalid format)")
-        )
+        raise SrtParseError(_("no cues found in SRT (empty file or invalid format)"))
 
     if not cues and issues:
         raise SrtParseError(issues)
@@ -390,6 +377,7 @@ def apply_limit(cues: list[Cue], limit: int | None) -> list[Cue]:
         raise ValueError(_("limit must be >= 1"))
     return list(cues[:limit])
 
+
 def format_timestamp_ms(ms: int) -> str:
     """Format milliseconds as ``HH:MM:SS,mmm`` (SRT comma style)."""
     return _ms_to_ts(ms)
@@ -405,9 +393,7 @@ def format_srt(cues: list[Cue]) -> str:
     blocks: list[str] = []
     for cue in cues:
         if not cue.text or not str(cue.text).strip():
-            raise ValueError(
-                _("cue {index}: text is empty").format(index=cue.index)
-            )
+            raise ValueError(_("cue {index}: text is empty").format(index=cue.index))
         nl = chr(10)
         block = (
             f"{cue.index}{nl}"
@@ -415,4 +401,4 @@ def format_srt(cues: list[Cue]) -> str:
             f"{cue.text.strip()}{nl}"
         )
         blocks.append(block)
-    return (chr(10).join(blocks) + chr(10))
+    return chr(10).join(blocks) + chr(10)

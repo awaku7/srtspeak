@@ -17,18 +17,21 @@ _PCM = b"\x01\x00\xff\x7f" * 480  # 480 stereo frames of s16le
 
 def _extensible_wav(path: Path, *, channels: int = 2, rate: int = 96_000) -> Path:
     block_align = channels * 2
-    fmt = struct.pack(
-        "<HHIIHHHHI",
-        0xFFFE,
-        channels,
-        rate,
-        rate * block_align,
-        block_align,
-        16,
-        22,  # cbSize
-        16,  # valid bits per sample
-        (1 << channels) - 1,  # channel mask
-    ) + _PCM_GUID
+    fmt = (
+        struct.pack(
+            "<HHIIHHHHI",
+            0xFFFE,
+            channels,
+            rate,
+            rate * block_align,
+            block_align,
+            16,
+            22,  # cbSize
+            16,  # valid bits per sample
+            (1 << channels) - 1,  # channel mask
+        )
+        + _PCM_GUID
+    )
     body = (
         b"WAVE"
         + b"fmt "

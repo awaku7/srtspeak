@@ -29,9 +29,7 @@ LANGS = ("en", "ja")
 AUTHOR = "Hirofumi Ukawa"
 AUTHOR_EMAIL = "hirofumi@ukawa.biz"
 COPYRIGHT_HOLDER = "Hirofumi Ukawa"
-LICENSE_LINE = (
-    "This file is distributed under the Apache License, Version 2.0."
-)
+LICENSE_LINE = "This file is distributed under the Apache License, Version 2.0."
 
 
 def _run(args: list[str]) -> None:

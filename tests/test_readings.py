@@ -25,7 +25,11 @@ from srtspeak.core.srt_parser import Cue, format_srt
 @pytest.mark.parametrize(
     ("entries", "text", "expected"),
     [
-        ({"高野山": "こうやさん"}, "高野山駅から高野山へ。", "こうやさん駅からこうやさんへ。"),
+        (
+            {"高野山": "こうやさん"},
+            "高野山駅から高野山へ。",
+            "こうやさん駅からこうやさんへ。",
+        ),
         # The longest word wins, and the result is not searched again.
         (
             {"山": "やま", "高野山": "こうや山"},
@@ -33,7 +37,11 @@ from srtspeak.core.srt_parser import Cue, format_srt
             "やまとこうや山",
         ),
         ({"a": "b", "b": "a"}, "a b", "b a"),
-        ({"SNS": "エスエヌエス"}, "SNSで見たsnsとSNSX", "エスエヌエスで見たエスエヌエスとSNSX"),
+        (
+            {"SNS": "エスエヌエス"},
+            "SNSで見たsnsとSNSX",
+            "エスエヌエスで見たエスエヌエスとSNSX",
+        ),
         ({"Go": "go lang"}, "Go, Google and Go's", "go lang, Google and go lang's"),
         ({"é": "x"}, "été é", "été x"),
         ({"Acme Mobile": "Acme Mobull"}, "ACME\nMobile!", "Acme Mobull!"),
@@ -135,7 +143,10 @@ def test_build_speaks_the_readings(tmp_path: Path) -> None:
         asked.extend(i["text"] for i in items)
         return {
             "cues": [
-                {"index": i["index"], "text": i["text"].replace("行", "い").replace("海", "うみ")}
+                {
+                    "index": i["index"],
+                    "text": i["text"].replace("行", "い").replace("海", "うみ"),
+                }
                 for i in items
             ]
         }

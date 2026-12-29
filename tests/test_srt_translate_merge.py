@@ -81,9 +81,7 @@ def test_merge_empty_text_fail() -> None:
 
 def test_merge_empty_keep_source() -> None:
     src = _cues()
-    out = merge_translated_cues(
-        src, {1: "a", 2: "", 3: "c"}, on_empty="keep-source"
-    )
+    out = merge_translated_cues(src, {1: "a", 2: "", 3: "c"}, on_empty="keep-source")
     assert out[1].text == src[1].text
 
 
@@ -149,8 +147,6 @@ def test_run_translate_multi_target_mock_chat(tmp_path: Path) -> None:
     assert percents[-1] == 100.0
 
 
-
-
 def test_run_translate_does_not_trust_an_output_without_cache(tmp_path: Path) -> None:
     """The output may belong to an older source text with the same timing."""
     src_cues = _cues()
@@ -173,9 +169,7 @@ def test_run_translate_does_not_trust_an_output_without_cache(tmp_path: Path) ->
     def fake_chat(items: list[dict], *, target_lang: str, **_kw: object) -> dict:
         calls["n"] += 1
         return {
-            "cues": [
-                {"index": it["index"], "text": f"T{it['index']}"} for it in items
-            ]
+            "cues": [{"index": it["index"], "text": f"T{it['index']}"} for it in items]
         }
 
     cfg = TranslateConfig(
@@ -210,9 +204,7 @@ def test_run_translate_cache_by_out_name_file(tmp_path: Path) -> None:
 
     def fake_chat(items: list[dict], *, target_lang: str, **_kw: object) -> dict:
         return {
-            "cues": [
-                {"index": it["index"], "text": f"EN{it['index']}"} for it in items
-            ]
+            "cues": [{"index": it["index"], "text": f"EN{it['index']}"} for it in items]
         }
 
     cfg = TranslateConfig(
@@ -229,6 +221,7 @@ def test_run_translate_cache_by_out_name_file(tmp_path: Path) -> None:
     cache_path = work / "translate" / "by_out" / "en__GRAN_TENKU_en.srt.json"
     assert cache_path.is_file()
     import json
+
     data = json.loads(cache_path.read_text(encoding="utf-8"))
     assert data["_out_name"] == "GRAN_TENKU_en.srt"
     assert data["1"]["src"] == "こんにちは"
@@ -246,9 +239,7 @@ def test_run_translate_cache_zero_api_second_run(tmp_path: Path) -> None:
     def fake_chat(items: list[dict], *, target_lang: str, **_kw: object) -> dict:
         calls["n"] += 1
         return {
-            "cues": [
-                {"index": it["index"], "text": f"T{it['index']}"} for it in items
-            ]
+            "cues": [{"index": it["index"], "text": f"T{it['index']}"} for it in items]
         }
 
     cfg = TranslateConfig(
@@ -366,11 +357,7 @@ def test_run_translate_fail_fast(tmp_path: Path) -> None:
         seen.append(target_lang)
         if target_lang == "en":
             raise TranslateError("fail-en")
-        return {
-            "cues": [
-                {"index": it["index"], "text": "x"} for it in items
-            ]
-        }
+        return {"cues": [{"index": it["index"], "text": "x"} for it in items]}
 
     cfg = TranslateConfig(
         srt_path=srt_path,
@@ -407,13 +394,12 @@ def test_translate_config_no_api_key_field() -> None:
 
 def test_write_reparse_structure_lock(tmp_path: Path) -> None:
     src = _cues()
-    translated = merge_translated_cues(
-        src, {1: "A", 2: "B", 3: "C"}
-    )
+    translated = merge_translated_cues(src, {1: "A", 2: "B", 3: "C"})
     path = tmp_path / "out.srt"
     path.write_text(format_srt(translated), encoding="utf-8")
     again = parse_srt(path.read_text(encoding="utf-8"))
     validate_structure_lock(src, again)
+
 
 def test_pt_br_and_pt_pt_write_distinct_paths(tmp_path: Path) -> None:
     """BCP-47 variants must not collapse to the same out dir (pt)."""
@@ -456,9 +442,7 @@ def test_run_translate_accepts_none_progress(tmp_path: Path) -> None:
 
     def fake_chat(items: list[dict], *, target_lang: str, **_kw: object) -> dict:
         return {
-            "cues": [
-                {"index": it["index"], "text": f"x{it['index']}"} for it in items
-            ]
+            "cues": [{"index": it["index"], "text": f"x{it['index']}"} for it in items]
         }
 
     cfg = TranslateConfig(
@@ -471,6 +455,7 @@ def test_run_translate_accepts_none_progress(tmp_path: Path) -> None:
     )
     result = run_translate(cfg, api_key="k", progress_cb=None, chat_fn=fake_chat)
     assert result["summary"]["ok"] == 1
+
 
 def test_quality_warnings_identical_and_empty() -> None:
     src = _cues()
@@ -498,11 +483,7 @@ def test_run_translate_reports_identical_warning(tmp_path: Path) -> None:
 
     def fake_chat(items: list[dict], *, target_lang: str, **_kw: object) -> dict:
         # return source text unchanged -> identical warnings
-        return {
-            "cues": [
-                {"index": it["index"], "text": it["text"]} for it in items
-            ]
-        }
+        return {"cues": [{"index": it["index"], "text": it["text"]} for it in items]}
 
     cfg = TranslateConfig(
         srt_path=srt_path,
@@ -691,9 +672,7 @@ def test_run_translate_batch_progress_uses_batch_counters(tmp_path: Path) -> Non
     )
     run_translate(cfg, api_key="k", progress_cb=events.append, chat_fn=fake_chat)
     start_batch = [
-        e
-        for e in events
-        if e.message == "en batch 1/2" or e.message == "en batch 2/2"
+        e for e in events if e.message == "en batch 1/2" or e.message == "en batch 2/2"
     ]
     assert start_batch, [e.message for e in events]
     for e in start_batch:
@@ -731,7 +710,12 @@ def test_run_translate_sends_text_without_speech_tags(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("mode", "warned", "calls"),
-    [("off", False, 1), ("hint", False, 1), ("report-only", True, 1), ("enforce", True, 2)],
+    [
+        ("off", False, 1),
+        ("hint", False, 1),
+        ("report-only", True, 1),
+        ("enforce", True, 2),
+    ],
 )
 def test_length_mode_reports_cues_that_stay_too_long(
     tmp_path: Path, mode: str, warned: bool, calls: int
@@ -746,7 +730,9 @@ def test_length_mode_reports_cues_that_stay_too_long(
     def chat(items, **_kwargs):  # type: ignore[no-untyped-def]
         requests.append(items)
         text = {1: "ok", 2: "x" * 80}
-        return {"cues": [{"index": i["index"], "text": text[i["index"]]} for i in items]}
+        return {
+            "cues": [{"index": i["index"], "text": text[i["index"]]} for i in items]
+        }
 
     report = run_translate(
         TranslateConfig(
@@ -762,7 +748,10 @@ def test_length_mode_reports_cues_that_stay_too_long(
         chat_fn=chat,
     )
     warnings = report["targets"]["en"]["warnings"]
-    assert any("too long" in w and "1 of 2 cues" in w and "(cue 2)" in w for w in warnings) is warned
+    assert (
+        any("too long" in w and "1 of 2 cues" in w and "(cue 2)" in w for w in warnings)
+        is warned
+    )
     assert len(requests) == calls
     if mode == "report-only":
         assert "max_chars" not in requests[0][0]

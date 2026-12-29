@@ -56,7 +56,10 @@ def test_documented_voice_metadata() -> None:
             "Upbeat, energetic, and endlessly versatile",
             ("male", "assistant", "wellness"),
         ),
-        "cosmo": ("Bright, curious, and easy to follow", ("male", "education", "podcast")),
+        "cosmo": (
+            "Bright, curious, and easy to follow",
+            ("male", "education", "podcast"),
+        ),
         "celeste": (
             "Compassionate, confident, and reassuring",
             ("female", "support", "assistant"),
@@ -66,7 +69,10 @@ def test_documented_voice_metadata() -> None:
             "Quick-witted, clever, and playful",
             ("male", "commentary", "characters"),
         ),
-        "lumen": ("Warm, articulate, and engaging", ("male", "education", "advertising")),
+        "lumen": (
+            "Warm, articulate, and engaging",
+            ("male", "education", "advertising"),
+        ),
         "aurora": ("Serene, steady, and radiant", ("female", "support", "assistant")),
         "liora": ("Calm, grounded, and luminous", ("female", "wellness", "assistant")),
     }
@@ -90,7 +96,15 @@ def test_every_builtin_voice_has_exactly_one_gender() -> None:
     for voice in BUILTIN_VOICES:
         assert len({"male", "female"}.intersection(voice.tags)) == 1, voice.voice_id
     assert {v.voice_id for v in list_builtin_voices("female")} == {
-        "ara", "aurora", "carina", "celeste", "eve", "iris", "liora", "luna", "ursa",
+        "ara",
+        "aurora",
+        "carina",
+        "celeste",
+        "eve",
+        "iris",
+        "liora",
+        "luna",
+        "ursa",
     }
 
 

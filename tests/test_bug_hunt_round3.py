@@ -144,7 +144,7 @@ def test_japanese_build_progress_never_goes_back(tmp_path: Path) -> None:
     with (
         patch.object(ja_yomi, "_call_chat_json", yomi),
         patch.object(pipeline, "synthesize_to_file", side_effect=RuntimeError("stop")),
-        pytest.raises(Exception),  # noqa: B017, PT011 - the end does not matter
+        pytest.raises(Exception),  # noqa: B017 - the end does not matter
     ):
         pipeline.run_build(cfg, api_key="k", progress_cb=record)
     assert "ja_yomi" in stages
@@ -201,7 +201,13 @@ def test_glossary_with_bom_and_lower_case_keys(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("value", "code"),
-    [("en-US", "en"), ("zh-Hans", "zh"), ("es-419", "es"), ("pt-PT", "pt-PT"), ("fil", None)],
+    [
+        ("en-US", "en"),
+        ("zh-Hans", "zh"),
+        ("es-419", "es"),
+        ("pt-PT", "pt-PT"),
+        ("fil", None),
+    ],
 )
 def test_closest_language_code(value: str, code: str | None) -> None:
     assert closest_language_code(value) == code

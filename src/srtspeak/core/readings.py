@@ -38,8 +38,7 @@ class ReadingsError(ValueError):
 def _shape_error(path: Path) -> ReadingsError:
     return ReadingsError(
         _(
-            "The readings file must look like "
-            '{{"ja": {{"written": "spoken"}}}}: {path}'
+            'The readings file must look like {{"ja": {{"written": "spoken"}}}}: {path}'
         ).format(path=path)
     )
 

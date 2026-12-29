@@ -46,7 +46,10 @@ class CueSpeechProfile:
         if self.speed is not None:
             if isinstance(self.speed, bool) or not isinstance(self.speed, (int, float)):
                 raise ValueError("speed must be a number")
-            if not math.isfinite(float(self.speed)) or not MIN_TTS_SPEED <= float(self.speed) <= MAX_TTS_SPEED:
+            if (
+                not math.isfinite(float(self.speed))
+                or not MIN_TTS_SPEED <= float(self.speed) <= MAX_TTS_SPEED
+            ):
                 raise ValueError(
                     f"speed must be between {MIN_TTS_SPEED} and {MAX_TTS_SPEED}"
                 )
@@ -80,7 +83,9 @@ def _profile_from_json(value: Any, *, cue_index: int) -> CueSpeechProfile:
     allowed = {"tts_text", "style", "speed", "voice_id"}
     extra = set(value) - allowed
     if extra:
-        raise ValueError(f"unsupported speech profile fields for cue {cue_index}: {sorted(extra)}")
+        raise ValueError(
+            f"unsupported speech profile fields for cue {cue_index}: {sorted(extra)}"
+        )
     profile = CueSpeechProfile(
         tts_text=value.get("tts_text"),
         style=value.get("style"),
@@ -116,7 +121,9 @@ def load_speech_profiles(
         raise ValueError(f"speech profile is not linked to an existing SRT: {path}")
     actual_hash = hashlib.sha256(srt.read_bytes()).hexdigest()
     if require_match and actual_hash != expected_hash:
-        raise SpeechProfileMismatchError(f"speech profile does not match the current SRT: {path}")
+        raise SpeechProfileMismatchError(
+            f"speech profile does not match the current SRT: {path}"
+        )
     cues = raw.get("cues")
     if not isinstance(cues, dict):
         raise ValueError(f"speech profile cues must be an object in {path}")
@@ -125,7 +132,9 @@ def load_speech_profiles(
         try:
             index = int(raw_index)
         except (TypeError, ValueError) as exc:
-            raise ValueError(f"invalid cue index in speech profile: {raw_index!r}") from exc
+            raise ValueError(
+                f"invalid cue index in speech profile: {raw_index!r}"
+            ) from exc
         if index < 1 or str(index) != str(raw_index):
             raise ValueError(f"invalid cue index in speech profile: {raw_index!r}")
         profile = _profile_from_json(value, cue_index=index)
@@ -170,7 +179,9 @@ def save_speech_profiles(
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     try:
-        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        tmp.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
         tmp.replace(path)
     finally:
         tmp.unlink(missing_ok=True)
@@ -228,12 +239,8 @@ def copy_speech_styles(source_srt: Path | str, target_srt: Path | str) -> int:
     target_text, _ = read_srt_text(target)
     source_cues = parse_srt(source_text)
     target_cues = parse_srt(target_text)
-    source_structure = [
-        (cue.index, cue.start_ms, cue.end_ms) for cue in source_cues
-    ]
-    target_structure = [
-        (cue.index, cue.start_ms, cue.end_ms) for cue in target_cues
-    ]
+    source_structure = [(cue.index, cue.start_ms, cue.end_ms) for cue in source_cues]
+    target_structure = [(cue.index, cue.start_ms, cue.end_ms) for cue in target_cues]
     if source_structure != target_structure:
         raise ValueError(
             f"cue indices/timings differ; cannot safely copy styles: {target}"

@@ -61,8 +61,7 @@ def test_session_used_when_env_missing(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_missing_returns_none(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     assert (
-        resolve_api_key(prompt=False, session_key=None, use_secure_store=False)
-        is None
+        resolve_api_key(prompt=False, session_key=None, use_secure_store=False) is None
     )
 
 
@@ -94,9 +93,7 @@ def test_dpapi_roundtrip_with_fake_protect(tmp_path: Path) -> None:
         assert blob.startswith(b"P:")
         return blob[2:]
 
-    path = save_api_key_dpapi(
-        "secret-key-xyz", path=store, protect_fn=protect
-    )
+    path = save_api_key_dpapi("secret-key-xyz", path=store, protect_fn=protect)
     assert path == store
     assert has_api_key_dpapi(path=store)
     text = store.read_text(encoding="ascii")
@@ -118,9 +115,7 @@ def test_resolve_uses_secure_store_after_session(
         return blob[::-1]
 
     # Force keyring miss; use DPAPI path via load_api_key_secure fallback.
-    monkeypatch.setattr(
-        "srtspeak.core.secrets.load_api_key_keyring", lambda: None
-    )
+    monkeypatch.setattr("srtspeak.core.secrets.load_api_key_keyring", lambda: None)
     save_api_key_dpapi("stored-key", path=store, protect_fn=protect)
     got = resolve_api_key(
         prompt=False,
@@ -137,12 +132,8 @@ def test_api_key_status_backends(
 ) -> None:
     monkeypatch.delenv("XAI_API_KEY", raising=False)
     store = tmp_path / "key.dpapi"
-    monkeypatch.setattr(
-        "srtspeak.core.secrets.load_api_key_keyring", lambda: None
-    )
-    monkeypatch.setattr(
-        "srtspeak.core.secrets.has_api_key_keyring", lambda: False
-    )
+    monkeypatch.setattr("srtspeak.core.secrets.load_api_key_keyring", lambda: None)
+    monkeypatch.setattr("srtspeak.core.secrets.has_api_key_keyring", lambda: False)
     assert api_key_status(dpapi_path=store) == "missing"
     save_api_key_dpapi("k", path=store, protect_fn=lambda b: b)
     assert api_key_status(dpapi_path=store) == "set (dpapi)"
@@ -166,9 +157,7 @@ def test_save_api_key_secure_prefers_keyring(monkeypatch: pytest.MonkeyPatch) ->
         saved["k"] = key
 
     monkeypatch.setattr("srtspeak.core.secrets.save_api_key_keyring", _save)
-    monkeypatch.setattr(
-        "srtspeak.core.secrets.clear_api_key_dpapi", lambda **_k: True
-    )
+    monkeypatch.setattr("srtspeak.core.secrets.clear_api_key_dpapi", lambda **_k: True)
     backend = save_api_key_secure("abc")
     assert backend == "keyring"
     assert saved["k"] == "abc"
@@ -180,12 +169,8 @@ def test_save_api_key_secure_falls_back_dpapi(
     monkeypatch.setattr("srtspeak.core.secrets.keyring_available", lambda: False)
     monkeypatch.setattr("srtspeak.core.secrets.dpapi_available", lambda: True)
     store = tmp_path / "k.dpapi"
-    monkeypatch.setattr(
-        "srtspeak.core.secrets.default_key_store_path", lambda: store
-    )
-    monkeypatch.setattr(
-        "srtspeak.core.secrets._dpapi_protect", lambda raw: b"X" + raw
-    )
+    monkeypatch.setattr("srtspeak.core.secrets.default_key_store_path", lambda: store)
+    monkeypatch.setattr("srtspeak.core.secrets._dpapi_protect", lambda raw: b"X" + raw)
     backend = save_api_key_secure("zz")
     assert backend == "dpapi"
     assert store.is_file()
@@ -260,12 +245,8 @@ def test_real_keyring_roundtrip() -> None:
 
 
 def test_has_api_key_secure_or(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        "srtspeak.core.secrets.has_api_key_keyring", lambda: False
-    )
-    monkeypatch.setattr(
-        "srtspeak.core.secrets.has_api_key_dpapi", lambda **_k: True
-    )
+    monkeypatch.setattr("srtspeak.core.secrets.has_api_key_keyring", lambda: False)
+    monkeypatch.setattr("srtspeak.core.secrets.has_api_key_dpapi", lambda **_k: True)
     assert has_api_key_secure() is True
 
 

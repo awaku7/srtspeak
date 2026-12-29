@@ -25,8 +25,8 @@ def test_translate_tab_has_no_cache_checkbox(app_src: str) -> None:
 
 
 def test_settings_load_no_cache(app_src: str) -> None:
-    assert 's["no_cache"]' in app_src or "s.get(\"no_cache\"" in app_src
-    assert 's["tr_no_cache"]' in app_src or "s.get(\"tr_no_cache\"" in app_src
+    assert 's["no_cache"]' in app_src or 's.get("no_cache"' in app_src
+    assert 's["tr_no_cache"]' in app_src or 's.get("tr_no_cache"' in app_src
 
 
 def test_settings_save_no_cache(app_src: str) -> None:

@@ -7,14 +7,19 @@ import getpass
 import os
 import signal
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Sequence
 
 from srtspeak.core.cancel import BuildCancelled, CancellationToken
 from srtspeak.core.ffmpeg_resolve import (
     FFmpegNotFoundError,
     ffmpeg_version,
     resolve_ffmpeg,
+)
+from srtspeak.core.fish_audio import (
+    DEFAULT_FISH_MODEL,
+    FISH_MODELS,
+    fetch_my_voices,
 )
 from srtspeak.core.ja_yomi import JaYomiError
 from srtspeak.core.languages import (
@@ -28,23 +33,23 @@ from srtspeak.core.models import BuildConfig
 from srtspeak.core.perf import set_perf_logging
 from srtspeak.core.pipeline import BuildService, required_api_keys
 from srtspeak.core.progress import ProgressEvent
+from srtspeak.core.readings import load_readings
 from srtspeak.core.report import write_json
-from srtspeak.core.fish_audio import (
-    DEFAULT_FISH_MODEL,
-    FISH_MODELS,
-    fetch_my_voices,
-)
+from srtspeak.core.samples import SAMPLE_LANGUAGES, SAMPLES_DIR_NAME, copy_sample
 from srtspeak.core.secrets import (
     api_key_status,
     fish_api_key_status,
     resolve_api_key,
     resolve_fish_api_key,
 )
-from srtspeak.core.readings import load_readings
 from srtspeak.core.srt_parser import parse_srt, read_srt_text
 from srtspeak.core.tts_xai import TtsError, fetch_voices, merge_voice_catalog
-from srtspeak.core.samples import SAMPLE_LANGUAGES, SAMPLES_DIR_NAME, copy_sample
-from srtspeak.core.util import resolve_out_dir, DEFAULT_OUT_ROOT, DEFAULT_WORK_DIR, DEFAULT_SRT_GEN_DIR
+from srtspeak.core.util import (
+    DEFAULT_OUT_ROOT,
+    DEFAULT_SRT_GEN_DIR,
+    DEFAULT_WORK_DIR,
+    resolve_out_dir,
+)
 from srtspeak.core.voices import (
     builtin_voice_ids,
     is_fish_voice,
@@ -76,13 +81,13 @@ def _progress_printer(ev: ProgressEvent) -> None:
         return
     stage = localize_stage(ev.stage)
     msg = localize_message(ev.message) if ev.message else ""
-    line = (
-        f"[{ev.percent:5.1f}%] {stage:8s} "
-        f"{ev.current}/{ev.total}"
-        + (f"  {ev.lang}" if ev.lang else "")
-        + (f"  cue={ev.cue_index}" if ev.cue_index is not None else "")
-        + (f"  {msg}" if msg else "")
-    )
+    line = f"[{ev.percent:5.1f}%] {stage:8s} {ev.current}/{ev.total}"
+    if ev.lang:
+        line += f"  {ev.lang}"
+    if ev.cue_index is not None:
+        line += f"  cue={ev.cue_index}"
+    if msg:
+        line += f"  {msg}"
     if _STATE.verbose:
         print(line, flush=True)
     else:
@@ -100,7 +105,7 @@ def _finish_progress_line() -> None:
 
 
 def _install_sigint() -> None:
-    def _handler(signum: int, frame: object) -> None:  # noqa: ARG001
+    def _handler(signum: int, frame: object) -> None:
         _CANCEL.cancel()
 
     try:
@@ -202,9 +207,9 @@ def _parse_lang_code_map(values: list[str] | None) -> dict[str, str]:
     for item in values:
         if "=" not in item:
             raise SystemExit(
-                _(
-                    "invalid --language-code (expected lang=code): {item}"
-                ).format(item=item)
+                _("invalid --language-code (expected lang=code): {item}").format(
+                    item=item
+                )
             )
         lang, code = item.split("=", 1)
         result[language_key(lang)] = code.strip()
@@ -215,7 +220,9 @@ def cmd_languages(_args: argparse.Namespace) -> int:
     for opt in list_language_options():
         aliases = ", ".join(opt.aliases) if opt.aliases else "-"
         label = _(opt.label)
-        print(f"{opt.code:8s}  {label:28s}  {_('aliases={aliases}').format(aliases=aliases)}")
+        print(
+            f"{opt.code:8s}  {label:28s}  {_('aliases={aliases}').format(aliases=aliases)}"
+        )
     return 0
 
 
@@ -249,9 +256,7 @@ def cmd_voices(args: argparse.Namespace) -> int:
             live = fetch_voices(api_key=key)
         except TtsError as exc:
             print(
-                _("warning: voices API failed ({exc}); using builtin").format(
-                    exc=exc
-                ),
+                _("warning: voices API failed ({exc}); using builtin").format(exc=exc),
                 file=sys.stderr,
             )
     voices = merge_voice_catalog(list_builtin_voices(), live)
@@ -293,9 +298,7 @@ def cmd_doctor(_args: argparse.Namespace) -> int:
     try:
         from srtspeak.core.ja_yomi import apply_ja_yomi  # noqa: F401
 
-        print(
-            _("ja_yomi: xAI Responses REST (Grok 4.7)").format()
-        )
+        print(_("ja_yomi: xAI Responses REST (Grok 4.7)").format())
     except Exception as exc:
         print(_("ja_yomi: error ({exc})").format(exc=exc))
     try:
@@ -395,9 +398,9 @@ def _build_one(
             ) from None
         # full build: still attempt; API may accept custom
         print(
-            _(
-                "warning: voice_id {voice_id!r} not in builtin; will try API"
-            ).format(voice_id=voice_id),
+            _("warning: voice_id {voice_id!r} not in builtin; will try API").format(
+                voice_id=voice_id
+            ),
             file=sys.stderr,
         )
 
@@ -446,7 +449,9 @@ def cmd_build(args: argparse.Namespace) -> int:
         return 2
 
     guessed = None if args.lang else guess_lang_from_filename(srt) or "ja"
-    lang = language_key(args.lang) if args.lang else internal_lang_from_code(str(guessed))
+    lang = (
+        language_key(args.lang) if args.lang else internal_lang_from_code(str(guessed))
+    )
     try:
         language_code = resolve_language_code(
             lang=lang, explicit=args.language_code or guessed
@@ -480,9 +485,7 @@ def cmd_build(args: argparse.Namespace) -> int:
         keys=keys,
     )
     print(
-        _(
-            "status={status} lang={lang} cues={processed}/{total} track={track}"
-        ).format(
+        _("status={status} lang={lang} cues={processed}/{total} track={track}").format(
             status=report.get("status"),
             lang=report.get("lang"),
             processed=report.get("processed_count"),
@@ -600,7 +603,6 @@ def cmd_dry_run(args: argparse.Namespace) -> int:
     return cmd_build(args)
 
 
-
 def _parse_to_list(values: list[str] | None) -> list[str]:
     """Normalize --to repeats and comma-separated values into a list."""
     if not values:
@@ -706,7 +708,9 @@ def cmd_translate(args: argparse.Namespace) -> int:
             failed=summary.get("failed"),
             skipped=summary.get("skipped"),
             warnings=summary.get("warnings", 0),
-            report=str(report.get("report_path") or (out_dir / "translate_report.json")),
+            report=str(
+                report.get("report_path") or (out_dir / "translate_report.json")
+            ),
         )
     )
     if not _STATE.quiet and report.get("elapsed_seconds") is not None:
@@ -723,9 +727,9 @@ def cmd_translate(args: argparse.Namespace) -> int:
             ratio = info.get("speech_length_ratio")
             if ratio is not None and not _STATE.quiet:
                 print(
-                    _("spoken length [{tgt}]: about {ratio}x the source (estimate)").format(
-                        tgt=tgt, ratio=ratio
-                    )
+                    _(
+                        "spoken length [{tgt}]: about {ratio}x the source (estimate)"
+                    ).format(tgt=tgt, ratio=ratio)
                 )
             for w in info.get("warnings") or []:
                 print(
@@ -747,10 +751,9 @@ def cmd_translate(args: argparse.Namespace) -> int:
     return 0
 
 
-
 def cmd_glossary_suggest(args: argparse.Namespace) -> int:
     from srtspeak.core.languages import normalize_language_code
-    from srtspeak.core.srt_parser import apply_limit, parse_srt, read_srt_text
+    from srtspeak.core.srt_parser import apply_limit
     from srtspeak.core.translate_glossary import (
         GlossaryError,
         load_glossary,
@@ -841,28 +844,22 @@ def cmd_glossary_suggest(args: argparse.Namespace) -> int:
         print(_("error: {exc}").format(exc=exc), file=sys.stderr)
         return 2
     _finish_progress_line()
-    n = len((suggested.get("terms") or []))
-    print(
-        _("glossary written: {path} terms={n}").format(path=out_path, n=n)
-    )
+    n = len(suggested.get("terms") or [])
+    print(_("glossary written: {path} terms={n}").format(path=out_path, n=n))
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="srtspeak",
-        description=_(
-            "SRT multilingual TTS with forced cue-window timing (xAI Grok)"
-        ),
+        description=_("SRT multilingual TTS with forced cue-window timing (xAI Grok)"),
     )
     p.add_argument("--verbose", action="store_true", help=_("verbose progress"))
     p.add_argument("--quiet", action="store_true", help=_("suppress progress"))
     p.add_argument(
         "--locale",
         default=None,
-        help=_(
-            "UI locale (en/ja). Default: SRTSPEAK_LOCALE / system / en"
-        ),
+        help=_("UI locale (en/ja). Default: SRTSPEAK_LOCALE / system / en"),
     )
     sub = p.add_subparsers(dest="command", required=True)
 
@@ -915,7 +912,9 @@ def build_parser() -> argparse.ArgumentParser:
             "--fish-model",
             choices=FISH_MODELS,
             default=DEFAULT_FISH_MODEL,
-            help=_("model for Fish Audio voices (default: s3-pro; s3-pro-free is for trials)"),
+            help=_(
+                "model for Fish Audio voices (default: s3-pro; s3-pro-free is for trials)"
+            ),
         )
         sp.add_argument(
             "--short-mode",
@@ -938,7 +937,9 @@ def build_parser() -> argparse.ArgumentParser:
             "--target-lufs",
             type=float,
             default=None,
-            help=_("normalize final audio to integrated loudness (e.g. -16 LUFS; off by default)"),
+            help=_(
+                "normalize final audio to integrated loudness (e.g. -16 LUFS; off by default)"
+            ),
         )
         sp.add_argument(
             "--tail-pad-ms",
@@ -980,7 +981,9 @@ def build_parser() -> argparse.ArgumentParser:
             type=int,
             choices=(1, 2, 3, 4),
             default=2,
-            help=_("maximum concurrent API requests for TTS and Japanese yomi (default: 2)"),
+            help=_(
+                "maximum concurrent API requests for TTS and Japanese yomi (default: 2)"
+            ),
         )
         sp.add_argument(
             "--ja-yomi",
@@ -1044,7 +1047,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp_sample.add_argument(
         "--out",
         default=None,
-        help=_("folder for the samples (default: out/samples); existing files are kept"),
+        help=_(
+            "folder for the samples (default: out/samples); existing files are kept"
+        ),
     )
     sp_sample.set_defaults(func=cmd_sample)
 
@@ -1111,7 +1116,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--reasoning-effort",
         choices=REASONING_EFFORTS,
         default=DEFAULT_REASONING_EFFORT,
-        help=_("how deeply the model thinks; higher is slower and costs more (default: low)"),
+        help=_(
+            "how deeply the model thinks; higher is slower and costs more (default: low)"
+        ),
     )
     sp_tr.add_argument(
         "--model",

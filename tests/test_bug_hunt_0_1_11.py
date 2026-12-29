@@ -329,9 +329,7 @@ def test_build_all_checks_every_srt_first(tmp_path: Path, second: str) -> None:
     if second == "broken":
         other.write_text("not an srt", encoding="utf-8")
     with patch.object(cli, "_build_one", side_effect=AssertionError("built")):
-        code = cli.main(
-            ["build-all", "--map", f"en={first}", "--map", f"fr={other}"]
-        )
+        code = cli.main(["build-all", "--map", f"en={first}", "--map", f"fr={other}"])
     assert code == 2
 
 

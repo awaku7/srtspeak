@@ -38,6 +38,7 @@ from srtspeak.i18n import _
 
 FIT_TOLERANCE_MS = 10  # as in a build
 
+
 @dataclass(frozen=True)
 class CuePreview:
     path: Path
@@ -148,9 +149,7 @@ def make_cue_preview(
         cues, profiles = _use_tts_text([cue], {cue.index: profile} if profile else {})
         cues, _count = _apply_readings(cues, config)
         grok, _fish = _split_by_service(cues, profiles, voice_id)
-        name, key = (
-            ("XAI_API_KEY", api_key) if grok else ("FISH_API_KEY", fish_api_key)
-        )
+        name, key = ("XAI_API_KEY", api_key) if grok else ("FISH_API_KEY", fish_api_key)
         if not key.strip():
             raise ValueError(_("{name} is not set").format(name=name))
         work_dir.mkdir(parents=True, exist_ok=True)
@@ -221,4 +220,6 @@ def make_cue_preview(
                     max_speed=config.max_speed,
                 )
                 os.replace(wav, fitted)
-            return CuePreview(fitted, result.duration_ms, result.window_ms, result.silent)
+            return CuePreview(
+                fitted, result.duration_ms, result.window_ms, result.silent
+            )

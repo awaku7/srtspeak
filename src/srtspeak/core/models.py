@@ -77,7 +77,6 @@ class BuildConfig:
             raise ValueError("target_lufs must be between -36 and -5 LUFS")
 
 
-
 @dataclass(frozen=True)
 class TranslateConfig:
     """SRT multilingual translate (no secrets). Separate from BuildConfig."""

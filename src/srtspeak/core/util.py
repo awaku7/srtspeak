@@ -6,7 +6,7 @@ import wave
 from pathlib import Path
 
 
-def ms_to_samples(ms: int | float, sample_rate: int) -> int:
+def ms_to_samples(ms: float, sample_rate: int) -> int:
     return int(round(float(ms) * sample_rate / 1000.0))
 
 
@@ -153,22 +153,21 @@ def read_wav_as_mono_s16le(path: Path | str) -> tuple[bytes, int, int]:
         sampwidth = w.getsampwidth()
         rate = w.getframerate()
         if sampwidth != 2:
-            raise ValueError(f"expected 16-bit wav: {path}, got {sampwidth*8}bit")
+            raise ValueError(f"expected 16-bit wav: {path}, got {sampwidth * 8}bit")
         frames = w.readframes(w.getnframes())
 
     if channels == 1:
         return frames, rate, channels
     if channels == 2:
         # interleaved L,R,L,R,... → mono (L+R)/2
-        import struct
 
         count = len(frames) // 4  # 2 samples * 2 bytes each
         mono = bytearray(count * 2)
         for i in range(count):
             off = i * 4
-            l = int.from_bytes(frames[off : off + 2], "little", signed=True)
+            left = int.from_bytes(frames[off : off + 2], "little", signed=True)
             r = int.from_bytes(frames[off + 2 : off + 4], "little", signed=True)
-            m = (l + r) // 2
+            m = (left + r) // 2
             mono[i * 2 : i * 2 + 2] = m.to_bytes(2, "little", signed=True)
         return bytes(mono), rate, channels
     raise ValueError(f"unsupported channel count: {channels}")
@@ -184,7 +183,7 @@ def read_wav_s16le(path: Path | str) -> tuple[bytes, int, int]:
         sampwidth = w.getsampwidth()
         rate = w.getframerate()
         if sampwidth != 2:
-            raise ValueError(f"expected 16-bit wav: {path}, got {sampwidth*8}bit")
+            raise ValueError(f"expected 16-bit wav: {path}, got {sampwidth * 8}bit")
         return w.readframes(w.getnframes()), rate, channels
 
 
@@ -206,9 +205,7 @@ def write_wav_pcm_s16le(
 
 
 # backward compat alias for existing callers
-def write_wav_pcm_mono_s16le(
-    path: Path | str, pcm: bytes, *, sample_rate: int
-) -> None:
+def write_wav_pcm_mono_s16le(path: Path | str, pcm: bytes, *, sample_rate: int) -> None:
     write_wav_pcm_s16le(path, pcm, sample_rate=sample_rate, channels=1)
 
 
@@ -216,7 +213,6 @@ def ensure_dir(path: Path | str) -> Path:
     p = Path(path)
     p.mkdir(parents=True, exist_ok=True)
     return p
-
 
 
 # Default layout: everything under out/

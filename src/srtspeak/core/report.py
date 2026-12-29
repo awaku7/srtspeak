@@ -6,7 +6,6 @@ import json
 from pathlib import Path
 from typing import Any
 
-
 COST_USD_PER_MILLION_CHARS = 15.0
 
 

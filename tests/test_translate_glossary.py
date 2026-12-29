@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from unittest.mock import patch
 
@@ -141,6 +140,7 @@ def test_suggest_glossary_requires_api_key() -> None:
             api_key="",
         )
 
+
 def test_save_glossary_strips_meta_and_count(tmp_path: Path) -> None:
     path = tmp_path / "g.json"
     save_glossary(
@@ -173,6 +173,7 @@ def test_save_glossary_dedupes_source(tmp_path: Path) -> None:
     loaded = load_glossary(path)
     assert len(loaded["terms"]) == 1
     assert loaded["terms"][0]["en"] == "1"
+
 
 def test_suggest_drops_terms_not_in_source() -> None:
     cues = [

@@ -27,6 +27,13 @@ from srtspeak.core.models import TranslateConfig
 from srtspeak.core.perf import log_perf
 from srtspeak.core.progress import ProgressEvent
 from srtspeak.core.report import write_json
+from srtspeak.core.speech_length import (
+    chars_per_second,
+    matching_chars,
+    max_matching_chars,
+    spoken_seconds,
+    without_tags,
+)
 from srtspeak.core.speech_profiles import speech_profile_path
 from srtspeak.core.speech_tags import strip_tags
 from srtspeak.core.srt_parser import (
@@ -35,13 +42,6 @@ from srtspeak.core.srt_parser import (
     format_srt,
     parse_srt,
     read_srt_text,
-)
-from srtspeak.core.speech_length import (
-    chars_per_second,
-    matching_chars,
-    max_matching_chars,
-    spoken_seconds,
-    without_tags,
 )
 from srtspeak.core.util import DEFAULT_WORK_DIR
 from srtspeak.core.xai_responses import (
@@ -186,14 +186,10 @@ def speech_length_ratio(
 def validate_structure_lock(src: Sequence[Cue], out: Sequence[Cue]) -> None:
     """Assert language-only delta: count/index/ms identical."""
     if len(out) != len(src):
-        raise TranslateError(
-            f"cue count mismatch: out={len(out)} src={len(src)}"
-        )
+        raise TranslateError(f"cue count mismatch: out={len(out)} src={len(src)}")
     for a, b in zip(src, out):
         if a.index != b.index:
-            raise TranslateError(
-                f"index mismatch: src={a.index} out={b.index}"
-            )
+            raise TranslateError(f"index mismatch: src={a.index} out={b.index}")
         if a.start_ms != b.start_ms or a.end_ms != b.end_ms:
             raise TranslateError(
                 f"timing mismatch at index {a.index}: "
@@ -274,14 +270,10 @@ def merge_translated_cues(
                 out.append(cue)
                 continue
             raise TranslateError(
-                _("the translation of cue {indexes} is empty").format(
-                    indexes=cue.index
-                )
+                _("the translation of cue {indexes} is empty").format(indexes=cue.index)
             )
         if len(cleaned) > 15_000:
-            raise TranslateError(
-                f"text exceeds 15000 characters at index {cue.index}"
-            )
+            raise TranslateError(f"text exceeds 15000 characters at index {cue.index}")
         out.append(replace(cue, text=cleaned))
     validate_structure_lock(src, out)
     return out
@@ -454,7 +446,9 @@ def _load_glossary(path: Path | None) -> dict[str, Any]:
 def _glossary_hash(glossary: dict[str, Any]) -> str:
     if not glossary:
         return ""
-    raw = json.dumps(glossary, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    raw = json.dumps(
+        glossary, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
@@ -611,7 +605,6 @@ def _emit(
     )
 
 
-
 def _measure_chat_call(
     call: Callable[[], dict[str, Any]],
     *,
@@ -620,7 +613,9 @@ def _measure_chat_call(
     model: str,
     batch: str,
     items: list[dict[str, Any]],
-    gate: Callable[[], contextlib.AbstractContextManager[None]] = contextlib.nullcontext,
+    gate: Callable[
+        [], contextlib.AbstractContextManager[None]
+    ] = contextlib.nullcontext,
 ) -> tuple[dict[str, Any], float]:
     """Time one model request and log counts only (never subtitle text)."""
     # Wait for a free request slot first, so the time is only the request itself.
@@ -880,6 +875,7 @@ def _chat_with_heartbeat(
     if not isinstance(raw, dict):
         raise TranslateError("chat response must be an object")
     return raw
+
 
 def _translate_one_target(
     *,
@@ -1168,6 +1164,7 @@ def _translate_one_target(
                 ) from exc
             _process_batch_response(plan, result, elapsed)
     elif batch_plans:
+
         def _on_submit(plan: dict[str, Any]) -> None:
             batch_number = int(plan["batch_number"])
             _emit(
@@ -1226,9 +1223,7 @@ def _translate_one_target(
     _save_out_cache(
         cache_path, cache, out_name=out_name, target=target, source=cfg.srt_path
     )
-    out_cues = merge_translated_cues(
-        src_cues, translated_map, on_empty=cfg.on_empty
-    )
+    out_cues = merge_translated_cues(src_cues, translated_map, on_empty=cfg.on_empty)
     warnings = quality_warnings(src_cues, out_cues)
     if cfg.length_mode in ("enforce", "report-only"):
         warnings += length_warnings(out_cues, target)
@@ -1275,14 +1270,13 @@ def run_translate(
         # Allow explicit quiet callers; production CLI/GUI always pass a real cb.
         def progress_cb(_ev: ProgressEvent) -> None:
             return None
+
     config.validate()
     if not api_key and not config.dry_run:
         raise TranslateError("api_key is required")
 
     run_started = time.perf_counter()
-    send = chat_fn or partial(
-        default_chat_fn, reasoning_effort=config.reasoning_effort
-    )
+    send = chat_fn or partial(default_chat_fn, reasoning_effort=config.reasoning_effort)
     request_lock = threading.Lock()
     request_count = 0
 
@@ -1298,9 +1292,7 @@ def run_translate(
     if not targets and not skipped:
         raise TranslateError("no target languages")
     if not targets and skipped:
-        raise TranslateError(
-            f"all targets skipped (same as source): {skipped}"
-        )
+        raise TranslateError(f"all targets skipped (same as source): {skipped}")
 
     text, srt_encoding = read_srt_text(config.srt_path)
     src_cues = parse_srt(text, fix_overlap=False, keep_speech_tags=False)
@@ -1431,7 +1423,9 @@ def run_translate(
             out_name = _output_srt_name(config, tgt, source_stem)
             notes: list[str] = []
             names = {out_name, _with_suffix(out_name, limit_suffix)}
-            if any((tgt_dir / name).is_file() for name in names) and _belongs_to_other_source(
+            if any(
+                (tgt_dir / name).is_file() for name in names
+            ) and _belongs_to_other_source(
                 work_root / _cache_file_token(tgt, out_name), config.srt_path
             ):
                 canonical = os.path.normcase(str(Path(config.srt_path).resolve()))
@@ -1490,7 +1484,9 @@ def run_translate(
                         "The new translation was saved as {name}"
                     ).format(taken=first_choice, name=out_path.name)
                 )
-            reparsed = parse_srt(out_path.read_text(encoding="utf-8"), fix_overlap=False)
+            reparsed = parse_srt(
+                out_path.read_text(encoding="utf-8"), fix_overlap=False
+            )
             validate_structure_lock(src_cues, reparsed)
             result = {
                 "ok": True,

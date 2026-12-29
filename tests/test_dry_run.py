@@ -8,7 +8,6 @@ from srtspeak.core.models import BuildConfig
 from srtspeak.core.pipeline import dry_run_build
 from srtspeak.core.report import estimate_cost_usd
 
-
 ROOT = Path(__file__).resolve().parents[1]
 
 

@@ -37,9 +37,7 @@ def format_gui_progress_label(ev: object) -> str:
     except (TypeError, ValueError):
         total = 0
     message = str(getattr(ev, "message", "") or "")
-    return _(
-        "{percent:.1f}%  {stage}  {lang}{current}/{total}  {message}"
-    ).format(
+    return _("{percent:.1f}%  {stage}  {lang}{current}/{total}  {message}").format(
         percent=percent,
         stage=localize_stage(stage),
         lang=(f"{lang_s}  " if lang_s else ""),
@@ -156,9 +154,7 @@ def localize_message(message: str) -> str:
 
     m = _RE_VOLUME.match(message)
     if m:
-        text = (
-            _("measured {name}") if m.group(1) == "measure" else _("adjusted {name}")
-        )
+        text = _("measured {name}") if m.group(1) == "measure" else _("adjusted {name}")
         return text.format(name=m.group(2))
 
     m = _RE_BATCH_DONE.match(message)
@@ -181,9 +177,7 @@ def localize_message(message: str) -> str:
 
     m = _RE_WAITING.match(message)
     if m:
-        return _("waiting for API response... {seconds}s").format(
-            seconds=m.group(1)
-        )
+        return _("waiting for API response... {seconds}s").format(seconds=m.group(1))
 
     m = _RE_CANDIDATES.match(message)
     if m:

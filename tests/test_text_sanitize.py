@@ -56,7 +56,9 @@ def test_tts_fallback_when_empty() -> None:
 
 def test_preserves_normal_parentheses() -> None:
     assert "税込" in sanitize_for_tts("価格は（税込）です")
-    assert sanitize_for_tts("価格は（税込）です", collapse_ws=True) == "価格は（税込）です"
+    assert (
+        sanitize_for_tts("価格は（税込）です", collapse_ws=True) == "価格は（税込）です"
+    )
     assert "see note" in sanitize_for_tts("Hello (see note)")
     assert sanitize_for_tts("（注：重要）") == "（注：重要）"
     assert sanitize_for_tts("（2024）") == "（2024）"
@@ -75,10 +77,36 @@ def test_strips_common_kaomoji_not_notes() -> None:
 @pytest.mark.parametrize(
     "text",
     [
-        "(part-time)", "(Oct 3-5)", "(XS-XL)", "(post-war)", "(T-1000)", "(x-ray)",
-        "(3*4-2)", "(TOTO)", "(Tokyo)", "(o)", "(x)", "(...)", "(・)", "(U.T.)", "(two)",
-        "（〜）", "(TV)", "(OK)", "(W/O)", "(24:00)", "(wow)", "(−)", "(100°)", "(20°)",
-        "（ア・イ）", "(w/o)", "(v.v)", "(OO)", "(Xbox)", "(A_A)",
+        "(part-time)",
+        "(Oct 3-5)",
+        "(XS-XL)",
+        "(post-war)",
+        "(T-1000)",
+        "(x-ray)",
+        "(3*4-2)",
+        "(TOTO)",
+        "(Tokyo)",
+        "(o)",
+        "(x)",
+        "(...)",
+        "(・)",
+        "(U.T.)",
+        "(two)",
+        "（〜）",
+        "(TV)",
+        "(OK)",
+        "(W/O)",
+        "(24:00)",
+        "(wow)",
+        "(−)",
+        "(100°)",
+        "(20°)",
+        "（ア・イ）",
+        "(w/o)",
+        "(v.v)",
+        "(OO)",
+        "(Xbox)",
+        "(A_A)",
     ],
 )
 def test_ordinary_parentheses_are_read(text: str) -> None:
@@ -88,9 +116,26 @@ def test_ordinary_parentheses_are_read(text: str) -> None:
 @pytest.mark.parametrize(
     "face",
     [
-        "(・∀・)", "(´・ω・`)", "(≧▽≦)", "(^^)", "(*^^*)", "(^^;)", "(^_^)/", "(T_T)",
-        "(;_;)", "(>_<)", "(@_@)", "(o_o)", "(-_-)", "(・_・)", "（＾＾）", "(´；ω；`)",
-        "m(_ _)m", "(*´▽｀*)", "(^o^)", "(ﾟ∀ﾟ)",
+        "(・∀・)",
+        "(´・ω・`)",
+        "(≧▽≦)",
+        "(^^)",
+        "(*^^*)",
+        "(^^;)",
+        "(^_^)/",
+        "(T_T)",
+        "(;_;)",
+        "(>_<)",
+        "(@_@)",
+        "(o_o)",
+        "(-_-)",
+        "(・_・)",
+        "（＾＾）",
+        "(´；ω；`)",
+        "m(_ _)m",
+        "(*´▽｀*)",
+        "(^o^)",
+        "(ﾟ∀ﾟ)",
     ],
 )
 def test_faces_are_not_read(face: str) -> None:

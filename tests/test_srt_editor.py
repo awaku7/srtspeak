@@ -114,9 +114,7 @@ def test_editor_applies_style_to_multiple_selected_cues(qapp, tmp_path: Path) ->
     )
     dialog.cue_list.item(1).setSelected(True)
     dialog.cue_list.item(2).setSelected(True)
-    dialog.bulk_style_combo.setCurrentIndex(
-        dialog.bulk_style_combo.findData("whisper")
-    )
+    dialog.bulk_style_combo.setCurrentIndex(dialog.bulk_style_combo.findData("whisper"))
 
     dialog._apply_bulk()
     _cues, profiles = dialog._collect()
@@ -138,9 +136,7 @@ def test_editor_overwrite_saves_srt_and_sidecar(
     from srtspeak.gui.srt_editor import SrtEditorDialog
 
     source = tmp_path / "source.srt"
-    source.write_text(
-        "1\n00:00:00,000 --> 00:00:01,000\nOriginal\n", encoding="utf-8"
-    )
+    source.write_text("1\n00:00:00,000 --> 00:00:01,000\nOriginal\n", encoding="utf-8")
     dialog = SrtEditorDialog(
         source,
         parse_srt(source.read_text(encoding="utf-8")),
@@ -420,7 +416,10 @@ def _choose(combo, data: str) -> None:  # type: ignore[no-untyped-def]
 def test_bulk_changes_only_chosen_settings_of_scattered_cues(
     boxes, tmp_path: Path
 ) -> None:
-    before = {1: CueSpeechProfile(style="soft", speed=0.8), 2: CueSpeechProfile(speed=1.1)}
+    before = {
+        1: CueSpeechProfile(style="soft", speed=0.8),
+        2: CueSpeechProfile(speed=1.1),
+    }
     dialog = _editor(tmp_path / "a.srt", _cues(5), before)
     dialog.cue_list.setCurrentRow(0)
     for row in (2, 4):

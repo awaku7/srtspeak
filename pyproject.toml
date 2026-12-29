@@ -36,7 +36,7 @@ Issues = "https://github.com/awaku7/srtspeak/issues"
 
 [project.optional-dependencies]
 ffmpeg = ["imageio-ffmpeg>=0.5"]
-dev = ["pytest>=8.0", "ruff>=0.6", "Babel>=2.14", "keyring>=25"]
+dev = ["pytest>=8.0", "ruff>=0.6", "black>=24", "Babel>=2.14", "keyring>=25"]
 
 [project.scripts]
 srtspeak = "srtspeak.cli:main"
@@ -56,6 +56,7 @@ line-length = 88
 target-version = "py311"
 
 [tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
 ignore = ["E501"]
 
 [tool.ruff.format]

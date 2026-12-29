@@ -28,7 +28,9 @@ BUILTIN_VOICES: list[VoiceOption] = [
     VoiceOption("leo", "Leo", N_("Authoritative and strong"), ("male", "narration")),
     VoiceOption("rex", "Rex", N_("Confident and clear"), ("male", "clear")),
     VoiceOption("sal", "Sal", N_("Smooth and balanced"), ("male", "calm")),
-    VoiceOption("orion", "Orion", N_("Rich, cinematic, resonant"), ("male", "narration")),
+    VoiceOption(
+        "orion", "Orion", N_("Rich, cinematic, resonant"), ("male", "narration")
+    ),
     VoiceOption(
         "perseus",
         "Perseus",

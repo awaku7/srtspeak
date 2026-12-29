@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from srtspeak.i18n import _, N_
+from srtspeak.i18n import N_, _
 
 
 @dataclass(frozen=True)
@@ -19,8 +19,12 @@ class LanguageOption:
 SUPPORTED_LANGUAGE_OPTIONS: list[LanguageOption] = [
     LanguageOption("ja", N_("Japanese"), ("jp", "japanese")),
     LanguageOption("en", N_("English"), ("eng", "english")),
-    LanguageOption("pt-BR", N_("Portuguese (Brazil)"), ("pt", "pt_br", "ptbr", "brazilian")),
-    LanguageOption("pt-PT", N_("Portuguese (Portugal)"), ("pt_pt", "ptpt", "european_pt")),
+    LanguageOption(
+        "pt-BR", N_("Portuguese (Brazil)"), ("pt", "pt_br", "ptbr", "brazilian")
+    ),
+    LanguageOption(
+        "pt-PT", N_("Portuguese (Portugal)"), ("pt_pt", "ptpt", "european_pt")
+    ),
     LanguageOption("es", N_("Spanish"), ("spa", "spanish")),
     LanguageOption("fr", N_("French"), ("fra", "french")),
     LanguageOption("de", N_("German"), ("deu", "german")),

@@ -119,9 +119,7 @@ def test_copy_speech_styles_to_translated_srt_preserves_target_tts_text(
 
     assert copied_count == 1
     assert target_profiles == {
-        1: CueSpeechProfile(
-            tts_text="Hello [pause]", style="whisper", speed=0.85
-        ),
+        1: CueSpeechProfile(tts_text="Hello [pause]", style="whisper", speed=0.85),
         2: CueSpeechProfile(tts_text="Farewell"),
     }
 
@@ -188,9 +186,7 @@ def test_style_is_not_added_twice(text: str, expected: str) -> None:
 def test_voice_round_trip_validation_and_copy(tmp_path: Path) -> None:
     source, target = tmp_path / "ja.srt", tmp_path / "en.srt"
     for path, text in ((source, "\u3042"), (target, "a")):
-        path.write_text(
-            f"1\n00:00:00,000 --> 00:00:01,000\n{text}\n", encoding="utf-8"
-        )
+        path.write_text(f"1\n00:00:00,000 --> 00:00:01,000\n{text}\n", encoding="utf-8")
     profiles = {1: CueSpeechProfile(voice_id="eve")}
     save_speech_profiles(source, profiles)
     assert load_speech_profiles(source) == profiles

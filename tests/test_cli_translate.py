@@ -113,4 +113,3 @@ def test_build_parser_accepts_no_cache() -> None:
         ]
     )
     assert args.no_cache is True
-

@@ -28,7 +28,9 @@ _JA_OTHER_MORAE = 2.0  # digits and Latin letters: "3" -> san, "A" -> ee
 LENGTH_TOLERANCE = 1.25
 _MIN_CHARS = 8
 
-_SILENT_RE = re.compile(r"\[[^\]]*\]|[\s、。，．・…!！?？「」『』（）()\"'“”‘’,.:;：；〜~♪\-—–]")
+_SILENT_RE = re.compile(
+    r"\[[^\]]*\]|[\s、。，．・…!！?？「」『』（）()\"'“”‘’,.:;：；〜~♪\-—–]"
+)
 _KANJI_RE = re.compile(r"[\u3400-\u9fff々〆]")
 _KANA_RE = re.compile(r"[\u3041-\u3096\u30a1-\u30fa\u30fc]")
 _SMALL_KANA_RE = re.compile(r"[ぁぃぅぇぉゃゅょァィゥェォャュョ]")
@@ -44,7 +46,9 @@ def chars_per_second(language_code: str) -> float:
 
 def without_tags(text: str) -> str:
     """Return the words of *text*: tags are not read aloud."""
-    return INLINE_SPEECH_TAG_RE.sub("", strip_tags(text, keep_speech_tags=False)).strip()
+    return INLINE_SPEECH_TAG_RE.sub(
+        "", strip_tags(text, keep_speech_tags=False)
+    ).strip()
 
 
 def spoken_seconds(text: str, language_code: str) -> float:

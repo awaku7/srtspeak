@@ -10,8 +10,8 @@ from PySide6.QtWidgets import QPushButton, QWidget
 from srtspeak.core.cancel import CancellationToken
 from srtspeak.core.cue_preview import CuePreview
 from srtspeak.gui.background import BackgroundCall
-from srtspeak.gui.voice_preview import SamplePlayer
 from srtspeak.gui.tooltips import explain
+from srtspeak.gui.voice_preview import SamplePlayer
 from srtspeak.i18n import _
 
 PreviewJob = Callable[[CancellationToken], CuePreview]

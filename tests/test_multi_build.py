@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from test_fish_audio import _PYTHONPATH, MINE, FakeServer
 
 from srtspeak.core import multi_build, tts_xai
 from srtspeak.core.cancel import CancellationToken
@@ -17,7 +18,6 @@ from srtspeak.core.ffmpeg_resolve import FFmpegNotFoundError
 from srtspeak.core.models import BuildConfig
 from srtspeak.core.multi_build import run_builds
 from srtspeak.core.srt_parser import Cue, format_srt
-from test_fish_audio import _PYTHONPATH, MINE, FakeServer
 
 
 def _config(tmp_path: Path, lang: str, **changes: Any) -> BuildConfig:
