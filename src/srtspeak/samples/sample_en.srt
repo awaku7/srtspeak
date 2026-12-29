@@ -1,0 +1,65 @@
+1
+00:00:00,000 --> 00:00:03,100
+Hello! I’m Ponsuke, the raccoon dog!
+
+2
+00:00:03,500 --> 00:00:06,900
+Hi, I’m Yuki. Nice to meet you.
+
+3
+00:00:07,300 --> 00:00:10,300
+So, Yuki, where are we going today?
+
+4
+00:00:10,700 --> 00:00:14,300
+I was thinking of taking the train to the sea.
+
+5
+00:00:14,700 --> 00:00:17,900
+The sea! I’ve never seen the sea before!
+
+6
+00:00:18,300 --> 00:00:21,500
+Really? Then why don’t you come with me?
+
+7
+00:00:21,900 --> 00:00:25,300
+Hooray! For lunch, I want rice balls.
+
+8
+00:00:25,700 --> 00:00:29,000
+Sounds good. Do you prefer salmon or plum?
+
+9
+00:00:29,400 --> 00:00:32,700
+I like them both, so I’ll eat them both!
+
+10
+00:00:33,100 --> 00:00:35,400
+Ha ha, you’re a greedy one.
+
+11
+00:00:35,800 --> 00:00:39,800
+Just between us,
+I’ve hidden another one in my tail.
+
+12
+00:00:40,200 --> 00:00:42,500
+Wait, when did you do that?
+
+13
+00:00:42,900 --> 00:00:47,400
+At the sea I’ll collect shells, build a sandcastle,
+watch the sunset and light fireworks at the end!
+
+14
+00:00:47,800 --> 00:00:51,600
+There’s no need to rush. The sea won’t run away.
+
+15
+00:00:52,000 --> 00:00:55,600
+That’s true. Let’s take our time and enjoy it.
+
+16
+00:00:56,000 --> 00:00:58,200
+All right then, off we go!
