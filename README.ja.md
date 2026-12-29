@@ -230,6 +230,7 @@ srtspeak glossary-suggest --help
 
 | コマンド | 用途 |
 |----------|------|
+| `sample` | 見本の字幕（日本語、英語）を `out/samples` に写す。`--out` で場所を変えられる。既にあるファイルは上書きしない |
 | `doctor` | `XAI_API_KEY`、`FISH_API_KEY`、ffmpeg/ffprobe、ja_yomi、translate、glossary-suggest、PySide6 |
 | `languages` | API に送れる言語コード候補 |
 | `voices` | Grok ボイス一覧（キーがあれば API、無ければ builtin）。`--voice-filter female` のように、性別・名前・特徴で絞り込める。`--fish` は Fish Audio の自分の声を一覧する |
@@ -494,6 +495,8 @@ srtspeak gui
 ```
 
 タブは **ビルド**（音声の生成）、**翻訳**、**音量** の 3 つ。API キー欄、進捗、「中止」は全タブ共通。ビルドは「開始」、翻訳は「翻訳」ボタンで実行し、音量タブは専用のボタンを使う。画面名とボタン名は日本語表示のもの。
+
+字幕が手元にないときは、ビルドタブの「見本」から選ぶと試せる。2 人が話す約 1 分の会話で、字幕ごとの声、ささやき、笑い声の設定も入っている（声 `eve` を使うので xAI の API キーが要る）。出力フォルダの `samples` に写して使うので、自由に直してよい。
 
 項目の名前や入力欄にマウスを重ねると、短い説明が出る。
 

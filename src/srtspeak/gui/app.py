@@ -29,6 +29,7 @@ def main(locale: str | None = None) -> int:
             QListWidget,
             QListWidgetItem,
             QMainWindow,
+            QMenu,
             QMessageBox,
             QProgressBar,
             QPushButton,
@@ -118,6 +119,7 @@ def main(locale: str | None = None) -> int:
         save_glossary,
         suggest_glossary,
     )
+    from srtspeak.core.samples import SAMPLE_LANGUAGES, SAMPLES_DIR_NAME, copy_sample
     from srtspeak.core.util import resolve_out_dir, DEFAULT_OUT_ROOT, DEFAULT_WORK_DIR, DEFAULT_SRT_GEN_DIR
     from srtspeak.core.voice_preview import PreviewRequest
     from srtspeak.core.fish_audio import (
@@ -804,7 +806,17 @@ def main(locale: str | None = None) -> int:
             browse.clicked.connect(self._browse_srt)
             edit_srt_btn = QPushButton(_("Edit SRT / speech"))
             edit_srt_btn.clicked.connect(self._edit_srt)
-            form.addRow(_("SRT file"), field_row(self.srt_edit, browse, edit_srt_btn))
+            self.sample_btn = QPushButton(_("Sample"))
+            sample_menu = QMenu(self.sample_btn)
+            for opt in list_language_options():
+                if opt.code in SAMPLE_LANGUAGES:
+                    sample_menu.addAction(_(opt.label)).setData(opt.code)
+            sample_menu.triggered.connect(lambda a: self._use_sample(a.data()))
+            self.sample_btn.setMenu(sample_menu)
+            form.addRow(
+                _("SRT file"),
+                field_row(self.srt_edit, browse, self.sample_btn, edit_srt_btn),
+            )
             self.cue_count_label = QLabel(_("Cues: —"))
             form.addRow("", self.cue_count_label)
 
@@ -948,6 +960,13 @@ def main(locale: str | None = None) -> int:
                     "of single cues"
                 ),
                 edit_srt_btn,
+            )
+            explain(
+                _(
+                    "Subtitles to try srtspeak with. They are copied to the folder "
+                    "“samples” in the output folder, so you may change them."
+                ),
+                self.sample_btn,
             )
             explain(_("Finds the language from the text (paid API)"), detect_btn)
             explain_rows(
@@ -1828,6 +1847,18 @@ def main(locale: str | None = None) -> int:
                 self._last_browse_dir = os.path.dirname(os.path.normpath(path))
                 self._apply_filename_lang_guess(path, self.lang_combo)
                 self._refresh_cue_count(self.srt_edit, self.cue_count_label)
+
+        def _use_sample(self, language: str) -> None:
+            root = Path(self.out_edit.text().strip() or DEFAULT_OUT_ROOT)
+            try:
+                path = copy_sample(language, (root / SAMPLES_DIR_NAME).resolve())
+            except OSError as exc:
+                QMessageBox.warning(self, _("Sample"), str(exc))
+                return
+            self.srt_edit.setText(str(path))
+            self._apply_filename_lang_guess(path, self.lang_combo)
+            self._refresh_cue_count(self.srt_edit, self.cue_count_label)
+            self._save_current_settings()
 
         def _edit_srt(self) -> None:
             title = _("SRT editor")

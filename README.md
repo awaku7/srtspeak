@@ -230,6 +230,7 @@ srtspeak glossary-suggest --help
 
 | Command | Purpose |
 |---------|---------|
+| `sample` | Copy sample subtitles (Japanese, English) to `out/samples`, or to `--out`. Existing files are kept |
 | `doctor` | Check `XAI_API_KEY`, `FISH_API_KEY`, ffmpeg/ffprobe, ja_yomi, translate, glossary-suggest, PySide6 |
 | `languages` | Language codes sendable to the API |
 | `voices` | Grok voices (API if key present, else builtin). `--voice-filter female` filters by gender, name or description. `--fish` lists your own Fish Audio voices |
@@ -494,6 +495,8 @@ srtspeak gui
 ```
 
 There are three tabs: **Build** (speech), **Translate**, and **Volume**. The API key field, progress, and **Cancel** are shared. Press **Start** to build and **Translate** to translate; the Volume tab has its own buttons.
+
+No subtitles at hand? Choose one from **Sample** in the Build tab: a talk of about a minute between two speakers, with voices, a whisper and a laugh set for single cues. It uses the voice `eve`, so it needs the xAI API key. It is copied to `samples` in the output folder, so you may change it.
 
 Rest the mouse on the name or the field of an item to see a short explanation.
 

@@ -2606,3 +2606,15 @@ msgstr "この一覧から外すだけで、ファイルは消えません"
 
 msgid "To see the total cost first, close this window and tick “Dry-run” on the Build tab."
 msgstr "先に費用の合計を見るときは、この画面を閉じ、ビルドタブの「ドライラン」にチェックを入れてください。"
+
+msgid "Sample"
+msgstr "見本"
+
+msgid "Subtitles to try srtspeak with. They are copied to the folder “samples” in the output folder, so you may change them."
+msgstr "試すための字幕です。出力フォルダの「samples」に写して使うので、自由に直せます。"
+
+msgid "copy sample subtitles to try srtspeak with"
+msgstr "試すための見本の字幕を写す"
+
+msgid "folder for the samples (default: out/samples); existing files are kept"
+msgstr "見本を写すフォルダ（既定: out/samples）。既にあるファイルは残す"

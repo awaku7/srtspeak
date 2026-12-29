@@ -45,7 +45,7 @@ srtspeak = "srtspeak.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-srtspeak = ["locales/**/*.mo", "locales/**/*.po", "locales/**/*.pot"]
+srtspeak = ["locales/**/*.mo", "locales/**/*.po", "locales/**/*.pot", "samples/*.srt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

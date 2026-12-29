@@ -498,6 +498,7 @@ srtspeak [--locale en|ja] [--verbose|--quiet] <command>
 
 | コマンド | 役割 |
 |----------|------|
+| `sample` | 同梱の見本 SRT（`src/srtspeak/samples/`、ja と en で時刻と番号は同じ。2 人の会話）を、声の設定と一緒に `out/samples` に写す。既存は上書きしない |
 | `doctor` | キー有無・ffmpeg・ja_yomi・translate・glossary-suggest・PySide6 |
 | `languages` | 言語候補 |
 | `voices` | ボイス一覧 |
@@ -636,6 +637,7 @@ src/srtspeak/
     text_sanitize.py       # strip_emoticons / tts_speak_text
     tts_xai.py
     cue_preview.py         # 字幕 1 件の音声
+    samples.py             # 見本の SRT を写す
     multi_build.py         # 複数の SRT を続けてビルド（GUI）
     fish_audio.py          # Fish Audio の TTS と声の一覧
     voice_preview.py

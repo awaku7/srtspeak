@@ -2549,3 +2549,15 @@ msgstr ""
 
 msgid "To see the total cost first, close this window and tick “Dry-run” on the Build tab."
 msgstr ""
+
+msgid "Sample"
+msgstr ""
+
+msgid "Subtitles to try srtspeak with. They are copied to the folder “samples” in the output folder, so you may change them."
+msgstr ""
+
+msgid "copy sample subtitles to try srtspeak with"
+msgstr ""
+
+msgid "folder for the samples (default: out/samples); existing files are kept"
+msgstr ""

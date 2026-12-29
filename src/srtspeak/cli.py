@@ -43,6 +43,7 @@ from srtspeak.core.secrets import (
 from srtspeak.core.readings import load_readings
 from srtspeak.core.srt_parser import parse_srt, read_srt_text
 from srtspeak.core.tts_xai import TtsError, fetch_voices, merge_voice_catalog
+from srtspeak.core.samples import SAMPLE_LANGUAGES, SAMPLES_DIR_NAME, copy_sample
 from srtspeak.core.util import resolve_out_dir, DEFAULT_OUT_ROOT, DEFAULT_WORK_DIR, DEFAULT_SRT_GEN_DIR
 from srtspeak.core.voices import (
     builtin_voice_ids,
@@ -262,6 +263,17 @@ def cmd_voices(args: argparse.Namespace) -> int:
         tags = ",".join(v.tags) if v.tags else ""
         description = _(v.description) if v.description else ""
         print(f"{v.voice_id:12s}  {v.name:16s}  {description}  [{tags}]")
+    return 0
+
+
+def cmd_sample(args: argparse.Namespace) -> int:
+    folder = Path(args.out) if args.out else DEFAULT_OUT_ROOT / SAMPLES_DIR_NAME
+    try:
+        for language in SAMPLE_LANGUAGES:
+            print(copy_sample(language, folder))
+    except OSError as exc:
+        print(_("error: {exc}").format(exc=exc), file=sys.stderr)
+        return 1
     return 0
 
 
@@ -1025,6 +1037,16 @@ def build_parser() -> argparse.ArgumentParser:
         help=_("list the voices of your Fish Audio account (FISH_API_KEY)"),
     )
     sp_voices.set_defaults(func=cmd_voices)
+
+    sp_sample = sub.add_parser(
+        "sample", help=_("copy sample subtitles to try srtspeak with")
+    )
+    sp_sample.add_argument(
+        "--out",
+        default=None,
+        help=_("folder for the samples (default: out/samples); existing files are kept"),
+    )
+    sp_sample.set_defaults(func=cmd_sample)
 
     sp_doc = sub.add_parser("doctor", help=_("environment check"))
     sp_doc.set_defaults(func=cmd_doctor)
