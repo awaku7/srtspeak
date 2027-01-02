@@ -47,6 +47,7 @@ from srtspeak.core.speech_profiles import (
 from srtspeak.core.speech_tags import strip_tags
 from srtspeak.core.srt_parser import Cue, apply_limit, parse_srt, read_srt_text
 from srtspeak.core.timeline import write_timeline_wav
+from srtspeak.core.text_sanitize import drop_written_laughs, has_emoji
 from srtspeak.core.tts_xai import (
     NoAudioError,
     TtsError as TtsError,
@@ -110,11 +111,23 @@ def _use_tts_text(
     )
 
 
+def _without_laughs(cue: Cue) -> Cue:
+    text = drop_written_laughs(cue.text)
+    if text == cue.text:
+        return cue
+    if has_only_symbols(text) and not has_only_symbols(cue.text):
+        text = "…"  # only a laugh: silent
+    return replace(cue, text=text)
+
+
 def _apply_readings(cues: list[Cue], config: BuildConfig) -> tuple[list[Cue], int]:
     """Put the registered readings into the text; also return how many cues changed.
 
-    This comes before the Japanese yomi pass, which would hide the kanji.
+    This comes before the Japanese yomi pass, which would hide the kanji. Before both,
+    written laughs are left out of Japanese text.
     """
+    if config.lang == "ja" and config.strip_emoticons:
+        cues = [_without_laughs(cue) for cue in cues]
     if config.readings_path is None:
         return cues, 0
     entries = load_readings(config.readings_path).get(
@@ -187,7 +200,7 @@ def _is_never_spoken(text: str) -> bool:
 
     Emoji are left to the service, which may turn them into a sound.
     """
-    return has_only_symbols(text) and all(ord(char) < 0x1F000 for char in text)
+    return has_only_symbols(text) and not has_emoji(text)
 
 
 def _no_audio_message(exc: NoAudioError, cue: Cue, text: str) -> str:
@@ -314,9 +327,9 @@ def _silence_notices(silent: list[int]) -> list[str]:
         return []
     numbers = ", ".join(map(str, silent[:10])) + (", …" if len(silent) > 10 else "")
     return [
-        _("{n} cues are silent because they only have symbols (cue {numbers}).").format(
-            n=len(silent), numbers=numbers
-        )
+        _(
+            "{n} cues are silent because they have no words to read (cue {numbers})."
+        ).format(n=len(silent), numbers=numbers)
     ]
 
 

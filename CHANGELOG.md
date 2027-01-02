@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 - Cues that only have symbols, such as “……？” or “♪”, are no longer sent to the API. They are silent, and the result tells which (Grok and Fish Audio). They could stop a build because no audio came back.
+- The laugh “www” or “ｗ” in Japanese cues is no longer sent to the speech API or read aloud; subtitles keep it. A cue of “www” only is silent. The setting is the one for kaomoji under “More settings”.
 - When a service sends no audio (`TTS returned no usable audio`), it is asked up to 3 times before the build stops. The error then names the cue, its text and what to do.
 
 ## [0.2.1] - 2027-01-02

@@ -31,6 +31,23 @@ _KAOMOJI_RE = re.compile(
 _WS_RE = re.compile(r"[ \t\u3000]{2,}")
 
 
+# The laugh "www" in Japanese text, but not in addresses or names such as "WWF".
+# Capitals count only at the end, because "WWWの仕組み" is about the web.
+_NOT_LATIN_BEFORE = r"(?<![A-Za-z0-9Ａ-Ｚａ-ｚ０-９./:@_\-])"
+_NOT_LATIN_AFTER = r"(?![.]?[A-Za-z0-9Ａ-Ｚａ-ｚ０-９/:@_\-])"
+_PHRASE_END = r"(?=[\s。、．，…！？!?.,)）」』】<]|$)"
+_WRITTEN_LAUGH_RE = re.compile(
+    rf"{_NOT_LATIN_BEFORE}(?:[wｗ]{{2,}}{_NOT_LATIN_AFTER}"
+    rf"|[wWｗＷ]{{3,}}{_NOT_LATIN_AFTER}{_PHRASE_END})"
+    rf"|(?<=[ぁ-んァ-ヶー一-龥。！？!?…])[wｗ]{_PHRASE_END}"
+)
+
+
+def drop_written_laughs(text: str) -> str:
+    """Remove "www" from Japanese text: a voice would spell it or send nothing."""
+    return _WRITTEN_LAUGH_RE.sub("", text)
+
+
 def sanitize_for_tts(text: str, *, collapse_ws: bool = True) -> str:
     """Remove light kaomoji for speakable TTS text. Emoji is kept as-is."""
     if not text:
@@ -41,6 +58,17 @@ def sanitize_for_tts(text: str, *, collapse_ws: bool = True) -> str:
         out = re.sub(r" +([,.;:!?、。！？])", r"\1", out)
         out = out.strip()
     return out
+
+
+# Drawn as emoji although they are older than the emoji blocks. Notes and plain stars
+# are left out: they are ordinary marks in subtitles.
+_EMOJI_RE = re.compile(
+    "[\U0001f000-\U0001faff\u2600-\u2604\u2607-\u2668\u2670-\u27bf\u2b50\u2b55\ufe0f]"
+)
+
+
+def has_emoji(text: str) -> bool:
+    return _EMOJI_RE.search(text) is not None
 
 
 def strip_emoticons_enabled_text(text: str, *, enabled: bool) -> str:

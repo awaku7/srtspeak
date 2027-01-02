@@ -124,14 +124,15 @@ def test_symbols_are_silent_and_not_sent(
     assert "3" in notice
 
 
+@pytest.mark.parametrize("emoji", ["😀", "❤️", "☀️", "☺"])
 @pytest.mark.parametrize("answer", [_wav(0), b""])
 def test_emoji_are_sent_and_silent_without_audio(
-    tmp_path: Path, monkeypatch, answer: bytes
+    tmp_path: Path, monkeypatch, answer: bytes, emoji: str
 ) -> None:
-    server = _Server({"😀": -1}, answer)
-    build, _waits = _build(tmp_path, monkeypatch, server, 1, "leo", "😀")
+    server = _Server({emoji: -1}, answer)
+    build, _waits = _build(tmp_path, monkeypatch, server, 1, "leo", emoji)
     report = build()
     assert report["status"] == "ok"
-    assert server.asked.count("😀") == 3
+    assert server.asked.count(emoji) == 3
     (notice,) = report["notices"]
     assert "3" in notice

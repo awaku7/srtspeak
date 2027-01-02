@@ -1033,10 +1033,6 @@ msgstr "Japanese yomi (kanji → hiragana)"
 msgid "Ignore existing TTS/ja_yomi caches (still write fresh)"
 msgstr "Ignore existing TTS/ja_yomi caches (still write fresh)"
 
-#: src/srtspeak/gui/app.py:593
-msgid "Strip kaomoji for TTS only (emoji kept; SRT unchanged)"
-msgstr "Strip kaomoji for TTS only (emoji kept; SRT unchanged)"
-
 #: src/srtspeak/gui/app.py:615
 msgid "Source SRT"
 msgstr "Source SRT"
@@ -2471,9 +2467,6 @@ msgstr ""
 msgid "Changes kanji to hiragana before speaking, so that fewer words are misread. For Grok voices only."
 msgstr ""
 
-msgid "Faces made of characters, such as (^_^), are not read aloud."
-msgstr ""
-
 msgid "Normally off: finished speech is used again at no cost. Turn it on to have the same text spoken anew."
 msgstr ""
 
@@ -2612,8 +2605,14 @@ msgid "Try again: cues that are done are used again at no cost. If it stops at t
 msgstr ""
 
 #, python-brace-format
-msgid "{n} cues are silent because they only have symbols (cue {numbers})."
+msgid "{n} cues are silent because they have no words to read (cue {numbers})."
 msgstr ""
 
-msgid "This cue only has symbols, so it is silent."
+msgid "This cue has no words to read, so it is silent."
+msgstr ""
+
+msgid "Do not read kaomoji or the laugh “www” aloud (subtitles keep them)"
+msgstr ""
+
+msgid "Faces such as (^_^) and, in Japanese, “www” are not read aloud. To hear a laugh, put [laugh] into the TTS text."
 msgstr ""
