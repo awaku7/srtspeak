@@ -299,10 +299,6 @@ msgstr "MVP では 1 固定"
 msgid "JA only: convert kanji to hiragana via xAI Responses API before TTS (default: on)"
 msgstr "日本語のみ: TTS 前に xAI Responses API で漢字→ひらがな（既定: オン）"
 
-#: src/srtspeak/cli.py:786
-msgid "Strip kaomoji for TTS only; emoji kept; SRT unchanged (default: on)"
-msgstr "TTS 用のみ顔文字を除去。絵文字は保持。SRT は変更しない（既定: オン）"
-
 #: src/srtspeak/cli.py:792
 msgid "ignore existing TTS/ja_yomi caches; still write fresh"
 msgstr "既存の TTS/ja_yomi キャッシュを無視（新規は書き込む）"
@@ -2623,8 +2619,11 @@ msgstr "読む言葉がない字幕 {n} 件は無音にしました（字幕 {nu
 msgid "This cue has no words to read, so it is silent."
 msgstr "読む言葉がない字幕なので、無音になります。"
 
-msgid "Do not read kaomoji or the laugh “www” aloud (subtitles keep them)"
-msgstr "顔文字や「www」を読み上げない（字幕には残る）"
+msgid "Skip kaomoji, and read “www” as a laugh (subtitles keep them)"
+msgstr "顔文字を読み上げず、「www」は笑い声にする（字幕には残る）"
 
-msgid "Faces such as (^_^) and, in Japanese, “www” are not read aloud. To hear a laugh, put [laugh] into the TTS text."
-msgstr "(^_^) のような顔文字や「www」を読み上げません。笑い声にするときは、読み上げ文に [laugh] を入れます。"
+msgid "Faces such as (^_^) are not read aloud. In Japanese, “www” becomes a laugh. Turn this off to send the text as it is."
+msgstr "(^_^) のような顔文字は読み上げません。日本語の「www」は笑い声にします。オフにすると、文字のまま送ります。"
+
+msgid "Strip kaomoji and, in Japanese, read www as a laugh; for TTS only; emoji kept; SRT unchanged (default: on)"
+msgstr "顔文字を読み上げず、日本語の www は笑い声にする（音声だけ。絵文字と SRT はそのまま。既定: オン）"

@@ -298,10 +298,6 @@ msgid ""
 " on)"
 msgstr ""
 
-#: src/srtspeak/cli.py:786
-msgid "Strip kaomoji for TTS only; emoji kept; SRT unchanged (default: on)"
-msgstr ""
-
 #: src/srtspeak/cli.py:792
 msgid "ignore existing TTS/ja_yomi caches; still write fresh"
 msgstr ""
@@ -2566,8 +2562,11 @@ msgstr ""
 msgid "This cue has no words to read, so it is silent."
 msgstr ""
 
-msgid "Do not read kaomoji or the laugh “www” aloud (subtitles keep them)"
+msgid "Skip kaomoji, and read “www” as a laugh (subtitles keep them)"
 msgstr ""
 
-msgid "Faces such as (^_^) and, in Japanese, “www” are not read aloud. To hear a laugh, put [laugh] into the TTS text."
+msgid "Faces such as (^_^) are not read aloud. In Japanese, “www” becomes a laugh. Turn this off to send the text as it is."
+msgstr ""
+
+msgid "Strip kaomoji and, in Japanese, read www as a laugh; for TTS only; emoji kept; SRT unchanged (default: on)"
 msgstr ""

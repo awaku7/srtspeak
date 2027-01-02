@@ -1004,7 +1004,8 @@ def build_parser() -> argparse.ArgumentParser:
             action=argparse.BooleanOptionalAction,
             default=True,
             help=_(
-                "Strip kaomoji for TTS only; emoji kept; SRT unchanged (default: on)"
+                "Strip kaomoji and, in Japanese, read www as a laugh; for TTS only; "
+                "emoji kept; SRT unchanged (default: on)"
             ),
         )
         sp.add_argument(

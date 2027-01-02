@@ -965,7 +965,7 @@ def main(locale: str | None = None) -> int:
             self.ja_yomi_cb.setChecked(True)
             details.add("", self.ja_yomi_cb, name=_("Japanese yomi"))
             self.strip_emoticons_cb = QCheckBox(
-                _("Do not read kaomoji or the laugh “www” aloud (subtitles keep them)")
+                _("Skip kaomoji, and read “www” as a laugh (subtitles keep them)")
             )
             self.strip_emoticons_cb.setChecked(True)
             details.add("", self.strip_emoticons_cb, name=_("Kaomoji"))
@@ -1067,8 +1067,8 @@ def main(locale: str | None = None) -> int:
                 (
                     self.strip_emoticons_cb,
                     _(
-                        "Faces such as (^_^) and, in Japanese, “www” are not read "
-                        "aloud. To hear a laugh, put [laugh] into the TTS text."
+                        "Faces such as (^_^) are not read aloud. In Japanese, “www” "
+                        "becomes a laugh. Turn this off to send the text as it is."
                     ),
                 ),
                 (

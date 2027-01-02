@@ -44,9 +44,18 @@ _WRITTEN_LAUGH_RE = re.compile(
 )
 
 
-def drop_written_laughs(text: str) -> str:
-    """Remove "www" from Japanese text: a voice would spell it or send nothing."""
-    return _WRITTEN_LAUGH_RE.sub("", text)
+_LAUGH_TAG_RE = re.compile(r"\[(?:laugh|chuckle|giggle)\]", re.IGNORECASE)
+_REPEATED_LAUGH_RE = re.compile(r"\[laugh\](?:\s*\[laugh\])+")
+
+
+def voice_written_laughs(text: str) -> str:
+    """Turn "www" in Japanese text into a laugh: a voice would spell it or send nothing.
+
+    Text that already has a laugh gets no second one.
+    """
+    if _LAUGH_TAG_RE.search(text):
+        return _WRITTEN_LAUGH_RE.sub("", text)
+    return _REPEATED_LAUGH_RE.sub("[laugh]", _WRITTEN_LAUGH_RE.sub("[laugh]", text))
 
 
 def sanitize_for_tts(text: str, *, collapse_ws: bool = True) -> str:

@@ -44,10 +44,10 @@ from srtspeak.core.speech_profiles import (
     load_speech_profiles,
     prepare_tts_text,
 )
-from srtspeak.core.speech_tags import strip_tags
+from srtspeak.core.speech_tags import INLINE_SPEECH_TAG_RE, strip_tags
 from srtspeak.core.srt_parser import Cue, apply_limit, parse_srt, read_srt_text
 from srtspeak.core.timeline import write_timeline_wav
-from srtspeak.core.text_sanitize import drop_written_laughs, has_emoji
+from srtspeak.core.text_sanitize import has_emoji, voice_written_laughs
 from srtspeak.core.tts_xai import (
     NoAudioError,
     TtsError as TtsError,
@@ -111,23 +111,14 @@ def _use_tts_text(
     )
 
 
-def _without_laughs(cue: Cue) -> Cue:
-    text = drop_written_laughs(cue.text)
-    if text == cue.text:
-        return cue
-    if not text.strip() or _is_never_spoken(text):
-        text = "…"  # only a laugh: silent
-    return replace(cue, text=text)
-
-
 def _apply_readings(cues: list[Cue], config: BuildConfig) -> tuple[list[Cue], int]:
     """Put the registered readings into the text; also return how many cues changed.
 
     This comes before the Japanese yomi pass, which would hide the kanji. Before both,
-    written laughs are left out of Japanese text.
+    "www" in Japanese text becomes a laugh.
     """
     if config.lang == "ja" and config.strip_emoticons:
-        cues = [_without_laughs(cue) for cue in cues]
+        cues = [replace(cue, text=voice_written_laughs(cue.text)) for cue in cues]
     if config.readings_path is None:
         return cues, 0
     entries = load_readings(config.readings_path).get(
@@ -250,7 +241,8 @@ def _synthesize_cue(
             fish_api_key=fish_api_key,
         )
     except NoAudioError as exc:
-        if not has_only_symbols(text):
+        # A missing laugh or sigh is no reason to stop.
+        if not has_only_symbols(INLINE_SPEECH_TAG_RE.sub("", cue.text)):
             raise NoAudioError(
                 _no_audio_message(exc, cue, text), status=exc.status
             ) from exc

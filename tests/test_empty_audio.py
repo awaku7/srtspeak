@@ -136,3 +136,16 @@ def test_emoji_are_sent_and_silent_without_audio(
     assert server.asked.count(emoji) == 3
     (notice,) = report["notices"]
     assert "3" in notice
+
+
+@pytest.mark.parametrize("voice", ["leo", "fish:" + "a" * 32])
+def test_a_laugh_without_audio_is_silent(
+    tmp_path: Path, monkeypatch, voice: str
+) -> None:
+    server = _Server({"[laugh]": -1, "[laughing]": -1})
+    build, _waits = _build(tmp_path, monkeypatch, server, 1, voice, "[laugh]")
+    report = build()
+    assert report["status"] == "ok"
+    assert len(server.asked) == 6  # the laugh was asked for three times
+    (notice,) = report["notices"]
+    assert "3" in notice
