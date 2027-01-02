@@ -117,7 +117,8 @@ def test_cli_uses_the_guessed_region(tmp_path: Path) -> None:
 def test_response_without_audio_is_an_error(tmp_path: Path, data: bytes) -> None:
     with (
         patch.object(tts_xai, "_http_post_bytes", return_value=(data, 200)),
-        pytest.raises(TtsError, match="no usable audio"),
+        patch.object(tts_xai, "EMPTY_AUDIO_RETRY_S", ()),
+        pytest.raises(TtsError, match="no audio"),
     ):
         tts_xai.synthesize_to_file(
             text="a",

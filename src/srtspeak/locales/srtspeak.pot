@@ -2196,10 +2196,6 @@ msgstr ""
 msgid "Fish Audio refused the free model s3-pro-free. The free offer may have ended, or the API key has reached its spending limit. Check your account on the Fish Audio website."
 msgstr ""
 
-#, python-brace-format
-msgid "Fish Audio leaves {n} cues silent because they only have symbols (cue {numbers})."
-msgstr ""
-
 msgid "Listen to this cue"
 msgstr ""
 
@@ -2207,9 +2203,6 @@ msgid "Plays this cue as it is now, also before saving. New text uses the paid A
 msgstr ""
 
 msgid "Making the speech…"
-msgstr ""
-
-msgid "This cue only has symbols, so Fish Audio leaves it silent."
 msgstr ""
 
 #, python-brace-format
@@ -2560,4 +2553,22 @@ msgid "copy sample subtitles to try srtspeak with"
 msgstr ""
 
 msgid "folder for the samples (default: out/samples); existing files are kept"
+msgstr ""
+
+#, python-brace-format
+msgid "{service} sent no audio, although it reported success."
+msgstr ""
+
+#, python-brace-format
+msgid "Cue {number} got no audio: “{text}”"
+msgstr ""
+
+msgid "Try again: cues that are done are used again at no cost. If it stops at the same cue, change its text in the SRT editor."
+msgstr ""
+
+#, python-brace-format
+msgid "{n} cues are silent because they only have symbols (cue {numbers})."
+msgstr ""
+
+msgid "This cue only has symbols, so it is silent."
 msgstr ""

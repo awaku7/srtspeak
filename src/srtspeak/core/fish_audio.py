@@ -23,8 +23,8 @@ from typing import Any
 from srtspeak.core import tts_xai
 from srtspeak.core.http_retry import TRANSPORT_ERRORS
 from srtspeak.core.speech_tags import INLINE_SPEECH_TAG_RE, SPEECH_STYLES
-from srtspeak.core.tts_xai import TtsError, _http_get_json, _http_post_bytes
-from srtspeak.core.util import DEFAULT_WORK_DIR, has_wav_audio
+from srtspeak.core.tts_xai import NoAudioError, TtsError, _http_get_json, request_wav
+from srtspeak.core.util import DEFAULT_WORK_DIR
 from srtspeak.core.voices import FISH_PREFIX, VoiceOption, voice_gender
 from srtspeak.i18n import _
 
@@ -283,16 +283,20 @@ def synthesize_fish_to_file(
     path = Path(out_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        data, status = _http_post_bytes(
-            TTS_URL, api_key=api_key, body=body, extra_headers={"model": model}
+        data, _status = request_wav(
+            TTS_URL,
+            api_key=api_key,
+            body=body,
+            service="Fish Audio",
+            extra_headers={"model": model},
         )
+    except NoAudioError:
+        raise
     except TtsError as exc:
         if exc.status == 400 and "no speakable content" in str(exc).lower():
             path.write_bytes(SILENCE)  # only symbols such as "♪"
             return path
         raise _explain(exc, model=model) from exc
-    if not has_wav_audio(data):
-        raise TtsError("Fish Audio returned no usable audio", status=status)
     path.write_bytes(_with_real_sizes(data))
     return path
 

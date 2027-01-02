@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -13,6 +14,7 @@ from typing import Any
 from srtspeak.core.http_retry import TRANSPORT_ERRORS, send_with_retry
 from srtspeak.core.util import has_wav_audio
 from srtspeak.core.voices import VoiceOption, normalize_voice_id, voice_gender
+from srtspeak.i18n import _
 
 API_BASE = "https://api.x.ai/v1"
 TTS_URL = f"{API_BASE}/tts"
@@ -20,6 +22,8 @@ VOICES_URL = f"{API_BASE}/tts/voices"
 
 CONNECT_TIMEOUT_S = 30.0
 READ_TIMEOUT_S = 180.0
+# Waits before asking again when a successful answer holds no audio.
+EMPTY_AUDIO_RETRY_S = (1.0, 2.0)
 
 
 class TtsError(RuntimeError):
@@ -28,6 +32,10 @@ class TtsError(RuntimeError):
     def __init__(self, message: str, *, status: int | None = None) -> None:
         super().__init__(message)
         self.status = status
+
+
+class NoAudioError(TtsError):
+    """The service reported success but sent no audio."""
 
 
 @dataclass(frozen=True)
@@ -127,7 +135,7 @@ def _http_post_bytes(
         if status != 200:
             raise TtsError(f"TTS unexpected status {status}", status=status)
         if not data:
-            raise TtsError("TTS empty body", status=status)
+            raise NoAudioError("TTS empty body", status=status)
         return data, status
 
     try:
@@ -143,6 +151,34 @@ def _http_post_bytes(
         raise TtsError(f"TTS network error: {exc.reason}") from exc
     except TRANSPORT_ERRORS as exc:
         raise TtsError(f"TTS network error: {exc}") from exc
+
+
+def request_wav(
+    url: str,
+    *,
+    api_key: str,
+    body: dict[str, Any],
+    service: str,
+    extra_headers: dict[str, str] | None = None,
+) -> tuple[bytes, int]:
+    """POST *body* and return WAV data; ask again when it holds no audio."""
+    for delay in (*EMPTY_AUDIO_RETRY_S, None):
+        try:
+            data, status = _http_post_bytes(
+                url, api_key=api_key, body=body, extra_headers=extra_headers
+            )
+        except NoAudioError as exc:  # not even a header
+            data, status = b"", exc.status or 200
+        if has_wav_audio(data):
+            return data, status
+        if delay is not None:
+            time.sleep(delay)
+    raise NoAudioError(
+        _("{service} sent no audio, although it reported success.").format(
+            service=service
+        ),
+        status=status,
+    )
 
 
 def _http_get_json(
@@ -199,9 +235,10 @@ def synthesize_to_file(
         tts_speed=tts_speed,
         text_normalization=text_normalization,
     )
-    data, status = _http_post_bytes(TTS_URL, api_key=api_key, body=body)
-    if codec == "wav" and not has_wav_audio(data):
-        raise TtsError("TTS returned no usable audio", status=status)
+    if codec == "wav":
+        data, status = request_wav(TTS_URL, api_key=api_key, body=body, service="xAI")
+    else:
+        data, status = _http_post_bytes(TTS_URL, api_key=api_key, body=body)
     path = Path(out_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
