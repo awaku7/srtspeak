@@ -20,7 +20,7 @@ SRT 多言語 TTS。各キューの開始・終了時刻へ音声を強制フィ
 | ffmpeg / ffprobe | PATH 上を推奨。無ければ optional `imageio-ffmpeg` |
 | API キー | 実 TTS / 翻訳 / 用語集 / ja_yomi 時のみ `XAI_API_KEY`（dry-run ではテキストモデルを呼ばない）。Fish Audio の声を使うときは `FISH_API_KEY` |
 
-パッケージ版: **0.2.1**（`pyproject.toml`）。
+パッケージ版: **0.2.2**（`pyproject.toml`）。
 
 ## インストール
 
@@ -350,7 +350,7 @@ srtspeak build --srt GRAN_TENKU_Portugus.srt --lang pt --voice-id leo
 | `--base-wav` | 既存 WAV にナレーションをミックス（base の rate/ch 維持）。SRT より短いと、はみ出した音声は入らず、警告する | なし |
 | `--ja-yomi` / `--no-ja-yomi` | 日本語 漢字→ひらがな（Grok 4.7 Responses REST API） | **オン** |
 | `--readings` | 語の読み方を書いた JSON（下の「読み方の登録」を参照） | なし |
-| `--strip-emoticons` / `--no-strip-emoticons` | TTS 用のみ顔文字除去。絵文字は保持。SRT は変更しない | **オン** |
+| `--strip-emoticons` / `--no-strip-emoticons` | TTS 用のみ顔文字を除去し、日本語の「www」を笑い声にする。絵文字は保持。SRT は変更しない | **オン** |
 | `--no-cache` | 既存 TTS/ja_yomi キャッシュを無視（成功後は新規書き込み） | off |
 | `--limit N` | 先頭 N キューのみ。結果は `_firstN` を付けた別の名前で保存 | 全件 |
 | `--dry-run` | 生成せず見積もり | off |
@@ -548,7 +548,8 @@ srtspeak gui
 | `s3-pro` | 有料。100 万バイトあたり 15 ドル（2026-12 時点）。日本語は 1 文字がおよそ 3 バイトなので、約 33 万文字分 |
 | `s3-pro-free` | 無料、試作用。話速は、受け取った音声を ffmpeg で変える |
 | 日本語よみ | Fish Audio の声の字幕は、漢字のまま送る。読み間違いは「読み方の登録」で直す |
-| 記号だけの字幕 | 「♪」や「……」だけの字幕など、読めるものがない字幕は、無音にして知らせる（Grok でも、音声が空で返れば同じ） |
+| 「www」 | 日本語の字幕の「www」「ｗ」は笑い声（`[laugh]`）にする（字幕には「www」のまま残る）。時間の短い字幕では、笑い声の分だけ声が速くなる。笑い声が要らない字幕は、読み上げ文に「www」を除いた文を入れる。`--no-strip-emoticons` で無効 |
+| 記号だけの字幕 | 「♪」や「……」だけの字幕など、読めるものがない字幕は、API に送らず無音にして知らせる（Grok、Fish Audio とも） |
 | 抑揚・タグ | ささやく、強調などは同じタグで送り、ほかは `[speaking loudly]` のような英語の指示に置き換える。本文の `[…]` は、読み上げずに指示として扱われる |
 
 「声を探す…」では、言葉・言語・性別・並び順で公開されている声を探し、見本を聴いて追加できる。見本の再生に料金はかからない。「Fish Audioが許諾を得た声だけ」にすると、Fish Audio が声の持ち主から権利を得ている声に絞れる。見本は `out/work/voice_preview/` に保存する。
@@ -696,7 +697,7 @@ srtspeak build --srt talk_ja.srt --lang ja --voice-id fish:<声のID> --fish-mod
 - パイプライン: parse → limit → **ja_yomi**（ja）→ TTS/cache → 正規化 → fit → timeline → report
 - TTS: xAI Grok の unary REST、声が `fish:<ID>` なら Fish Audio の REST（`speed` は `--tts-speed` / 字幕別設定、既定 1.0）
 - ja_yomi: Grok 4.7 Responses REST の structured JSON、バッチ 10、`out/work/{lang}/` に本文ごとにキャッシュ（変更した字幕だけを変換し直す）
-- strip_emoticons: **TTS 発話テキストのみ**顔文字除去。絵文字は保持。SRT キュー本文は変更しない。既定 **オン**
+- strip_emoticons: **TTS 発話テキストのみ**顔文字を除去し、日本語の「www」を `[laugh]` にする。絵文字は保持。SRT キュー本文は変更しない。既定 **オン**
 - インライン音声タグ: SRT本文に xAI のタグを記述できます。例: `<whisper>秘密です。</whisper>[pause]`。`[long-pause]`、`[breath]`、`[inhale]`、`[exhale]`、`[sigh]`、`[laugh]`、`[chuckle]`、`[giggle]`、`[cry]`、`[tsk]`、`[tongue-click]`、`[lip-smack]`、`[hum-tune]` など。日本語読み変換ではタグを保護し、読み変換後に元のタグを戻します。本文のタグはプレーヤーによっては字幕に表示されるため、編集画面での設定を推奨します。
 - 尺合わせ: ffmpeg CLI のみ（`atempo` 0.5–2.0 多段、不足は pad 既定）
 - タイムライン: 無音キャンバスまたは base_wav。配置区間は半開 `[start, end)`。**PCM 加算ミックス**（サンプル幅ごとの表現範囲でクリップ。無音キャンバスの s16le 範囲: `[-32768, 32767]`）

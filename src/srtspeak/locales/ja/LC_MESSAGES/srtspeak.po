@@ -299,10 +299,6 @@ msgstr "MVP では 1 固定"
 msgid "JA only: convert kanji to hiragana via xAI Responses API before TTS (default: on)"
 msgstr "日本語のみ: TTS 前に xAI Responses API で漢字→ひらがな（既定: オン）"
 
-#: src/srtspeak/cli.py:786
-msgid "Strip kaomoji for TTS only; emoji kept; SRT unchanged (default: on)"
-msgstr "TTS 用のみ顔文字を除去。絵文字は保持。SRT は変更しない（既定: オン）"
-
 #: src/srtspeak/cli.py:792
 msgid "ignore existing TTS/ja_yomi caches; still write fresh"
 msgstr "既存の TTS/ja_yomi キャッシュを無視（新規は書き込む）"
@@ -1041,10 +1037,6 @@ msgstr "日本語よみ（漢字→ひらがな）"
 #: src/srtspeak/gui/app.py:589
 msgid "Ignore existing TTS/ja_yomi caches (still write fresh)"
 msgstr "前に作った音声とよみを使わず、作り直す（料金がかかる）"
-
-#: src/srtspeak/gui/app.py:593
-msgid "Strip kaomoji for TTS only (emoji kept; SRT unchanged)"
-msgstr "顔文字を読み上げない（字幕には残る）"
 
 #: src/srtspeak/gui/app.py:615
 msgid "Source SRT"
@@ -2483,9 +2475,6 @@ msgstr "同時に送る要求の数です。「HTTP 429」と出るときは減�
 msgid "Changes kanji to hiragana before speaking, so that fewer words are misread. For Grok voices only."
 msgstr "漢字をひらがなに直してから読み上げ、読み間違いを減らします。Grokの声だけに使います。"
 
-msgid "Faces made of characters, such as (^_^), are not read aloud."
-msgstr "(^_^) のように文字で作った顔は読み上げません。"
-
 msgid "Normally off: finished speech is used again at no cost. Turn it on to have the same text spoken anew."
 msgstr "ふだんはオフにします。できた音声は料金なしで使い回されます。同じ文を読み直させたいときだけオンにします。"
 
@@ -2624,8 +2613,17 @@ msgid "Try again: cues that are done are used again at no cost. If it stops at t
 msgstr "もう一度試してください。できた字幕の音声は、料金なしで使われます。同じ字幕で止まるときは、SRT編集画面でその字幕の文を少し変えてください。"
 
 #, python-brace-format
-msgid "{n} cues are silent because they only have symbols (cue {numbers})."
-msgstr "記号だけの字幕 {n} 件は無音にしました（字幕 {numbers}）。"
+msgid "{n} cues are silent because they have no words to read (cue {numbers})."
+msgstr "読む言葉がない字幕 {n} 件は無音にしました（字幕 {numbers}）。"
 
-msgid "This cue only has symbols, so it is silent."
-msgstr "記号だけの字幕なので、無音になります。"
+msgid "This cue has no words to read, so it is silent."
+msgstr "読む言葉がない字幕なので、無音になります。"
+
+msgid "Skip kaomoji, and read “www” as a laugh (subtitles keep them)"
+msgstr "顔文字を読み上げず、「www」は笑い声にする（字幕には残る）"
+
+msgid "Faces such as (^_^) are not read aloud. In Japanese, “www” becomes a laugh. Turn this off to send the text as it is."
+msgstr "(^_^) のような顔文字は読み上げません。日本語の「www」は笑い声にします。オフにすると、文字のまま送ります。"
+
+msgid "Strip kaomoji and, in Japanese, read www as a laugh; for TTS only; emoji kept; SRT unchanged (default: on)"
+msgstr "顔文字を読み上げず、日本語の www は笑い声にする（音声だけ。絵文字と SRT はそのまま。既定: オン）"

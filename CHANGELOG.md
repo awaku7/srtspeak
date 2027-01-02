@@ -2,13 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
-## [0.2.1]
+## [0.2.2] - 2027-01-02
+
+### Fixed
+- Cues that only have symbols, such as “……？” or “♪”, are no longer sent to the API. They are silent, and the result tells which (Grok and Fish Audio). They could stop a build because no audio came back.
+- “www” or “ｗ” in Japanese cues now becomes a laugh (`[laugh]`) instead of being sent as letters; subtitles keep “www”. The setting is the one for kaomoji under “More settings”.
+- A cue of tags only, such as `[laugh]`, is silent when no audio comes back, instead of stopping the build.
+- When a service sends no audio (`TTS returned no usable audio`), it is asked up to 3 times before the build stops. The error then names the cue, its text and what to do.
+
+## [0.2.1] - 2027-01-02
 
 ### Added
 - Sample subtitles (Japanese and English) come with srtspeak: a talk of about a minute, with a voice for each speaker. Choose one from "Sample" in the Build tab, or copy them with `srtspeak sample`.
-
-### Fixed
-- When a service sends no audio (`TTS returned no usable audio`), it is asked up to 3 times before the build stops. The error then names the cue, its text and what to do. Cues that only have symbols are now silent for Grok voices, too.
 
 ## [0.2.0] - 2026-12-29
 

@@ -50,12 +50,19 @@ class _Server:
         return answer
 
 
-def _build(tmp_path: Path, monkeypatch, server: _Server, parallel: int, voice: str):
+def _build(
+    tmp_path: Path,
+    monkeypatch,
+    server: _Server,
+    parallel: int,
+    voice: str,
+    third: str = "♪",
+):
     waits: list[float] = []
     monkeypatch.setattr(tts_xai, "_urlopen", server)
     monkeypatch.setattr(tts_xai.time, "sleep", waits.append)
     srt = tmp_path / "a.srt"
-    texts = ["one", "two", "♪", "four"]
+    texts = ["one", "two", third, "four"]
     srt.write_text(
         format_srt(
             [Cue(n + 1, n * 1000, n * 1000 + 1000, t) for n, t in enumerate(texts)]
@@ -104,13 +111,41 @@ def test_error_names_the_cue_and_finished_cues_are_kept(
 
 
 @pytest.mark.parametrize("parallel", [1, 2])
-@pytest.mark.parametrize("answer", [_wav(0), b""])
-def test_symbols_without_audio_are_silent(
-    tmp_path: Path, monkeypatch, parallel: int, answer: bytes
+@pytest.mark.parametrize("text", ["♪", "・・・・・・？", "……", "(T_T)……", "orz♪"])
+def test_symbols_are_silent_and_not_sent(
+    tmp_path: Path, monkeypatch, parallel: int, text: str
 ) -> None:
-    server = _Server({"♪": -1}, answer)
-    build, _waits = _build(tmp_path, monkeypatch, server, parallel, "leo")
+    server = _Server({})
+    build, _waits = _build(tmp_path, monkeypatch, server, parallel, "leo", text)
     report = build()
     assert report["status"] == "ok"
+    assert sorted(server.asked) == ["four", "one", "two"]
+    (notice,) = report["notices"]
+    assert "3" in notice
+
+
+@pytest.mark.parametrize("emoji", ["😀", "❤️", "☀️", "☺", "⌚", "⏰"])
+@pytest.mark.parametrize("answer", [_wav(0), b""])
+def test_emoji_are_sent_and_silent_without_audio(
+    tmp_path: Path, monkeypatch, answer: bytes, emoji: str
+) -> None:
+    server = _Server({emoji: -1}, answer)
+    build, _waits = _build(tmp_path, monkeypatch, server, 1, "leo", emoji)
+    report = build()
+    assert report["status"] == "ok"
+    assert server.asked.count(emoji) == 3
+    (notice,) = report["notices"]
+    assert "3" in notice
+
+
+@pytest.mark.parametrize("voice", ["leo", "fish:" + "a" * 32])
+def test_a_laugh_without_audio_is_silent(
+    tmp_path: Path, monkeypatch, voice: str
+) -> None:
+    server = _Server({"[laugh]": -1, "[laughing]": -1})
+    build, _waits = _build(tmp_path, monkeypatch, server, 1, voice, "[laugh]")
+    report = build()
+    assert report["status"] == "ok"
+    assert len(server.asked) == 6  # the laugh was asked for three times
     (notice,) = report["notices"]
     assert "3" in notice

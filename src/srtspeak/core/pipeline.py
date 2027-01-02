@@ -44,9 +44,14 @@ from srtspeak.core.speech_profiles import (
     load_speech_profiles,
     prepare_tts_text,
 )
-from srtspeak.core.speech_tags import strip_tags
+from srtspeak.core.speech_tags import INLINE_SPEECH_TAG_RE, strip_tags
 from srtspeak.core.srt_parser import Cue, apply_limit, parse_srt, read_srt_text
 from srtspeak.core.timeline import write_timeline_wav
+from srtspeak.core.text_sanitize import (
+    has_emoji,
+    tts_speak_text,
+    voice_written_laughs,
+)
 from srtspeak.core.tts_xai import (
     NoAudioError,
     TtsError as TtsError,
@@ -113,8 +118,11 @@ def _use_tts_text(
 def _apply_readings(cues: list[Cue], config: BuildConfig) -> tuple[list[Cue], int]:
     """Put the registered readings into the text; also return how many cues changed.
 
-    This comes before the Japanese yomi pass, which would hide the kanji.
+    This comes before the Japanese yomi pass, which would hide the kanji. Before both,
+    "www" in Japanese text becomes a laugh.
     """
+    if config.lang == "ja" and config.strip_emoticons:
+        cues = [replace(cue, text=voice_written_laughs(cue.text)) for cue in cues]
     if config.readings_path is None:
         return cues, 0
     entries = load_readings(config.readings_path).get(
@@ -182,6 +190,14 @@ def _tts_cache_key(config: BuildConfig, text: str, speed: float, voice_id: str) 
     )
 
 
+def _is_never_spoken(text: str) -> bool:
+    """Return True for text such as "……？", which no voice can read.
+
+    Emoji are left to the service, which may turn them into a sound.
+    """
+    return has_only_symbols(text) and not has_emoji(text)
+
+
 def _no_audio_message(exc: NoAudioError, cue: Cue, text: str) -> str:
     short = text if len(text) <= 60 else f"{text[:60]}…"
     return "\n".join(
@@ -211,9 +227,15 @@ def _synthesize_cue(
 ) -> None:
     """Send the text of *cue* to the service that has the voice.
 
-    Only symbols, such as "♪", may give no audio: then the cue is silent. The audio
-    still needs the tempo of ``_split_speed``.
+    A cue of symbols only, such as "♪", is silent and is not sent. The audio still
+    needs the tempo of ``_split_speed``.
     """
+    # Without faces: "(T_T)……" has letters, but only "……" is sent.
+    words = tts_speak_text(cue.text, enabled=bool(config.strip_emoticons))
+    if _is_never_spoken(words):
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(SILENCE)
+        return
     try:
         _request_speech(
             config,
@@ -225,7 +247,8 @@ def _synthesize_cue(
             fish_api_key=fish_api_key,
         )
     except NoAudioError as exc:
-        if not has_only_symbols(text):
+        # A missing laugh or sigh is no reason to stop.
+        if not has_only_symbols(INLINE_SPEECH_TAG_RE.sub("", words)):
             raise NoAudioError(
                 _no_audio_message(exc, cue, text), status=exc.status
             ) from exc
@@ -302,9 +325,9 @@ def _silence_notices(silent: list[int]) -> list[str]:
         return []
     numbers = ", ".join(map(str, silent[:10])) + (", …" if len(silent) > 10 else "")
     return [
-        _("{n} cues are silent because they only have symbols (cue {numbers}).").format(
-            n=len(silent), numbers=numbers
-        )
+        _(
+            "{n} cues are silent because they have no words to read (cue {numbers})."
+        ).format(n=len(silent), numbers=numbers)
     ]
 
 
@@ -816,6 +839,7 @@ def dry_run_build(
             }
         )
 
+    fish_numbers = {cue.index for cue in fish_cues}
     report: dict[str, Any] = {
         "status": "dry_run",
         "lang": config.lang,
@@ -850,7 +874,18 @@ def dry_run_build(
         "notices": [
             *_base_wav_notices(config, cues),
             # An estimate from the text; a build reports what really happened.
-            *_silence_notices([c.index for c in fish_cues if has_only_symbols(c.text)]),
+            *_silence_notices(
+                [
+                    c.index
+                    for c in cues
+                    if _is_never_spoken(
+                        words := tts_speak_text(
+                            c.text, enabled=bool(config.strip_emoticons)
+                        )
+                    )
+                    or (c.index in fish_numbers and has_only_symbols(words))
+                ]
+            ),
         ],
         "cues": cue_rows,
     }

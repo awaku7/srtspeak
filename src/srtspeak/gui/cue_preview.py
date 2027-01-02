@@ -130,7 +130,7 @@ class CuePreviewButton(QPushButton):
 
 def describe(result: CuePreview) -> str:
     if result.silent:
-        return _("This cue only has symbols, so it is silent.")
+        return _("This cue has no words to read, so it is silent.")
     values = {
         "speech": f"{result.duration_ms / 1000:.1f}",
         "window": f"{result.window_ms / 1000:.1f}",

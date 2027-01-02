@@ -20,7 +20,7 @@ Translate design: `docs/SRT_TRANSLATE_DESIGN.md`.
 | ffmpeg / ffprobe | Prefer on `PATH`; optional fallback via `imageio-ffmpeg` |
 | API key | `XAI_API_KEY` only for real TTS / translate / glossary / ja_yomi (dry-run makes no text-model request). `FISH_API_KEY` for Fish Audio voices |
 
-Package version: **0.2.1** (`pyproject.toml`).
+Package version: **0.2.2** (`pyproject.toml`).
 
 ## Install
 
@@ -350,7 +350,7 @@ Main options:
 | `--base-wav` | Mix narration onto this WAV (keeps base rate/ch). Narration past its end is cut off, with a warning | none |
 | `--ja-yomi` / `--no-ja-yomi` | JA kanji→hiragana via Grok 4.7 Responses REST API | **on** |
 | `--readings` | JSON with the readings of words (see "Readings of words" below) | none |
-| `--strip-emoticons` / `--no-strip-emoticons` | Strip kaomoji for TTS only; emoji kept; SRT unchanged | **on** |
+| `--strip-emoticons` / `--no-strip-emoticons` | Strip kaomoji, and read “www” in Japanese as a laugh, for TTS only; emoji kept; SRT unchanged | **on** |
 | `--no-cache` | Ignore existing TTS/ja_yomi caches (still write after success) | off |
 | `--limit N` | First N cues only; saved under a separate name with `_firstN` | all |
 | `--dry-run` | Estimate only | off |
@@ -548,7 +548,8 @@ Voices of [Fish Audio](https://fish.audio/) can read the subtitles too, includin
 | `s3-pro` | Paid: $15 per 1M bytes (December 2026). A Japanese character is about 3 bytes |
 | `s3-pro-free` | Free, for trials. The speech speed is applied to the received audio with ffmpeg |
 | Japanese yomi | Cues with Fish Audio voices are sent with their kanji. Correct misread words with **Readings** |
-| Cues of symbols | Fish Audio cannot read cues such as “♪” or “……”. They stay silent, and the result tells which. The same applies to Grok when it sends no audio for them |
+| “www” | In Japanese cues, “www” or “ｗ” becomes a laugh (`[laugh]`); subtitles keep “www”. In a short cue, the laugh makes the speech faster. For a cue without a laugh, put the text without “www” into the TTS text. `--no-strip-emoticons` turns this off |
+| Cues of symbols | Cues such as “♪” or “……” have nothing to read. They are not sent to the API but stay silent, and the result tells which (Grok and Fish Audio) |
 | Styles and tags | Whisper, emphasis and a few others use the same tags; the rest become directions such as `[speaking loudly]`. Text in `[…]` is taken as a direction, not read aloud |
 
 **Find voices…** searches the public voices by words, language, gender and order. Listen to the sample and add the voice; samples are free of charge. **Only voices licensed by Fish Audio** limits the list to voices whose rights Fish Audio obtained from their owners. Samples are stored in `out/work/voice_preview/`.
@@ -692,7 +693,7 @@ Choose the source SRT, source language, one or more targets, and an output folde
 - Pipeline: parse → limit → **ja_yomi** (ja) → TTS/cache → normalize → fit → timeline → report
 - TTS: xAI Grok unary REST, or Fish Audio REST for voices named `fish:<ID>` (`speed` from `--tts-speed` / per-cue settings, default 1.0)
 - ja_yomi: Grok 4.7 Responses REST structured JSON, batch 10, cached by text under `out/work/{lang}/` (only changed cues are converted again)
-- strip_emoticons: kaomoji stripped for **TTS speak text only**; emoji kept; stored SRT cues unchanged; default **on**
+- strip_emoticons: kaomoji stripped, and “www” in Japanese made `[laugh]`, for **TTS speak text only**; emoji kept; stored SRT cues unchanged; default **on**
 - Inline speech tags: xAI tags can be written directly in SRT cue text, e.g. `<whisper>It is a secret.</whisper>[pause]`; also `[long-pause]`, `[breath]`, `[inhale]`, `[exhale]`, `[sigh]`, `[laugh]`, `[chuckle]`, `[giggle]`, `[cry]`, `[tsk]`, `[tongue-click]`, `[lip-smack]`, and `[hum-tune]`. The Japanese yomi pass protects these tags and restores them after conversion. Some players show tags written in cue text, so setting them in the SRT editor is recommended.
 - Fit: ffmpeg CLI only (`atempo` 0.5–2.0 multi-stage; short cues default to pad)
 - Timeline: silence canvas or base_wav; place in half-open `[start, end)`; **PCM add-mix** (clip to the representable range for each sample width; silence-canvas s16le range: `[-32768, 32767]`)
