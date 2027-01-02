@@ -182,6 +182,14 @@ def _tts_cache_key(config: BuildConfig, text: str, speed: float, voice_id: str) 
     )
 
 
+def _is_never_spoken(text: str) -> bool:
+    """Return True for text such as "……？", which no voice can read.
+
+    Emoji are left to the service, which may turn them into a sound.
+    """
+    return has_only_symbols(text) and all(ord(char) < 0x1F000 for char in text)
+
+
 def _no_audio_message(exc: NoAudioError, cue: Cue, text: str) -> str:
     short = text if len(text) <= 60 else f"{text[:60]}…"
     return "\n".join(
@@ -211,9 +219,13 @@ def _synthesize_cue(
 ) -> None:
     """Send the text of *cue* to the service that has the voice.
 
-    Only symbols, such as "♪", may give no audio: then the cue is silent. The audio
-    still needs the tempo of ``_split_speed``.
+    A cue of symbols only, such as "♪", is silent and is not sent. The audio still
+    needs the tempo of ``_split_speed``.
     """
+    if _is_never_spoken(cue.text):
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(SILENCE)
+        return
     try:
         _request_speech(
             config,
@@ -816,6 +828,7 @@ def dry_run_build(
             }
         )
 
+    fish_numbers = {cue.index for cue in fish_cues}
     report: dict[str, Any] = {
         "status": "dry_run",
         "lang": config.lang,
@@ -850,7 +863,14 @@ def dry_run_build(
         "notices": [
             *_base_wav_notices(config, cues),
             # An estimate from the text; a build reports what really happened.
-            *_silence_notices([c.index for c in fish_cues if has_only_symbols(c.text)]),
+            *_silence_notices(
+                [
+                    c.index
+                    for c in cues
+                    if _is_never_spoken(c.text)
+                    or (c.index in fish_numbers and has_only_symbols(c.text))
+                ]
+            ),
         ],
         "cues": cue_rows,
     }
