@@ -34,8 +34,9 @@ def _wav(frames: int) -> bytes:
 class _Server:
     """Sends empty audio for some texts: a number of times, or always (-1)."""
 
-    def __init__(self, empty: dict[str, int]) -> None:
+    def __init__(self, empty: dict[str, int], answer: bytes = _wav(0)) -> None:
         self.empty = empty
+        self.answer = answer
         self.asked: list[str] = []
 
     def __call__(self, request: Any, *, timeout: float) -> Any:
@@ -44,7 +45,7 @@ class _Server:
         left = self.empty.get(text, 0)
         if left:
             self.empty[text] = left - 1
-        answer = io.BytesIO(_wav(0 if left else 24_000))
+        answer = io.BytesIO(self.answer if left else _wav(24_000))
         answer.status = 200  # type: ignore[attr-defined]
         return answer
 
@@ -75,10 +76,11 @@ def _build(tmp_path: Path, monkeypatch, server: _Server, parallel: int, voice: s
 
 @pytest.mark.parametrize("parallel", [1, 2])
 @pytest.mark.parametrize("voice", ["leo", "fish:" + "a" * 32])
+@pytest.mark.parametrize("answer", [_wav(0), b""])
 def test_empty_audio_is_asked_for_again(
-    tmp_path: Path, monkeypatch, parallel: int, voice: str
+    tmp_path: Path, monkeypatch, parallel: int, voice: str, answer: bytes
 ) -> None:
-    server = _Server({"two": 2})
+    server = _Server({"two": 2}, answer)
     build, waits = _build(tmp_path, monkeypatch, server, parallel, voice)
     assert build()["status"] == "ok"
     assert server.asked.count("two") == 3
@@ -102,10 +104,11 @@ def test_error_names_the_cue_and_finished_cues_are_kept(
 
 
 @pytest.mark.parametrize("parallel", [1, 2])
+@pytest.mark.parametrize("answer", [_wav(0), b""])
 def test_symbols_without_audio_are_silent(
-    tmp_path: Path, monkeypatch, parallel: int
+    tmp_path: Path, monkeypatch, parallel: int, answer: bytes
 ) -> None:
-    server = _Server({"♪": -1})
+    server = _Server({"♪": -1}, answer)
     build, _waits = _build(tmp_path, monkeypatch, server, parallel, "leo")
     report = build()
     assert report["status"] == "ok"

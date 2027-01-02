@@ -135,7 +135,7 @@ def _http_post_bytes(
         if status != 200:
             raise TtsError(f"TTS unexpected status {status}", status=status)
         if not data:
-            raise TtsError("TTS empty body", status=status)
+            raise NoAudioError("TTS empty body", status=status)
         return data, status
 
     try:
@@ -163,9 +163,12 @@ def request_wav(
 ) -> tuple[bytes, int]:
     """POST *body* and return WAV data; ask again when it holds no audio."""
     for delay in (*EMPTY_AUDIO_RETRY_S, None):
-        data, status = _http_post_bytes(
-            url, api_key=api_key, body=body, extra_headers=extra_headers
-        )
+        try:
+            data, status = _http_post_bytes(
+                url, api_key=api_key, body=body, extra_headers=extra_headers
+            )
+        except NoAudioError as exc:  # not even a header
+            data, status = b"", exc.status or 200
         if has_wav_audio(data):
             return data, status
         if delay is not None:
