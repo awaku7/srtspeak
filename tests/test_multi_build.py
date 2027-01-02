@@ -162,10 +162,12 @@ import json, os, sys, time
 from pathlib import Path
 from PySide6.QtWidgets import QApplication, QDialog, QMainWindow
 import srtspeak.gui.app as app_module
+import srtspeak.core.secrets as secrets_module
 from srtspeak.core import tts_xai
 from test_fish_audio import FakeServer
 server = FakeServer()
 tts_xai._urlopen = server
+secrets_module.resolve_fish_api_key = lambda session_key=None: session_key
 def run():
     app = QApplication.instance()
     w = next(x for x in app.topLevelWidgets() if isinstance(x, QMainWindow))
@@ -220,7 +222,7 @@ app_module.main()
     assert result.stdout, result.stderr
     out = json.loads(result.stdout.splitlines()[-1])
     assert out["bad"].startswith("bad_fr.srt: ")
-    assert "XAI_API_KEY is not set" in out["no key"]
+    assert "Fish Audio voices" in out["no key"]
     assert out["hosts"] == ["api.x.ai", "api.fish.audio"]
     assert "Finished 2 of 2 SRTs" in out["label"]
     assert out["text"].count("Open folder") == 2
