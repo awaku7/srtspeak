@@ -63,3 +63,10 @@ def test_setting_and_language(tmp_path: Path) -> None:
     unchanged = ["まだ早いなwww", "ｗｗｗ"]
     assert _spoken(_config(tmp_path, strip_emoticons=False)) == unchanged
     assert _spoken(_config(tmp_path, lang="en", language_code="en")) == unchanged
+
+
+def test_emoji_beside_a_laugh_are_kept(tmp_path: Path) -> None:
+    texts = ["www😀", "www ❤️", "ｗｗｗ☀️", "www♪", "[laugh]www"]
+    cues = [Cue(n, n * 1000, n * 1000 + 1000, t) for n, t in enumerate(texts, 1)]
+    spoken = [cue.text.strip() for cue in _apply_readings(cues, _config(tmp_path))[0]]
+    assert spoken == ["😀", "❤️", "☀️", "…", "[laugh]"]

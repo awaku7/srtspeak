@@ -115,7 +115,7 @@ def _without_laughs(cue: Cue) -> Cue:
     text = drop_written_laughs(cue.text)
     if text == cue.text:
         return cue
-    if has_only_symbols(text) and not has_only_symbols(cue.text):
+    if not text.strip() or _is_never_spoken(text):
         text = "…"  # only a laugh: silent
     return replace(cue, text=text)
 
