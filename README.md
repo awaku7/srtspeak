@@ -230,7 +230,7 @@ srtspeak glossary-suggest --help
 
 | Command | Purpose |
 |---------|---------|
-| `sample` | Copy sample subtitles (Japanese, English) to `out/samples`, or to `--out`. Existing files are kept |
+| `sample` | Copy sample subtitles (Japanese, English) to `out/samples`, or to the folder specified by `--out`. Existing files are kept |
 | `doctor` | Check `XAI_API_KEY`, `FISH_API_KEY`, ffmpeg/ffprobe, ja_yomi, translate, glossary-suggest, PySide6 |
 | `languages` | Language codes sendable to the API |
 | `voices` | Grok voices (API if key present, else builtin). `--voice-filter female` filters by gender, name or description. `--fish` lists your own Fish Audio voices |
@@ -667,7 +667,7 @@ Applies the styles, voices, and speeds of one SRT to its translations.
 
 #### Volume
 
-Measures finished WAV files and adjusts them to a target loudness (requires ffmpeg).
+Measures and adjusts selected compatible WAV files individually, including WAVs created outside srtspeak (requires ffmpeg). This is separate from the target LUFS option for `build` / `build-all`, which applies to generated final audio.
 
 1. Add WAV files with **Add audio** or drag and drop, and select them in the list
 2. Set the **Target loudness** (default `-14` LUFS)
@@ -695,7 +695,7 @@ Choose the source SRT, source language, one or more targets, and an output folde
 - strip_emoticons: kaomoji stripped for **TTS speak text only**; emoji kept; stored SRT cues unchanged; default **on**
 - Inline speech tags: xAI tags can be written directly in SRT cue text, e.g. `<whisper>It is a secret.</whisper>[pause]`; also `[long-pause]`, `[breath]`, `[inhale]`, `[exhale]`, `[sigh]`, `[laugh]`, `[chuckle]`, `[giggle]`, `[cry]`, `[tsk]`, `[tongue-click]`, `[lip-smack]`, and `[hum-tune]`. The Japanese yomi pass protects these tags and restores them after conversion. Some players show tags written in cue text, so setting them in the SRT editor is recommended.
 - Fit: ffmpeg CLI only (`atempo` 0.5–2.0 multi-stage; short cues default to pad)
-- Timeline: silence canvas or base_wav; place in half-open `[start, end)`; **PCM add-mix** (clip ±32767)
+- Timeline: silence canvas or base_wav; place in half-open `[start, end)`; **PCM add-mix** (clip to the representable range for each sample width; silence-canvas s16le range: `[-32768, 32767]`)
 - SRT encodings: UTF-8, UTF-16 (with a BOM), and the Japanese Shift_JIS (CP932) and EUC-JP. Save others as UTF-8 first
 - Language guess: the language at the end of the file name wins (`talk_ja_en.srt` is `en`)
 - Audio of a cancelled build is saved with `_partial`; complete audio is never replaced by it
@@ -744,15 +744,14 @@ i18n (when messages change):
 python scripts/update_i18n.py
 ```
 
-## Sample inputs (expected alongside the repo)
+## Bundled sample subtitles
 
-| File | lang | Notes |
-|------|------|-------|
-| `GRAN_TENKU_japan.srt` | `ja` | ja_yomi default on |
-| `GRAN_TENKU_English.srt` | `en` | |
-| `GRAN_TENKU_Portugus.srt` | `pt` | API default `pt-BR` if unspecified |
+| File | lang |
+|------|------|
+| `src/srtspeak/samples/sample_ja.srt` | `ja` |
+| `src/srtspeak/samples/sample_en.srt` | `en` |
 
-Timecodes are assumed aligned across the three files (design-time: 293 cues, `00:00:07,600`–`00:12:44,000`).
+These bundled samples are available from the GUI's **Sample** menu and `srtspeak sample`. The command copies both files to `out/samples` by default, or to the folder specified by `--out`; it does not overwrite existing files.
 
 ## Before you use the audio
 

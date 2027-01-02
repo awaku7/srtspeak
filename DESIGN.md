@@ -378,11 +378,11 @@ HTTP は **stdlib `urllib`** のみ。
 1. 無音キャンバス長 = `last_end_ms + tail_pad_ms`（sample 換算）
 2. 各 fitted を `[start_ms, end_ms)` に配置
 3. フォーマット: mono / s16le / `sample_rate`（既定 48 kHz）
-4. 配置は **サンプル加算ミックス**（クリップ ±32767）。窓外は書かない
+4. 配置は **サンプル加算ミックス**。無音キャンバスは mono s16le で、加算結果を `[-32768, 32767]` にクリップする。窓外は書かない
 
 ### 9.2 base_wav 有り（`--base-wav` / GUI）
 
-1. base の PCM・**sample_rate / channels / sampwidth を維持**
+1. base の PCM のサンプル幅・チャンネル数・サンプルレートを維持し、サンプル幅に応じた範囲で加算結果をクリップする
 2. キャンバス = base 全長（tail_pad で伸ばさない）
 3. fitted は base と同じ rate の mono s16le 前提でミックス
 4. ナレーションが base 長を超える start はスキップ

@@ -230,7 +230,7 @@ srtspeak glossary-suggest --help
 
 | コマンド | 用途 |
 |----------|------|
-| `sample` | 見本の字幕（日本語、英語）を `out/samples` に写す。`--out` で場所を変えられる。既にあるファイルは上書きしない |
+| `sample` | 見本の字幕（日本語、英語）を `out/samples` に写す。`--out` 指定時はそのフォルダーを使う。既にあるファイルは上書きしない |
 | `doctor` | `XAI_API_KEY`、`FISH_API_KEY`、ffmpeg/ffprobe、ja_yomi、translate、glossary-suggest、PySide6 |
 | `languages` | API に送れる言語コード候補 |
 | `voices` | Grok ボイス一覧（キーがあれば API、無ければ builtin）。`--voice-filter female` のように、性別・名前・特徴で絞り込める。`--fish` は Fish Audio の自分の声を一覧する |
@@ -667,7 +667,7 @@ srtspeak build --srt talk_ja.srt --lang ja --voice-id fish:<声のID> --fish-mod
 
 #### 音量
 
-完成した WAV の音量を測り、目標のラウドネスにそろえる（ffmpeg が必要）。
+選択した対応 WAV の音量を個別に測定・調整する。srtspeak 以外で作成した WAV も扱える（ffmpeg が必要）。これは、`build` / `build-all` の生成最終音声に適用するターゲット LUFS とは別の機能。
 
 1. 「音声を追加」またはドラッグ＆ドロップで WAV を追加し、一覧で選ぶ
 2. 「目標ラウドネス」を決める（既定 `-14` LUFS）
@@ -697,7 +697,7 @@ srtspeak build --srt talk_ja.srt --lang ja --voice-id fish:<声のID> --fish-mod
 - strip_emoticons: **TTS 発話テキストのみ**顔文字除去。絵文字は保持。SRT キュー本文は変更しない。既定 **オン**
 - インライン音声タグ: SRT本文に xAI のタグを記述できます。例: `<whisper>秘密です。</whisper>[pause]`。`[long-pause]`、`[breath]`、`[inhale]`、`[exhale]`、`[sigh]`、`[laugh]`、`[chuckle]`、`[giggle]`、`[cry]`、`[tsk]`、`[tongue-click]`、`[lip-smack]`、`[hum-tune]` など。日本語読み変換ではタグを保護し、読み変換後に元のタグを戻します。本文のタグはプレーヤーによっては字幕に表示されるため、編集画面での設定を推奨します。
 - 尺合わせ: ffmpeg CLI のみ（`atempo` 0.5–2.0 多段、不足は pad 既定）
-- タイムライン: 無音キャンバスまたは base_wav。配置区間は半開 `[start, end)`。**PCM 加算ミックス**（±32767 クリップ）
+- タイムライン: 無音キャンバスまたは base_wav。配置区間は半開 `[start, end)`。**PCM 加算ミックス**（サンプル幅ごとの表現範囲でクリップ。無音キャンバスの s16le 範囲: `[-32768, 32767]`）
 - SRT の文字コード: UTF-8、UTF-16（BOM 付き）、日本語の Shift_JIS（CP932）と EUC-JP。それ以外は UTF-8 で保存し直す
 - 言語の判定: ファイル名の末尾の言語を優先する（`talk_ja_en.srt` は `en`）
 - 途中で中止した音声は `_partial` を付けて保存し、完成済みの音声は変えない
@@ -746,15 +746,14 @@ i18n（メッセージ変更時）:
 python scripts/update_i18n.py
 ```
 
-## サンプル入力（リポジトリ横に置く想定）
+## 同梱サンプル字幕
 
-| ファイル | lang | 備考 |
-|----------|------|------|
-| `GRAN_TENKU_japan.srt` | `ja` | ja_yomi 既定オン |
-| `GRAN_TENKU_English.srt` | `en` | |
-| `GRAN_TENKU_Portugus.srt` | `pt` | 未指定時 API 既定 `pt-BR` |
+| ファイル | lang |
+|----------|------|
+| `src/srtspeak/samples/sample_ja.srt` | `ja` |
+| `src/srtspeak/samples/sample_en.srt` | `en` |
 
-3 ファイルのタイムコードは揃っている想定（設計時: 293 キュー、`00:00:07,600`–`00:12:44,000`）。
+同梱サンプルは GUI の「見本」メニューと `srtspeak sample` で利用できる。コマンドは両方のファイルを既定で `out/samples` に、`--out` 指定時はそのフォルダーにコピーし、既存ファイルは上書きしない。
 
 ## 作った音声を使うときの注意
 

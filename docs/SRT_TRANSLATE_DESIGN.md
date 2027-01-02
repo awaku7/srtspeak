@@ -3,8 +3,8 @@
 **状態:** 実装済み（パッケージ `0.2.0`）・設計版 1.5  
 **目的:** 入力 SRT 1 本から、**タイムコードを保持したまま**他言語 SRT を高精度に生成し、既存の `build` / `build-all`（Grok TTS + 強制フィット）へそのまま流す。  
 **関連:** [DESIGN.md](../DESIGN.md)（TTS パイプライン正本）  
-**必須:** TDD（P9）・progress（P5）・multi-target（P5b）・**言語以外同一（P0）**  
-**成果物契約:** 生成 SRT はソースと **キュー本文（言語）以外すべて同一**（件数・index・start/end・半開区間・並び）。
+**必須:** TDD（P9）・progress（P5）・multi-target（P5b）・**構造・タイミング固定（P0）**  
+**成果物契約:** 生成 SRT はソースと cue 数・index・start/end・順序を保つ。バイト列や書式の完全一致、本文・タグ・前後空白の保持は保証しない。
 
 実装エントリ: `srtspeak translate` / `srtspeak glossary-suggest` / GUI Translate タブ（`core/srt_translate.py`, `core/translate_glossary.py`）。
 
@@ -37,7 +37,7 @@ source.srt（例: ja）
 
 「正確」の定義（本設計の優先順位）:
 
-1. **構造同一（言語以外同一）** — キュー数・index・`start`/`end`・並びがソースと **完全一致**。変わるのは各キューの **text（言語）のみ**
+1. **構造・タイミング同一** — キュー数・index・`start`/`end`・並びをソースと同じに保つ。本文とシリアライズ表記は formatter により正規化される
 2. **意味正確** — 各キューの発話意図・固有名詞・トーンを保持
 3. **発話可能** — その窓長で TTS が破綻しにくい長さ（過長→extreme_speed / hard_trim を減らす）
 4. **形式正確** — 合法 SRT、空行・空テキストなし、15,000 文字/キュー以下
@@ -52,14 +52,14 @@ source.srt（例: ja）
 
 | ID | 原則 | 理由 |
 |----|------|------|
-| P0 | **Language-only delta** | 生成 SRT はソースと **text（言語）以外すべて同一**。件数・index・時刻・並び不変。ファイル中身の差分は翻訳文のみ |
+| P0 | **構造・タイミング固定** | 生成 SRT の cue 数・index・時刻・並びをソースと同一にする。本文や SRT シリアライズのバイト単位・書式上の同一性は保証しない |
 | P1 | **Timing-lock** | 映像・既存多言語 SRT と同期。`Cue.start_ms/end_ms/index` は翻訳で不変 |
 | P2 | **Cue-atomic** | 1 キュー = 1 翻訳単位。結合・分割しない（index 対応が壊れる） |
 | P3 | **Context-aware** | 前後キュー・作品 glossary を渡し、用語ゆれを抑える |
 | P4 | **Length-aware（推奨オン）** | 窓 ms と言語別話速から予算文字数を渡し、過長を抑制 |
-| P5 | **ja_yomi と同型** | xAI Responses REST (`/v1/responses`, default `grok-4.7`) + structured JSON + バッチ + ディスクキャッシュ + **progress 必須** + cancel |
-| P5a | **Progress 必須** | 全長時間処理で `ProgressEvent` を必ず発火。CLI 進捗表示・cancel 連携の前提。省略・サイレント実行は不可 |
-| P5b | **Multi-target 必須** | 1 実行で N 言語。直列・キャッシュ分離・部分失敗継続。progress は全 tgt 合算 |
+| P5 | **ja_yomi と同型** | xAI Responses REST (`/v1/responses`, default `grok-4.7`) + structured JSON + バッチ + ディスクキャッシュ + progress callback + cancel |
+| P5a | **Progress callback 引数必須** | 関数呼び出しには `progress_cb` を渡す。実 callback を渡した場合に `ProgressEvent` を発火。明示的な `None` は no-op に置換される |
+| P5b | **Multi-target 必須** | 1 実行で N 言語。通常は並行実行（`fail_fast` は直列）。キャッシュ分離・部分失敗継続。progress は全 tgt 合算 |
 | P6 | **TTS パイプライン非侵襲** | 翻訳は **前段コマンド or 明示ステージ**。既存 `BuildConfig` の必須経路を壊さない |
 | P7 | **シークレット方針共通** | `XAI_API_KEY` のみ。SRT・report にキーを書かない |
 | P8 | **決定論に寄せる** | temperature 低 / 出力ファイル名キー + index の src 一致でヒット。model/glossary 変更時は `--no-cache` |
@@ -97,7 +97,7 @@ srtspeak translate --srt src.srt --source-lang ja --to en,pt-BR,es --out out/srt
 
 | 規則 | 内容 |
 |------|------|
-| 順序 | CLI 出現順。report・progress もこの順 |
+| 順序 | report は CLI 入力順。並列実行時の progress イベントは到着順 |
 | 重複 | 正規化後に同一コードが二度出たら **エラー**（黙ってユニーク化しない） |
 | ソース言語除外 | `target == source_lang` は **スキップ + warning**（ja→ja コピーしない）。全部スキップならエラー |
 | 未知コード | `normalize_language_code` 失敗で **即エラー**（他 tgt に進まない）— 設定ミスを早期発見 |
@@ -143,9 +143,9 @@ srtspeak build-all ^
   --voice-id leo --out out
 ```
 
-### 3.3 SRT 書き出し規則（言語以外同一）
+### 3.3 SRT 書き出し規則（構造・タイミング保証）
 
-**契約:** 生成ファイルを parse した結果は、ソース parse 結果と **text 以外フィールドが全一致**。
+**契約:** SRT 生成は cue 数・index・`start_ms` / `end_ms`・順序をソースと同一に保つ。これは構造・タイミングの保証であり、ソースのバイト列や書式、タグ、本文の前後空白を完全保持する保証ではない。
 
 | 項目 | 規則 |
 |------|------|
@@ -153,34 +153,34 @@ srtspeak build-all ^
 | index | ソース同一・欠番/重複禁止 |
 | start_ms / end_ms | ソース同一（ms 整数）。半開区間の意味も同一 |
 | 並び | ソース順 |
-| text | **唯一の差分** = ターゲット言語の訳文 |
-| タイムスタンプ表記 | `HH:MM:SS,mmm --> HH:MM:SS,mmm`（カンマ ms。ソース値を ms 経由で再フォーマット → 正規化表記は可、**値は不変**） |
-| キュー内改行 | 訳文の可読性で 1〜2 行に正規化可（text の一部）。**キュー境界の空行構造は format_srt がソースと同型で出力** |
-| HTML タグ | ソース側は parse 時除去済み。訳文にタグを新規生成しない |
+| text | ターゲット言語の訳文。formatter は本文の前後空白を `strip` する |
+| タイムスタンプ表記 | ms 値を維持し、formatter がタイムスタンプ表記を正規化する |
+| キュー内改行 | 訳文の可読性で 1〜2 行に正規化可（text の一部）。キュー間の空行やソースの書式の完全保持は保証しない |
+| HTML タグ | ソースのタグは parse 時に除去される。タグの保持は保証せず、訳文にタグを新規生成しない |
 | 空 text | 禁止（validate で落とす） |
-| 終端 | LF 推奨（リポジトリ方針） |
+| シリアライズ | `format_srt` は LF と末尾改行に正規化する |
 
-ライターは **`srt_parser` に `format_srt(cues) -> str` を追加**するのが最小侵襲（現在は parse のみ）。
+`src/srtspeak/core/srt_parser.py` には `format_srt(cues) -> str` が実装済み。formatter は cue 本文の前後空白を strip し、LF・末尾改行・タイムスタンプ表記を正規化する。
 
-**検証（必須）:** 書き出し後に `parse_srt` し直し、全 cue で `index/start_ms/end_ms` がソースと一致、`len(cues)` 一致を assert。不一致は書き込み失敗扱い。
+**検証（実装済み）:** `core.srt_translate.run_translate` は書き出し後に `parse_srt` し直し、cue 数・index・start/end・順序の構造を検証する。不一致は書き込み失敗扱い。
 
 ---
 
 ## 4. 「正確さ」の技術設計
 
-### 4.1 言語以外同一 + タイムロック（必須・機械保証）
+### 4.1 cue 構造・タイミング固定（必須・機械保証）
 
 ```text
 len(out_cues)    = len(src_cues)
 out_cue.index    = src_cue.index
 out_cue.start_ms = src_cue.start_ms
 out_cue.end_ms   = src_cue.end_ms
-out_cue.text     = translated_text only   # 唯一の差分
+out_cue.text     = translated_text       # formatter が前後空白などを正規化
 ```
 
 モデルに時刻・index を再出力させない。JSON スキーマは `index` + `text` のみ（ja_yomi と同型）。  
 時刻・index は常にソース `Cue` から復元 → **時刻ハルシネーションを構造的に排除**。  
-merge 後に件数・index 集合・各 ms をソースと突合。不一致は再試行 or 失敗。
+merge 後に件数・index 集合・各 ms をソースと突合し、書き出し後の再parseで順序も含めて構造を検証。不一致は再試行 or 失敗。これは cue 構造・タイミングの保証であり、テキストや SRT シリアライズの完全一致・タグや空白の保持を意味しない。
 
 ### 4.2 意味正確（モデル + 制約）
 
@@ -360,7 +360,7 @@ srtspeak translate
 
 ### 5.1-A) Progress（必須・実装契約）
 
-長時間処理のため **progress はオプションではない。必須。**
+関数シグネチャ上 `progress_cb` 引数は必須。明示的に `None` を渡すと no-op に置換されるため、本番 CLI / GUI は実 callback を渡す。
 
 既存 `core/progress.py` の `ProgressEvent` をそのまま使う（新規イベント型を増やさない）。
 
@@ -372,7 +372,7 @@ srtspeak translate
 | `message` | 人間可読。例: `en batch 3/12` / `pt-BR compress 2/4` / `cache hit 40/200` |
 | `lang` | 現在の **target** 言語コード |
 
-**発火タイミング（必須）:**
+**実 callback 指定時の発火タイミング:**
 
 1. ターゲット開始時（message に tgt）
 2. **各 Responses API バッチの直前または直後**（ja_yomi と同じ。バッチ単位が最小粒度）
@@ -382,8 +382,8 @@ srtspeak translate
 
 **禁止:**
 
-- `progress_cb=None` のまま本番経路を通すこと（テスト以外）
-- API 待ち中に一切イベントが無いこと（バッチ前に必ず 1 回）
+- 本番 CLI / GUI が no-op の progress コールバックを渡すこと。`progress_cb` 引数自体は必須だが、`None` を明示すると実装上 no-op に置換されるため、本番経路では実コールバックを渡す
+- 実 callback を渡した場合、API 待ち前に一切イベントが無いこと（各バッチ前に必ず 1 回）
 - percent の逆行（cache 再計算で current が減る等）
 
 **CLI:**
@@ -391,7 +391,7 @@ srtspeak translate
 - 既存 build と同様、stderr または標準の進捗表示に `progress_cb` を接続
 - `--json-progress` 等が既存にあれば同じチャネルを共有（無ければ build 側踏襲で行表示）
 
-**GUI（Phase 3）:**
+**GUI（実装済み）:**
 
 - Worker が同じ `ProgressEvent` をキューに置き、画面のタイマーが取りに行く（Qt の Signal は使わない。DESIGN.md 11 章）。stage/lang/message をステータス行へ
 
@@ -402,12 +402,12 @@ run_translate(
     config: TranslateConfig,
     *,
     api_key: str,
-    progress_cb: Callable[[ProgressEvent], None],  # 必須（Optional にしない）
+    progress_cb: Callable[[ProgressEvent], None],  # 引数必須。None は no-op に置換
     cancel_token: CancelToken | None = None,
 ) -> TranslateResult
 ```
 
-テストでは no-op コールバック `lambda e: None` を渡す。本番 CLI は必ず表示用 cb を渡す。
+テストでは no-op コールバック `lambda e: None` を渡してよい。本番 CLI / GUI は表示・画面更新用の実コールバックを渡す。
 
 ### 5.2 パイプライン内蔵（オプション・後段）
 
@@ -449,13 +449,13 @@ translate（レビュー可）→ build-all
 src/srtspeak/
   cli.py                          # subcommand translate
   core/
-    srt_parser.py                 # + format_srt / write_srt
-    srt_translate.py              # NEW: 本体（ja_yomi 兄弟）
-    translate_glossary.py         # NEW: yaml/json 読み込み（stdlib のみなら json 既定）
+    srt_parser.py                 # format_srt 実装済み（ファイル書き込みは srt_translate 側）
+    srt_translate.py              # run_translate 実装済み。format_srt で保存し再parseして構造検証
+    translate_glossary.py         # 用語集 JSON の読み込み・提案を実装済み
     languages.py                  # target 正規化・話速テーブル
     models.py                     # TranslateConfig（BuildConfig と分離）
     pipeline.py                   # 触らない or 極薄ラッパのみ（v1 は触らない）
-  gui/app.py                      # v1 任意。CLI 優先
+  gui/app.py                      # Translate タブを実装済み
 tests/
   test_srt_format_roundtrip.py
   test_srt_translate_merge.py     # モック HTTP
@@ -578,10 +578,10 @@ CLI ヘルプ・エラーは既存 gettext。**訳文本体はユーザーコン
 
 1. `format_srt` roundtrip テスト（赤）→ 実装（緑）
 2. merge/validate（index ずれ検出）テスト → 実装
-3. **言語以外同一** + timing-lock テスト（件数/index/ms 全一致・text のみ差）→ 出力組み立て
+3. **構造・タイミング固定**テスト（件数/index/ms/順序一致。本文・シリアライズ正規化を別途確認）→ 出力組み立て
 4. 書き出し後 re-parse 検証 → 実装
 5. cache ヒットで API ゼロコール → cache 層
-6. multi-target 直列・部分失敗・progress 非逆行 → `run_translate`
+6. multi-target 並行実行（`fail_fast` は直列）・部分失敗・progress 非逆行 → `run_translate`
 7. CLI パース（`--to` 複数）は subprocess or parser 単位テスト
 
 ### 7.1 自動テスト
@@ -590,10 +590,10 @@ CLI ヘルプ・エラーは既存 gettext。**訳文本体はユーザーコン
 |--------|------|----------|
 | roundtrip | `parse_srt(format_srt(cues))` が index/時刻/テキスト一致 | Phase 1 最初 |
 | merge | モック API 応答で index ずれ・件数ずれを検出して Error | Phase 1 |
-| timing lock / 言語以外同一 | 件数・index・全 ms がソース同一。text のみ差可。re-parse 後も構造一致 | Phase 1 |
+| timing lock / 構造保証 | 件数・index・全 ms・順序がソース同一。re-parse 後も構造一致し、本文のstripとシリアライズ正規化も確認 | Phase 1 |
 | cache | 同一入力で API ゼロコール | Phase 1 |
-| multi-target | 2+ tgt で個別 SRT/cache、1 tgt 失敗時の continue/`fail_fast` | Phase 1 |
-| progress | 必須 cb 呼び出し・percent 非逆行・バッチ境界 | Phase 1 |
+| multi-target | 並行実行（`fail_fast` は直列）、個別 SRT/cache、1 tgt 失敗時の continue | 実装済み |
+| progress | 実 callback 時のイベント・percent 非逆行・バッチ境界。`None` 指定は no-op | 実装済み |
 | budget | `window_ms` → `max_chars` の境界 | Phase 2 |
 | glossary | keep 指定語が訳文に残る（モック応答側を固定する契約テスト） | Phase 2 |
 
@@ -697,14 +697,14 @@ DESIGN.md §1.2 の「文章リライト」は以下の責任分離を記載済�
 ## 12. まとめ（アダプト方針・一行ずつ）
 
 1. **翻訳は TTS に混ぜない。** `srtspeak translate` を前段に置き、成果 SRT を人が見られるようにする。  
-2. **言語以外同一。** 件数・index・時刻・並びはソース固定。変わるのは text のみ。  
+2. **構造・タイミング固定。** 件数・index・時刻・並びはソース固定。本文とシリアライズ表記の完全保持は保証しない。  
 3. **時刻・index はコードがロック。** モデルは text のみ。  
-4. **テキスト処理は Responses REST API を共有。** 個別 JSON Schema + batch + cache + **progress 必須** + cancel。
+4. **テキスト処理は Responses REST API を共有。** 個別 JSON Schema + batch + cache + progress callback + cancel。
 5. **正確さ = 構造同一 + glossary + 長さ予算 + 検証ゲート + 人レビュー。** モデル一発任せにしない。  
 6. **stdlib のみ・`XAI_API_KEY` 共通・BuildConfig 非侵襲。** 既存 build を壊さない。  
 7. **生成 SRT → 既存 `build-all --map` が正規の接続。**
 8. **progress なしの本番経路は作らない。** `run_translate(..., progress_cb=...)` 必須引数。
-9. **複数ターゲットは v1 必須。** `--to` 繰り返し → 直列実行・言語別 cache/SRT・合算 progress・部分失敗継続。
+9. **複数ターゲットは v1 必須。** `--to` 繰り返し → 通常は並行実行（`fail_fast` は直列）・言語別 cache/SRT・合算 progress・部分失敗継続。
 10. **TDD 必須。** Red→Green→Refactor。xAI API 呼び出しはモック。Phase 完了 = テスト緑。
 
 ---
