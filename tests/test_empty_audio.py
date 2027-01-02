@@ -111,7 +111,7 @@ def test_error_names_the_cue_and_finished_cues_are_kept(
 
 
 @pytest.mark.parametrize("parallel", [1, 2])
-@pytest.mark.parametrize("text", ["♪", "・・・・・・？", "……"])
+@pytest.mark.parametrize("text", ["♪", "・・・・・・？", "……", "(T_T)……", "orz♪"])
 def test_symbols_are_silent_and_not_sent(
     tmp_path: Path, monkeypatch, parallel: int, text: str
 ) -> None:

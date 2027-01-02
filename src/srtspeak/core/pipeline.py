@@ -47,7 +47,11 @@ from srtspeak.core.speech_profiles import (
 from srtspeak.core.speech_tags import INLINE_SPEECH_TAG_RE, strip_tags
 from srtspeak.core.srt_parser import Cue, apply_limit, parse_srt, read_srt_text
 from srtspeak.core.timeline import write_timeline_wav
-from srtspeak.core.text_sanitize import has_emoji, voice_written_laughs
+from srtspeak.core.text_sanitize import (
+    has_emoji,
+    tts_speak_text,
+    voice_written_laughs,
+)
 from srtspeak.core.tts_xai import (
     NoAudioError,
     TtsError as TtsError,
@@ -226,7 +230,9 @@ def _synthesize_cue(
     A cue of symbols only, such as "♪", is silent and is not sent. The audio still
     needs the tempo of ``_split_speed``.
     """
-    if _is_never_spoken(cue.text):
+    # Without faces: "(T_T)……" has letters, but only "……" is sent.
+    words = tts_speak_text(cue.text, enabled=bool(config.strip_emoticons))
+    if _is_never_spoken(words):
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_bytes(SILENCE)
         return
@@ -242,7 +248,7 @@ def _synthesize_cue(
         )
     except NoAudioError as exc:
         # A missing laugh or sigh is no reason to stop.
-        if not has_only_symbols(INLINE_SPEECH_TAG_RE.sub("", cue.text)):
+        if not has_only_symbols(INLINE_SPEECH_TAG_RE.sub("", words)):
             raise NoAudioError(
                 _no_audio_message(exc, cue, text), status=exc.status
             ) from exc
@@ -872,8 +878,12 @@ def dry_run_build(
                 [
                     c.index
                     for c in cues
-                    if _is_never_spoken(c.text)
-                    or (c.index in fish_numbers and has_only_symbols(c.text))
+                    if _is_never_spoken(
+                        words := tts_speak_text(
+                            c.text, enabled=bool(config.strip_emoticons)
+                        )
+                    )
+                    or (c.index in fish_numbers and has_only_symbols(words))
                 ]
             ),
         ],
