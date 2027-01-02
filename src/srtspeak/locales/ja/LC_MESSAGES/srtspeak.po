@@ -6,14 +6,11 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: srtspeak 0.1.0\n"
-"Report-Msgid-Bugs-To: hirofumi@ukawa.biz
-"
+"Report-Msgid-Bugs-To: hirofumi@ukawa.biz\n"
 "POT-Creation-Date: 2026-07-25 00:49+0900\n"
 "PO-Revision-Date: 2026-03-22 00:00+0900\n"
-"Last-Translator: Hirofumi Ukawa <hirofumi@ukawa.biz>
-"
-"Language-Team: ja <hirofumi@ukawa.biz>
-"
+"Last-Translator: Hirofumi Ukawa <hirofumi@ukawa.biz>\n"
+"Language-Team: ja <hirofumi@ukawa.biz>\n"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -1781,10 +1778,10 @@ msgid "Volume"
 msgstr "音量"
 
 msgid "Copy speech settings to translated SRTs"
-msgstr "音声スタイルをコピー…"
+msgstr "翻訳SRTへ声・抑揚・話速をコピー…"
 
 msgid "Copy the style, speed and voice of each cue to translated SRTs with the same cue numbers and times."
-msgstr "現在のSRTの字幕番号・タイミングを照合し、複数の翻訳SRTへ抑揚・字幕別話速・字幕別の声を一括反映します。"
+msgstr "ビルドタブの「SRTファイル」欄で選んだ元SRTから、字幕ごとの声・抑揚・話速を、字幕番号と開始・終了時刻がすべて一致する翻訳SRTへコピーします。押すとコピー先を選ぶ画面が開きます。翻訳先の設定は置き換わりますが、字幕本文と読み上げ文は保たれます。"
 
 msgid "Parallel API requests"
 msgstr "同時に処理する数"
