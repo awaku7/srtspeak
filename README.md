@@ -20,7 +20,7 @@ Translate design: `docs/SRT_TRANSLATE_DESIGN.md`.
 | ffmpeg / ffprobe | Prefer on `PATH`; optional fallback via `imageio-ffmpeg` |
 | API key | `XAI_API_KEY` only for real TTS / translate / glossary / ja_yomi (dry-run makes no text-model request). `FISH_API_KEY` for Fish Audio voices |
 
-Package version: **0.2.0** (`pyproject.toml`).
+Package version: **0.2.1** (`pyproject.toml`).
 
 ## Install
 
