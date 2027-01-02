@@ -34,7 +34,7 @@ _WS_RE = re.compile(r"[ \t\u3000]{2,}")
 # The laugh "www" in Japanese text, but not in addresses or names such as "WWF".
 # Capitals count only at the end, because "WWWの仕組み" is about the web.
 _NOT_LATIN_BEFORE = r"(?<![A-Za-z0-9Ａ-Ｚａ-ｚ０-９./:@_\-])"
-_NOT_LATIN_AFTER = r"(?![.]?[A-Za-z0-9Ａ-Ｚａ-ｚ０-９/:@_\-])"
+_NOT_LATIN_AFTER = r"(?![.]\w|[A-Za-z0-9Ａ-Ｚａ-ｚ０-９/:@_\-])"
 _PHRASE_END = r"(?=[\s。、．，…！？!?.,)）」』】<]|$)"
 _WRITTEN_LAUGH_RE = re.compile(
     rf"{_NOT_LATIN_BEFORE}(?:[wｗ]{{2,}}{_NOT_LATIN_AFTER}"
@@ -53,9 +53,14 @@ def voice_written_laughs(text: str) -> str:
 
     Text that already has a laugh gets no second one.
     """
-    if _LAUGH_TAG_RE.search(text):
-        return _WRITTEN_LAUGH_RE.sub("", text)
-    return _REPEATED_LAUGH_RE.sub("[laugh]", _WRITTEN_LAUGH_RE.sub("[laugh]", text))
+    laugh = "" if _LAUGH_TAG_RE.search(text) else "[laugh]"
+    faces = [match.span() for match in _KAOMOJI_RE.finditer(text)]
+
+    def voice(match: re.Match[str]) -> str:
+        in_face = any(start <= match.start() < end for start, end in faces)
+        return match.group() if in_face else laugh
+
+    return _REPEATED_LAUGH_RE.sub("[laugh]", _WRITTEN_LAUGH_RE.sub(voice, text))
 
 
 def sanitize_for_tts(text: str, *, collapse_ws: bool = True) -> str:

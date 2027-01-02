@@ -32,6 +32,9 @@ from srtspeak.core.text_sanitize import voice_written_laughs
         # Not a laugh.
         ("www.example.comを見て", "www.example.comを見て"),
         ("https://www.example.com", "https://www.example.com"),
+        ("www.日本語.jpを見て", "www.日本語.jpを見て"),
+        ("こんにちは（＾ww＾）", "こんにちは（＾ww＾）"),
+        ("（＾ww＾）草www", "（＾ww＾）草[laugh]"),
         ("WWWの仕組み", "WWWの仕組み"),
         ("WWFに寄付", "WWFに寄付"),
         ("100Wの電球", "100Wの電球"),
