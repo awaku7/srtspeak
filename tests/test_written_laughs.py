@@ -22,6 +22,10 @@ from srtspeak.core.text_sanitize import drop_written_laughs
         ("うわぁwwwマジか", "うわぁマジか"),
         ("ｗｗｗ", ""),
         ("WWW。", "。"),
+        ("ｗ", ""),
+        ("w。", "。"),
+        ("<soft>ｗ</soft>", "<soft></soft>"),
+        ("うける\nw", "うける\n"),
         ("<whisper>いいねww</whisper>", "<whisper>いいね</whisper>"),
         # Not a laugh.
         ("www.example.comを見て", "www.example.comを見て"),
@@ -30,6 +34,8 @@ from srtspeak.core.text_sanitize import drop_written_laughs
         ("WWFに寄付", "WWFに寄付"),
         ("100Wの電球", "100Wの電球"),
         ("ビタミンW", "ビタミンW"),
+        ("W", "W"),
+        ("w1の値", "w1の値"),
         ("awwの意味", "awwの意味"),
     ],
 )
@@ -66,7 +72,7 @@ def test_setting_and_language(tmp_path: Path) -> None:
 
 
 def test_emoji_beside_a_laugh_are_kept(tmp_path: Path) -> None:
-    texts = ["www😀", "www ❤️", "ｗｗｗ☀️", "www♪", "[laugh]www"]
+    texts = ["www😀", "www ❤️", "ｗｗｗ☀️", "www⏰", "www♪", "ｗ", "[laugh]www"]
     cues = [Cue(n, n * 1000, n * 1000 + 1000, t) for n, t in enumerate(texts, 1)]
     spoken = [cue.text.strip() for cue in _apply_readings(cues, _config(tmp_path))[0]]
-    assert spoken == ["😀", "❤️", "☀️", "…", "[laugh]"]
+    assert spoken == ["😀", "❤️", "☀️", "⏰", "…", "…", "[laugh]"]

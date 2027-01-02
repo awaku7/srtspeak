@@ -39,7 +39,8 @@ _PHRASE_END = r"(?=[\s。、．，…！？!?.,)）」』】<]|$)"
 _WRITTEN_LAUGH_RE = re.compile(
     rf"{_NOT_LATIN_BEFORE}(?:[wｗ]{{2,}}{_NOT_LATIN_AFTER}"
     rf"|[wWｗＷ]{{3,}}{_NOT_LATIN_AFTER}{_PHRASE_END})"
-    rf"|(?<=[ぁ-んァ-ヶー一-龥。！？!?…])[wｗ]{_PHRASE_END}"
+    rf"|(?:^|(?<=[ぁ-んァ-ヶー一-龥。！？!?…>（(「『]))[wｗ]{_PHRASE_END}",
+    re.MULTILINE,
 )
 
 
@@ -63,7 +64,7 @@ def sanitize_for_tts(text: str, *, collapse_ws: bool = True) -> str:
 # Drawn as emoji although they are older than the emoji blocks. Notes and plain stars
 # are left out: they are ordinary marks in subtitles.
 _EMOJI_RE = re.compile(
-    "[\U0001f000-\U0001faff\u2600-\u2604\u2607-\u2668\u2670-\u27bf\u2b50\u2b55\ufe0f]"
+    "[\U0001f000-\U0001faff\u231a\u231b\u23e9-\u23fa\u25fd\u25fe\u2b1b\u2b1c\u2600-\u2604\u2607-\u2668\u2670-\u27bf\u2b50\u2b55\ufe0f]"
 )
 
 

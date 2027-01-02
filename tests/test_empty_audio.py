@@ -124,7 +124,7 @@ def test_symbols_are_silent_and_not_sent(
     assert "3" in notice
 
 
-@pytest.mark.parametrize("emoji", ["😀", "❤️", "☀️", "☺"])
+@pytest.mark.parametrize("emoji", ["😀", "❤️", "☀️", "☺", "⌚", "⏰"])
 @pytest.mark.parametrize("answer", [_wav(0), b""])
 def test_emoji_are_sent_and_silent_without_audio(
     tmp_path: Path, monkeypatch, answer: bytes, emoji: str
