@@ -548,7 +548,7 @@ Voices of [Fish Audio](https://fish.audio/) can read the subtitles too, includin
 | `s3-pro` | Paid: $15 per 1M bytes (December 2026). A Japanese character is about 3 bytes |
 | `s3-pro-free` | Free, for trials. The speech speed is applied to the received audio with ffmpeg |
 | Japanese yomi | Cues with Fish Audio voices are sent with their kanji. Correct misread words with **Readings** |
-| Cues of symbols | Fish Audio cannot read cues such as “♪” or “……”. They stay silent, and the result tells which |
+| Cues of symbols | Fish Audio cannot read cues such as “♪” or “……”. They stay silent, and the result tells which. The same applies to Grok when it sends no audio for them |
 | Styles and tags | Whisper, emphasis and a few others use the same tags; the rest become directions such as `[speaking loudly]`. Text in `[…]` is taken as a direction, not read aloud |
 
 **Find voices…** searches the public voices by words, language, gender and order. Listen to the sample and add the voice; samples are free of charge. **Only voices licensed by Fish Audio** limits the list to voices whose rights Fish Audio obtained from their owners. Samples are stored in `out/work/voice_preview/`.

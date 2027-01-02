@@ -175,6 +175,7 @@ def make_cue_preview(
                 raw = Path(tmp) / "raw.wav"
                 _synthesize_cue(
                     config,
+                    cues[0],
                     text=text,
                     speed=speed,
                     voice_id=cue_voice,

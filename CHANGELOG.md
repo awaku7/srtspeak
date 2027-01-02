@@ -7,6 +7,9 @@ All notable changes to this project are documented in this file.
 ### Added
 - Sample subtitles (Japanese and English) come with srtspeak: a talk of about a minute, with a voice for each speaker. Choose one from "Sample" in the Build tab, or copy them with `srtspeak sample`.
 
+### Fixed
+- When a service sends no audio (`TTS returned no usable audio`), it is asked up to 3 times before the build stops. The error then names the cue, its text and what to do. Cues that only have symbols are now silent for Grok voices, too.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added

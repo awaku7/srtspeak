@@ -162,9 +162,12 @@ def test_errors_say_what_to_do(
     assert len(server.requests) == 1
 
 
-def test_answer_without_audio(server: FakeServer, tmp_path: Path) -> None:
+def test_answer_without_audio(
+    server: FakeServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(tts_xai, "EMPTY_AUDIO_RETRY_S", ())
     server.answers[fish_audio.TTS_URL] = b"{}"
-    with pytest.raises(TtsError, match="no usable audio"):
+    with pytest.raises(TtsError, match="no audio"):
         _speak(tmp_path / "a.wav")
     assert not (tmp_path / "a.wav").exists()
 
@@ -735,7 +738,7 @@ def test_cues_of_symbols_are_silent(
     report = pipeline.run_build(config, api_key="", fish_api_key="k")
     assert report["status"] == "ok"
     assert report["processed_count"] == 3
-    assert "2 cues silent" in report["notices"][0]
+    assert "2 cues are silent" in report["notices"][0]
     assert "(cue 2, 3)" in report["notices"][0]
     with wave.open(report["track_path"]) as track:
         track.readframes(track.getframerate())

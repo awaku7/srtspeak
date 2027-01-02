@@ -6,11 +6,14 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: srtspeak 0.1.0\n"
-"Report-Msgid-Bugs-To: hirofumi@ukawa.biz\n"
+"Report-Msgid-Bugs-To: hirofumi@ukawa.biz
+"
 "POT-Creation-Date: 2026-07-25 00:49+0900\n"
 "PO-Revision-Date: 2026-03-22 00:00+0900\n"
-"Last-Translator: Hirofumi Ukawa <hirofumi@ukawa.biz>\n"
-"Language-Team: ja <hirofumi@ukawa.biz>\n"
+"Last-Translator: Hirofumi Ukawa <hirofumi@ukawa.biz>
+"
+"Language-Team: ja <hirofumi@ukawa.biz>
+"
 "Language: ja\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -2250,10 +2253,6 @@ msgstr "見本を取得できません: {error}"
 msgid "Fish Audio refused the free model s3-pro-free. The free offer may have ended, or the API key has reached its spending limit. Check your account on the Fish Audio website."
 msgstr "無料のモデル s3-pro-free が断られました。無料の提供が終わったか、APIキーの利用上限に達した可能性があります。Fish Audioのサイトで確かめてください。"
 
-#, python-brace-format
-msgid "Fish Audio leaves {n} cues silent because they only have symbols (cue {numbers})."
-msgstr "記号だけの字幕はFish Audioが読めないため、{n} 件を無音にします（字幕 {numbers}）。"
-
 msgid "Listen to this cue"
 msgstr "この字幕を聴く"
 
@@ -2262,9 +2261,6 @@ msgstr "保存前でも、今の内容でこの字幕を再生します。新し
 
 msgid "Making the speech…"
 msgstr "音声を作っています…"
-
-msgid "This cue only has symbols, so Fish Audio leaves it silent."
-msgstr "記号だけの字幕なので、Fish Audioでは無音になります。"
 
 #, python-brace-format
 msgid "Speech {speech} s, cue {window} s: it fits."
@@ -2615,3 +2611,21 @@ msgstr "試すための見本の字幕を写す"
 
 msgid "folder for the samples (default: out/samples); existing files are kept"
 msgstr "見本を写すフォルダ（既定: out/samples）。既にあるファイルは残す"
+
+#, python-brace-format
+msgid "{service} sent no audio, although it reported success."
+msgstr "{service}は「成功」と答えましたが、音声は空でした（3回試しました）。"
+
+#, python-brace-format
+msgid "Cue {number} got no audio: “{text}”"
+msgstr "字幕 {number} の音声が返りませんでした:「{text}」"
+
+msgid "Try again: cues that are done are used again at no cost. If it stops at the same cue, change its text in the SRT editor."
+msgstr "もう一度試してください。できた字幕の音声は、料金なしで使われます。同じ字幕で止まるときは、SRT編集画面でその字幕の文を少し変えてください。"
+
+#, python-brace-format
+msgid "{n} cues are silent because they only have symbols (cue {numbers})."
+msgstr "記号だけの字幕 {n} 件は無音にしました（字幕 {numbers}）。"
+
+msgid "This cue only has symbols, so it is silent."
+msgstr "記号だけの字幕なので、無音になります。"

@@ -1,0 +1,113 @@
+"""The service reports success but sends no audio."""
+
+from __future__ import annotations
+
+import io
+import json
+import shutil
+import wave
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from srtspeak.core import pipeline, tts_xai
+from srtspeak.core.models import BuildConfig
+from srtspeak.core.srt_parser import Cue, format_srt
+from srtspeak.core.tts_xai import NoAudioError
+
+pytestmark = pytest.mark.skipif(
+    shutil.which("ffmpeg") is None, reason="ffmpeg is missing"
+)
+
+
+def _wav(frames: int) -> bytes:
+    data = io.BytesIO()
+    with wave.open(data, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(48_000)
+        out.writeframes(b"\x00\x10" * frames)
+    return data.getvalue()
+
+
+class _Server:
+    """Sends empty audio for some texts: a number of times, or always (-1)."""
+
+    def __init__(self, empty: dict[str, int]) -> None:
+        self.empty = empty
+        self.asked: list[str] = []
+
+    def __call__(self, request: Any, *, timeout: float) -> Any:
+        text = json.loads(request.data)["text"]
+        self.asked.append(text)
+        left = self.empty.get(text, 0)
+        if left:
+            self.empty[text] = left - 1
+        answer = io.BytesIO(_wav(0 if left else 24_000))
+        answer.status = 200  # type: ignore[attr-defined]
+        return answer
+
+
+def _build(tmp_path: Path, monkeypatch, server: _Server, parallel: int, voice: str):
+    waits: list[float] = []
+    monkeypatch.setattr(tts_xai, "_urlopen", server)
+    monkeypatch.setattr(tts_xai.time, "sleep", waits.append)
+    srt = tmp_path / "a.srt"
+    texts = ["one", "two", "♪", "four"]
+    srt.write_text(
+        format_srt(
+            [Cue(n + 1, n * 1000, n * 1000 + 1000, t) for n, t in enumerate(texts)]
+        ),
+        encoding="utf-8",
+    )
+    config = BuildConfig(
+        srt_path=srt,
+        lang="en",
+        language_code="en",
+        out_dir=tmp_path / "out",
+        work_dir=tmp_path / "work",
+        voice_id=voice,
+        parallel_requests=parallel,
+    )
+    return lambda: pipeline.run_build(config, api_key="k", fish_api_key="f"), waits
+
+
+@pytest.mark.parametrize("parallel", [1, 2])
+@pytest.mark.parametrize("voice", ["leo", "fish:" + "a" * 32])
+def test_empty_audio_is_asked_for_again(
+    tmp_path: Path, monkeypatch, parallel: int, voice: str
+) -> None:
+    server = _Server({"two": 2})
+    build, waits = _build(tmp_path, monkeypatch, server, parallel, voice)
+    assert build()["status"] == "ok"
+    assert server.asked.count("two") == 3
+    assert waits == [1.0, 2.0]
+
+
+@pytest.mark.parametrize("parallel", [1, 2])
+def test_error_names_the_cue_and_finished_cues_are_kept(
+    tmp_path: Path, monkeypatch, parallel: int
+) -> None:
+    server = _Server({"two": -1})
+    build, _waits = _build(tmp_path, monkeypatch, server, parallel, "leo")
+    with pytest.raises(NoAudioError) as caught:
+        build()
+    assert "2" in str(caught.value).splitlines()[0]
+    assert "two" in str(caught.value).splitlines()[0]
+    assert server.asked.count("two") == 3
+    server.empty.clear()
+    assert build()["status"] == "ok"
+    assert server.asked.count("one") == 1
+
+
+@pytest.mark.parametrize("parallel", [1, 2])
+def test_symbols_without_audio_are_silent(
+    tmp_path: Path, monkeypatch, parallel: int
+) -> None:
+    server = _Server({"♪": -1})
+    build, _waits = _build(tmp_path, monkeypatch, server, parallel, "leo")
+    report = build()
+    assert report["status"] == "ok"
+    (notice,) = report["notices"]
+    assert "3" in notice

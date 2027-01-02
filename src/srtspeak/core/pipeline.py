@@ -22,6 +22,7 @@ from srtspeak.core.fish_audio import (
     SAMPLE_RATE as FISH_SAMPLE_RATE,
     check_voice_id,
     estimate_fish_cost_usd,
+    SILENCE,
     has_only_symbols,
     is_silence,
     split_speed,
@@ -46,7 +47,11 @@ from srtspeak.core.speech_profiles import (
 from srtspeak.core.speech_tags import strip_tags
 from srtspeak.core.srt_parser import Cue, apply_limit, parse_srt, read_srt_text
 from srtspeak.core.timeline import write_timeline_wav
-from srtspeak.core.tts_xai import TtsError as TtsError, synthesize_to_file
+from srtspeak.core.tts_xai import (
+    NoAudioError,
+    TtsError as TtsError,
+    synthesize_to_file,
+)
 from srtspeak.core.util import (
     DEFAULT_WORK_DIR,
     ensure_dir,
@@ -177,7 +182,58 @@ def _tts_cache_key(config: BuildConfig, text: str, speed: float, voice_id: str) 
     )
 
 
+def _no_audio_message(exc: NoAudioError, cue: Cue, text: str) -> str:
+    short = text if len(text) <= 60 else f"{text[:60]}…"
+    return "\n".join(
+        (
+            _("Cue {number} got no audio: “{text}”").format(
+                number=cue.index, text=" ".join(short.split())
+            ),
+            str(exc),
+            _(
+                "Try again: cues that are done are used again at no cost. If it stops "
+                "at the same cue, change its text in the SRT editor."
+            ),
+        )
+    )
+
+
 def _synthesize_cue(
+    config: BuildConfig,
+    cue: Cue,
+    *,
+    text: str,
+    speed: float,
+    voice_id: str,
+    out_path: Path,
+    api_key: str,
+    fish_api_key: str,
+) -> None:
+    """Send the text of *cue* to the service that has the voice.
+
+    Only symbols, such as "♪", may give no audio: then the cue is silent. The audio
+    still needs the tempo of ``_split_speed``.
+    """
+    try:
+        _request_speech(
+            config,
+            text=text,
+            speed=speed,
+            voice_id=voice_id,
+            out_path=out_path,
+            api_key=api_key,
+            fish_api_key=fish_api_key,
+        )
+    except NoAudioError as exc:
+        if not has_only_symbols(text):
+            raise NoAudioError(
+                _no_audio_message(exc, cue, text), status=exc.status
+            ) from exc
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(SILENCE)
+
+
+def _request_speech(
     config: BuildConfig,
     *,
     text: str,
@@ -187,10 +243,6 @@ def _synthesize_cue(
     api_key: str,
     fish_api_key: str,
 ) -> None:
-    """Send one text to the service that has the voice.
-
-    The audio still needs the tempo of ``_split_speed``.
-    """
     if is_fish_voice(voice_id):
         synthesize_fish_to_file(
             text=text,
@@ -250,10 +302,9 @@ def _silence_notices(silent: list[int]) -> list[str]:
         return []
     numbers = ", ".join(map(str, silent[:10])) + (", …" if len(silent) > 10 else "")
     return [
-        _(
-            "Fish Audio leaves {n} cues silent because they only have symbols "
-            "(cue {numbers})."
-        ).format(n=len(silent), numbers=numbers)
+        _("{n} cues are silent because they only have symbols (cue {numbers}).").format(
+            n=len(silent), numbers=numbers
+        )
     ]
 
 
@@ -870,6 +921,7 @@ def _parallel_synthesize_missing(
             temp_path = raw_dir / f".parallel_{key[:24]}.wav"
             temp_path.unlink(missing_ok=True)
             spec = {
+                "cue": cue,
                 "text": speak_text,
                 "tts_speed": cue_speed,
                 "voice_id": cue_voice,
@@ -896,6 +948,7 @@ def _parallel_synthesize_missing(
         spec = specs[key]
         _synthesize_cue(
             config,
+            spec["cue"],
             text=spec["text"],
             speed=spec["tts_speed"],
             voice_id=spec["voice_id"],
@@ -1131,6 +1184,7 @@ def run_build(
             else:
                 _synthesize_cue(
                     config,
+                    cue,
                     text=speak_text,
                     speed=cue_speed,
                     voice_id=cue_voice,
@@ -1140,7 +1194,7 @@ def run_build(
                 )
                 _store_in_cache(raw_path, cpath)
 
-            if is_fish_voice(cue_voice) and is_silence(raw_path):
+            if is_silence(raw_path):
                 silent_cues.append(cue.index)
 
             # Normalize to mono s16le (base rate) for cues/. The cache keeps the
